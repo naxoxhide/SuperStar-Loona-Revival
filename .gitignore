@@ -31,6 +31,12 @@ agent_scratch/
 screen_*.png
 screen_*.jpg
 screenshot*.png
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.log
+!docs/walkthroughs/media/**
 
 # Exclusiones de caches internos en .agents/ (se preservan AGENTS.md y skills/)
 .agents/**/.cache/
@@ -60,6 +66,8 @@ local.properties
 *.ap_
 *.aab
 *.dex
+app/src/standalone/assets/standalone_files.zip
+app/src/standalone/assets/standalone_pack_version.txt
 
 # Firmas digitales, certificados privados y keystores
 *.keystore
