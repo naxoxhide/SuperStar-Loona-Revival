@@ -1826,15 +1826,27 @@ function initIl2Cpp(module) {
 
             function createDefaultProfile(nickname) {
                 var invCards = [];
-                // 11 cards equipped for LOONA (Theme: Hi High, 1001-1011) at Grade R (4) Level 50
+                // 11 cards equipped for LOONA (Theme: Hi High, 1001-1011): ~15% Grade R (lvl 1-5) + lower grades for Power Up testing
+                var defGrades = [4, 3, 2, 1, 0, 4, 3, 2, 1, 0, 2];
+                var defLevels = [3, 4, 2, 5, 1, 2, 3, 4, 2, 3, 5];
+                function calcStat(gr, lv) {
+                    if (gr === 0) return { s: 10 + (lv - 1) * 3, e: 10 + (lv - 1) * 3 };
+                    if (gr === 1) return { s: 25 + (lv - 1) * 3, e: 25 + (lv - 1) * 3 };
+                    if (gr === 2) return { s: 40 + (lv - 1) * 5, e: 40 + (lv - 1) * 5 };
+                    if (gr === 3) return { s: 65 + (lv - 1) * 7, e: 65 + (lv - 1) * 7 };
+                    return { s: Math.min(199, 101 + (lv - 1) * 2), e: 100 };
+                }
                 for (var i = 0; i < 11; i++) {
+                    var dg = defGrades[i];
+                    var dl = defLevels[i];
+                    var dst = calcStat(dg, dl);
                     invCards.push({
                         objectID: 100001 + i,
                         cardID: 1001 + i,
-                        grade: 4, // Grade R
-                        level: 50,
-                        energy: 100,
-                        score: 100,
+                        grade: dg,
+                        level: dl,
+                        energy: dst.e,
+                        score: dst.s,
                         isEquip: true,
                         isLock: false,
                         isPrism: false
@@ -1844,22 +1856,22 @@ function initIl2Cpp(module) {
                 invCards.push({
                     objectID: 100012,
                     cardID: 1012,
-                    grade: 4,
-                    level: 50,
-                    energy: 100,
-                    score: 100,
+                    grade: 3,
+                    level: 2,
+                    energy: 72,
+                    score: 72,
                     isEquip: false,
                     isLock: false,
                     isPrism: true
                 });
-                // 2 extra cards in inventory (unequipped) to verify selective checkmarking
+                // 2 extra cards in inventory (unequipped) for Power Up testing
                 invCards.push({
                     objectID: 100013,
                     cardID: 1001, // HeeJin extra copy
                     grade: 2, // Grade A
                     level: 1,
-                    energy: 50,
-                    score: 50,
+                    energy: 40,
+                    score: 40,
                     isEquip: false,
                     isLock: false,
                     isPrism: false
@@ -1867,10 +1879,10 @@ function initIl2Cpp(module) {
                 invCards.push({
                     objectID: 100014,
                     cardID: 1002, // HyunJin extra copy
-                    grade: 3, // Grade S
+                    grade: 1, // Grade B
                     level: 1,
-                    energy: 70,
-                    score: 70,
+                    energy: 25,
+                    score: 25,
                     isEquip: false,
                     isLock: false,
                     isPrism: false
@@ -1886,8 +1898,8 @@ function initIl2Cpp(module) {
                     repThemeCode: 1001,
                     repLobbyBgCode: 1007,
                     ownedProfiles: [],
-                    diamond: 10000,
-                    rhythmPoint: 100000,
+                    diamond: 10,
+                    rhythmPoint: 10000,
                     headphone: 20,
                     dalcomCoin: 5000,
                     themeChanger: 10,
@@ -1910,7 +1922,7 @@ function initIl2Cpp(module) {
                         objectID: 100001,
                         cardID: 1001,
                         grade: 4,
-                        level: 50
+                        level: 3
                     },
                     inventoryCards: invCards,
                     equipedCards: {
@@ -2323,8 +2335,8 @@ function initIl2Cpp(module) {
 
                     var p = loadPlayerProfile();
                     if (p) {
-                        var rpVal = (p.rhythmPoint !== undefined) ? parseInt(p.rhythmPoint) : 500000;
-                        var diaVal = (p.diamond !== undefined) ? parseInt(p.diamond) : 10000;
+                        var rpVal = (p.rhythmPoint !== undefined) ? parseInt(p.rhythmPoint) : 10000;
+                        var diaVal = (p.diamond !== undefined) ? parseInt(p.diamond) : 10;
                         var hpVal = getPlayerHeadphone();
 
                         try {
@@ -2352,6 +2364,15 @@ function initIl2Cpp(module) {
                             var strLeague = createIl2CppString("BRONZE II");
                             refreshLeagueFn(topView, 1, strLeague, NULL);
                         } catch (e4) {}
+
+                        try {
+                            var shareBtnText = topView.add(0x1D0).readPointer();
+                            if (shareBtnText && !shareBtnText.isNull()) {
+                                new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"])(
+                                    shareBtnText, createIl2CppString("Share"), NULL
+                                );
+                            }
+                        } catch (e5) {}
                     }
                 } catch (e) {
                     log("[-] Error in refreshTopViewAll: " + e.message);

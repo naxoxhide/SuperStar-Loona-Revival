@@ -6,6 +6,16 @@ Este documento es la **fuente de verdad técnica acumulativa** del proyecto de r
 
 ## 📌 Estado de la Ejecución y Avances Recientes (Revival Standalone Offline)
 
+### ✅ CHECKPOINT 45 — Perfil Inicial para Pruebas de Power Up y Botón `Share` en Inglés en `ResultScene` (2026-11-28)
+
+* **Perfil inicial (`app/src/main/assets/player_profile.json`):** `headphone: 20`, `rhythmPoint: 10000`, `diamond: 10` (se eliminó `lastHeadphoneChargeMs` obsoleto). Las 114 cartas equipadas (22 grupos) quedan distribuidas `{C: 24, B: 24, A: 24, S: 25, R: 17}` → **17/114 = 14.9% grado R** en niveles 1–5 y el resto en C/B/A/S niveles 1–5, con `score`/`energy` recalculados según `calc_stats` (`grado 0..3 → {10,25,40,65} + paso*(nivel-1)`, `grado 4 → score=min(199, 101+2*(nivel-1)), energy=100`). Se conservan las 565 cartas no equipadas como material de Level Up / Power Up.
+* **Fallback en `libscript.js`:** `createDefaultProfile` usa los mismos valores (20 HP / 10.000 RP / 10 Dia, mezcla R + S/A/B/C) y `refreshTopViewAll` usa fallback `10000` RP / `10` Dia.
+* **Sobrescritura en actualización (`StandaloneSetupActivity.java`):** se eliminó el bloque que omitía `player_profile.json` si ya existía; ahora cada cambio de versión del bundle sobrescribe el perfil (decisión temporal de Ignacio para pruebas).
+* **`공유하기` → `Share`:** `TopView.shareBtnText` (`+0x1D0`, `dump/dump.cs:549823`) nunca era asignado por `TopView.Start` (`0xB2B9A8`) ni `TopViewControl.UpdateScene` (`0xB2ECE4`), quedando el texto coreano del prefab. `refreshTopViewAll` (invocado en el `onLeave` del hook de `UpdateScene`) ahora llama a `Text.set_text` (`0x21A5FC4`) con `"Share"`.
+* **APK standalone reemplazada:** `app/build/outputs/apk/standalone/debug/app-standalone-debug.apk` (823.42 MB, 7.378 archivos, digest `74570f2fe93562ca`, firmada con certificado Android Debug).
+* **QA en BlueStacks:** top bar `20 | 10.000 RP | 10 Dia`, inventario con cartas mixtas R/S/A/B/C, Power Up con material recomendado (12.480 RP, probabilidad `High`), y `ResultScene` mostrando **`Share`** en inglés (19 HP tras consumir 1).
+* **Tip de QA:** para llegar a `ResultScene` sin jugar, en `IngameScene` escribir en `scene_cmd.txt`: `eval: (new NativeFunction(baseAddr.add(0x149C128), "void", ["pointer", "pointer"]))(curScene, NULL)` (`IngameScene.SetStateStageClear`). `SetStateForceClear` (`0x149C1DC`) produce `abort was called` en este contexto.
+
 ### ✅ CHECKPOINT 44 — Limpieza de Cachés, Actualización de README en Inglés con Capturas, Push Remoto y Rama `feat/shop` (2026-11-28)
 - **Limpieza de disco en macOS:** Eliminadas las cachés `~/Library/Caches/JetBrains` (`1.2 GB`) y `~/Library/Caches/ms-playwright` (`1.9 GB`), recuperando hasta **`5.5 GiB`** libres en `/System/Volumes/Data`.
 - **Actualización de [README.md](file:///Users/ignaciorojas/Documents/repos/sslo_apk/README.md) en inglés y galería en [docs/walkthroughs/media/](file:///Users/ignaciorojas/Documents/repos/sslo_apk/docs/walkthroughs/media):**

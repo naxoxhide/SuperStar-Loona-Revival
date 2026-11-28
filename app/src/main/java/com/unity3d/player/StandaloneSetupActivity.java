@@ -128,11 +128,6 @@ public class StandaloneSetupActivity extends Activity {
                                 if (parent != null && !parent.exists()) {
                                     parent.mkdirs();
                                 }
-                                if ("player_profile.json".equals(name) && outFile.exists() && outFile.length() > 0) {
-                                    zis.closeEntry();
-                                    count++;
-                                    continue;
-                                }
                                 try (FileOutputStream fos = new FileOutputStream(outFile)) {
                                     int len;
                                     while ((len = zis.read(buf)) > 0) {
