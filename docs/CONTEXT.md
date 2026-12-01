@@ -6,6 +6,13 @@ Este documento es la **fuente de verdad técnica acumulativa** del proyecto de r
 
 ## 📌 Estado de la Ejecución y Avances Recientes (Revival Standalone Offline)
 
+### ✅ CHECKPOINT 46 — Desinstalación Completa de BlueStacks y Migración de QA a Android Studio (2026-12-01)
+
+* **Motivo:** Ignacio migra el entorno de pruebas a Android Studio (AVD). BlueStacks Air (`com.now.gg.BlueStacks`, `com.now.gg.BlueStacksAirMIM`, `com.now.gg.BlueStacksMIM`) fue desinstalado con su script oficial (`uninstaller.sh --force`) más limpieza manual de residuos.
+* **Eliminado:** `/Applications/BlueStacks.app` (2.7 GB), `/Applications/BlueStacks Air multi-instance manager.app`, `/Users/Shared/Library/Application Support/BlueStacks` (31 GB, imagen `Engine/Tiramisu64`), LaunchDaemon `com.now.gg.BlueStacks.cleanup`, `/Library/Application Support/BlueStacks`, recibos `pkgutil`, logs/diagnósticos, y cachés/preferencias en `~/Library`.
+* **Sin impacto en el proyecto:** `adb` proviene de Homebrew (`/opt/homebrew/bin/adb` → `android-platform-tools`), el SDK es `/opt/homebrew/share/android-commandlinetools` (`local.properties`), y todos los assets del bundle standalone salen del repo (`app/src/files`, `app/src/main/assets`).
+* **Pendiente:** referencias a `127.0.0.1:5555` (serial de BlueStacks) en `.agents/agents/qa-tester.md`, `.agents/skills/dalcomsoft-qa-testing/SKILL.md` y `tools/deploy/deploy_music_assets.py` (este último hace fallback al primer dispositivo si 5555 no existe). Con un AVD de Android Studio el serial será `emulator-5554`. La imagen del AVD debe ser **arm64-v8a** (o x86_64 con traducción ARM) porque `libil2cpp.so`/Frida gadget son ARM.
+
 ### ✅ CHECKPOINT 45 — Perfil Inicial para Pruebas de Power Up y Botón `Share` en Inglés en `ResultScene` (2026-11-28)
 
 * **Perfil inicial (`app/src/main/assets/player_profile.json`):** `headphone: 20`, `rhythmPoint: 10000`, `diamond: 10` (se eliminó `lastHeadphoneChargeMs` obsoleto). Las 114 cartas equipadas (22 grupos) quedan distribuidas `{C: 24, B: 24, A: 24, S: 25, R: 17}` → **17/114 = 14.9% grado R** en niveles 1–5 y el resto en C/B/A/S niveles 1–5, con `score`/`energy` recalculados según `calc_stats` (`grado 0..3 → {10,25,40,65} + paso*(nivel-1)`, `grado 4 → score=min(199, 101+2*(nivel-1)), energy=100`). Se conservan las 565 cartas no equipadas como material de Level Up / Power Up.
