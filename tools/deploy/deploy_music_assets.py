@@ -25,12 +25,12 @@ DIRS_TO_SYNC = [
 
 
 def detect_adb_serial():
-    """Return explicit serial if provided, else prefer 127.0.0.1:5555 when present."""
+    """Return explicit serial if provided, else prefer emulator-5554 (Android Studio AVD) when present."""
     if len(sys.argv) > 1:
         return sys.argv[1]
     out = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout
-    if "127.0.0.1:5555\tdevice" in out:
-        return "127.0.0.1:5555"
+    if "emulator-5554\tdevice" in out:
+        return "emulator-5554"
     for line in out.splitlines()[1:]:
         if "\tdevice" in line:
             return line.split()[0]

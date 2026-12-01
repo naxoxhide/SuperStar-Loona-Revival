@@ -5,16 +5,16 @@ description: Procedimientos y herramientas para pruebas automatizadas, inyecció
 
 # Skill: Dalcomsoft QA Testing & Automation
 
-Esta skill define la metodología, scripts y flujos de trabajo de aseguramiento de calidad (QA) para validar experimentalmente el cliente de videojuegos de Dalcomsoft (Unity + IL2CPP / ARM64) en emuladores (BlueStacks) o dispositivos físicos Android.
+Esta skill define la metodología, scripts y flujos de trabajo de aseguramiento de calidad (QA) para validar experimentalmente el cliente de videojuegos de Dalcomsoft (Unity + IL2CPP / ARM64) en emuladores (Android Studio AVD) o dispositivos físicos Android.
 
 ---
 
 ## 1. Conexión y Diagnóstico de Entorno
 
-* **Conexión al Emulador:**
+* **Conexión al Emulador (Android Studio AVD):**
   ```bash
-  adb connect 127.0.0.1:5555
   adb devices
+  # Target principal: emulator-5554 (arm64-v8a)
   ```
 * **Comprobación de Proceso Activo:**
   ```bash

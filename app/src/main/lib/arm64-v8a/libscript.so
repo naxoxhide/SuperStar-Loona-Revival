@@ -2835,7 +2835,20 @@ function initIl2Cpp(module) {
                     Interceptor.replace(baseAddr.add(0xAB1658), keepCb(new NativeCallback(function (methodInfo) { return getPlayerDiamond(); }, "int", ["pointer"])));
                     Interceptor.replace(baseAddr.add(0xAB1470), keepCb(new NativeCallback(function (methodInfo) { return 0; }, "int", ["pointer"])));
                     Interceptor.replace(baseAddr.add(0xAB1840), keepCb(new NativeCallback(function (methodInfo) { return getPlayerDiamond(); }, "int", ["pointer"])));
-                    Interceptor.replace(baseAddr.add(0xAB1960), keepCb(new NativeCallback(function (amount, methodInfo) { return 1; }, "int", ["int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xAB1960), keepCb(new NativeCallback(function (amount, methodInfo) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (!p) return 0;
+                            var cur = parseInt(p.diamond, 10) || 0;
+                            if (cur < amount) return 0;
+                            p.diamond = cur - amount;
+                            savePlayerProfile(p);
+                            refreshTopViewAll();
+                            return 1;
+                        } catch (eDecDia) {
+                            return 0;
+                        }
+                    }, "int", ["int", "pointer"])));
                     // Rhythm Points (RP) - Dynamic standalone offline balance
                     Interceptor.replace(baseAddr.add(0xAB1094), keepCb(new NativeCallback(function (methodInfo) { 
                         return getPlayerRP(); 
@@ -2908,8 +2921,32 @@ function initIl2Cpp(module) {
                             return res;
                         }, "int64", ["pointer"])));
                     } catch (eTimeMs) {}
-                    // Inventory capacity
-                    Interceptor.replace(baseAddr.add(0xAB1B4C), keepCb(new NativeCallback(function (methodInfo) { return 0; }, "int", ["pointer"])));
+                    // Inventory capacity (CardInvenExpandCount is measured in expanded slots: 0, 20, 40, ... matching ces.json currentExpandCount)
+                    Interceptor.replace(baseAddr.add(0xAB1B4C), keepCb(new NativeCallback(function (methodInfo) {
+                        try {
+                            var p = loadPlayerProfile();
+                            var maxSlots = (p && p.cardInvenMax) ? parseInt(p.cardInvenMax, 10) : 200;
+                            return Math.max(0, maxSlots - 200);
+                        } catch (eExpCnt) {
+                            return 0;
+                        }
+                    }, "int", ["pointer"])));
+                    Interceptor.replace(baseAddr.add(0xAB1A34), keepCb(new NativeCallback(function (val, methodInfo) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (!p) return;
+                            p.cardInvenMax = Math.max(200, 200 + (parseInt(val, 10) || 0));
+                            savePlayerProfile(p);
+                        } catch (eSetExp) {}
+                    }, "void", ["int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xAB1CC4), keepCb(new NativeCallback(function (val, methodInfo) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (!p) return;
+                            p.cardInvenMax = Math.max(200, parseInt(val, 10) || 200);
+                            savePlayerProfile(p);
+                        } catch (eSetMax) {}
+                    }, "void", ["int", "pointer"])));
                     // Dalcom Coins
                     Interceptor.replace(baseAddr.add(0xAB33FC), keepCb(new NativeCallback(function (methodInfo) { return 50000; }, "int", ["pointer"])));
                     Interceptor.replace(baseAddr.add(0xAB35E4), keepCb(new NativeCallback(function (methodInfo) { return 50000; }, "int", ["pointer"])));
@@ -19019,14 +19056,23 @@ function initIl2Cpp(module) {
                     log("[-] Error attaching to OpenRhythmPointShortagePopup: " + eShortage.message);
                 }
 
-                // Offline notice for StorePopup.Open (0xB6EE4C)
+                // Native StoreAssist.Open (0xB6EE4C) -> hydrate Shop tables/controllers before opening StorePopup offline
                 try {
-                    Interceptor.replace(baseAddr.add(0xB6EE4C), keepCb(new NativeCallback(function (type, callback, loadedCallback, category, code, methodInfo) {
-                        triggerShopOfflinePopup("StorePopup.Open(type=" + type + ", category=" + category + ")");
-                    }, "void", ["int", "pointer", "pointer", "int", "int", "pointer"])));
-                    log("[+] Interceptor.replace installed on StorePopup.Open (0xB6EE4C)!");
+                    Interceptor.attach(baseAddr.add(0xB6EE4C), {
+                        onEnter: function (args) {
+                            try {
+                                log("[🛒 SHOP] StoreAssist.Open(type=" + args[0].toInt32() + ", category=" + args[3].toInt32() + ", code=" + args[4].toInt32() + ")");
+                                if (typeof ensureOfflineShopTablesOpened === "function") {
+                                    ensureOfflineShopTablesOpened();
+                                }
+                            } catch (eShopPre) {
+                                log("[-] Error in StoreAssist.Open pre-hook: " + eShopPre.message);
+                            }
+                        }
+                    });
+                    log("[+] Interceptor.attach installed on StoreAssist.Open (0xB6EE4C) for offline Shop!");
                 } catch (eStore) {
-                    log("[-] Error replacing StorePopup.Open: " + eStore.message);
+                    log("[-] Error attaching StoreAssist.Open: " + eStore.message);
                 }
 
                 // Replace native InventoryScene.OnIntensifyTry (0x105BA9C) -> crash-proof offline handler (RP check, R50 guard, safe btnBoxSprites)
@@ -20041,22 +20087,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         requestOfflineThemeExchange(sceneThis);
                     }, "void", ["pointer", "pointer"])));
 
-                    // Shop & Help clean offline notices (Lobby, SelectMusic, Inventory & CardBook)
-                    Interceptor.replace(baseAddr.add(0xCEEE40), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
-                        triggerShopOfflinePopup("LobbyView.OnStore");
-                    }, "void", ["pointer", "pointer", "pointer"])));
-                    Interceptor.replace(baseAddr.add(0xB4C7F0), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
-                        triggerShopOfflinePopup("LobbyScene.OnStore");
-                    }, "void", ["pointer", "pointer"])));
-                    Interceptor.replace(baseAddr.add(0xC2CEB4), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
-                        triggerShopOfflinePopup("SelectMusicScene.OnStore");
-                    }, "void", ["pointer", "pointer"])));
-                    Interceptor.replace(baseAddr.add(0x105DD24), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
-                        triggerShopOfflinePopup("InventoryScene.OnStore");
-                    }, "void", ["pointer", "pointer"])));
-                    Interceptor.replace(baseAddr.add(0x11D2D14), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
-                        triggerShopOfflinePopup("CardBookScene.OnStore");
-                    }, "void", ["pointer", "pointer"])));
+                    // Shop entry points unblocked (native StoreAssist.Open handles offline StorePopup); Help stays offline notice
                     var helpNoticeCb = keepCb(new NativeCallback(function(thisPtr, methodInfo) {
                         try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (e) {}
                         openOfflineNoticePopup("Help (Offline Mode)", "Online help guides are disabled in offline standalone mode.");
@@ -21209,8 +21240,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         var hideSceneGlobalFn = new NativeFunction(baseAddr.add(0xD57338), "void", []);
                         var showSceneGlobalFn = new NativeFunction(baseAddr.add(0xD575F0), "void", []);
 
+                        var storePopupHiddenSceneCount = 0;
                         Interceptor.replace(baseAddr.add(0xB2EC60), keepCb(new NativeCallback(function(thiz, show) {
+                            var isViewingStore = false;
+                            try { isViewingStore = new NativeFunction(baseAddr.add(0xB6ED70), "bool", ["pointer"])(NULL) !== 0; } catch (eStV) {}
                             if (show !== 0) {
+                                if (isViewingStore && storePopupHiddenSceneCount > 0) {
+                                    log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed nested HideScene() for child popup while StorePopup already hid scene!");
+                                    return;
+                                }
+                                if (isViewingStore) storePopupHiddenSceneCount = 1;
                                 log("[👁️ ON_SHOW_POPUP] show=true -> HideScene()");
                                 hideSceneGlobalFn();
                             } else {
@@ -21218,6 +21257,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed ShowScene() for non-hiding child popup (" + activeClosingPopupClass + ") while CardBookDetailPopup is active!");
                                     return;
                                 }
+                                if (isViewingStore && activeClosingPopupClass !== "StorePopup") {
+                                    log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed ShowScene() for child popup (" + activeClosingPopupClass + ") while StorePopup is open!");
+                                    return;
+                                }
+                                if (activeClosingPopupClass === "StorePopup") storePopupHiddenSceneCount = 0;
                                 log("[👁️ ON_SHOW_POPUP] show=false -> ShowScene()");
                                 showSceneGlobalFn();
                             }
@@ -23996,6 +24040,686 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         } catch (eOther) {}
                         return defStrPtr;
                     }, "pointer", ["pointer", "int32", "pointer"])));
+
+                    // =========================================================================
+                    // 5g. OFFLINE SHOP ENGINE (Phase 1: Native StorePopup + Phase 2: Purchases)
+                    // =========================================================================
+                    var offlineShopTablesLoaded = false;
+                    var activeStoreAssistInstance = NULL;
+                    var offlineShopCardPoolNormal = null;
+                    var offlineShopCardPoolAll = null;
+
+                    function ensureOfflineShopTablesOpened() {
+                        if (offlineShopTablesLoaded) return;
+                        try {
+                            var adCls = getClass("Assembly-CSharp", "common.SuperStar.Application.Util", "AssetDownloader") ||
+                                        getClass("Assembly-CSharp", "", "AssetDownloader");
+                            if (!adCls || adCls.isNull()) {
+                                log("[-] [SHOP] AssetDownloader class not found");
+                                return;
+                            }
+                            var ad = il2cpp_object_new(adCls);
+                            var gcHandle = 0;
+                            if (il2cpp_gchandle_new && !ad.isNull()) {
+                                try { gcHandle = il2cpp_gchandle_new(ad, 0); } catch (eGch) {}
+                            }
+                            new NativeFunction(baseAddr.add(0xAD8EA8), "void", ["pointer", "pointer"])(ad, NULL);
+                            new NativeFunction(baseAddr.add(0xAE3660), "void", ["pointer", "pointer"])(ad, NULL);
+
+                            var dic = ad.add(0x48).readPointer();
+                            var entries = dic.add(0x18).readPointer();
+                            var count = dic.add(0x20).readS32();
+
+                            var targetTables = [
+                                "ExtraResourceData",
+                                "StoreMenuData", "StoreHomeData", "CardStoreData",
+                                "RhythmPointStoreData", "HeadphoneStoreData", "CardInvenExpandStoreData",
+                                "DiamondStoreData", "FreeDiamondStoreData", "SpecialStoreData",
+                                "RecommendStoreData", "ArtistStoreData", "MyStoreData",
+                                "MyStoreInfoData", "LobbyBgData", "LobbyBgStoreData", "PopupStoreData",
+                                "PointRewardData", "SelectCardData", "CashPurchaseEventData",
+                                "StarPassData", "StarPassStoreData",
+                                "CardBalanceData", "CardSellData", "CardIntensifyData",
+                                "CardGradeBonusData", "PrismData"
+                            ];
+
+                            var hits = [];
+                            for (var i = 0; i < count; i++) {
+                                var ent = entries.add(0x20 + i * 0x18);
+                                if (ent.readS32() < 0) continue;
+                                var kPtr = ent.add(0x8).readPointer();
+                                var vPtr = ent.add(0x10).readPointer();
+                                if (!kPtr || kPtr.isNull() || !vPtr || vPtr.isNull()) continue;
+                                var k = readIl2CppString(kPtr);
+                                if (targetTables.indexOf(k) === -1) continue;
+                                var fp = readIl2CppString(vPtr.add(0x10).readPointer());
+                                var jsonFp = fp.replace(/\.bin$/, ".json");
+                                var pf = vPtr.add(0x20).readPointer();
+                                var kp = vPtr.add(0x28).readPointer();
+                                if (!pf || pf.isNull() || !kp || kp.isNull()) continue;
+                                var mi = pf.add(0x28).readPointer();
+                                var gk = kp.add(0x10).readPointer();
+                                var rgctx = mi.add(0x30).readPointer();
+                                hits.push({
+                                    k: k,
+                                    jsonFp: jsonFp,
+                                    gk: gk,
+                                    toObjMI: rgctx.add(0x20).readPointer(),
+                                    openMI: rgctx.add(0x08).readPointer()
+                                });
+                            }
+
+                            var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                            var loadedCount = 0;
+                            for (var j = 0; j < hits.length; j++) {
+                                var x = hits[j];
+                                try {
+                                    var raw = readTextFile(x.jsonFp);
+                                    if (!raw) continue;
+                                    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+                                    // Filter out ad-only Card Packs (code 900/901) cleanly in offline mode (P4: ads disabled)
+                                    if (x.k === "CardStoreData") {
+                                        try {
+                                            var cdsArr = JSON.parse(raw);
+                                            var filteredCds = [];
+                                            for (var ci2 = 0; ci2 < cdsArr.length; ci2++) {
+                                                var cRow = cdsArr[ci2];
+                                                if (cRow && cRow.code !== 900 && cRow.code !== 901) {
+                                                    filteredCds.push(cRow);
+                                                }
+                                            }
+                                            raw = JSON.stringify(filteredCds);
+                                        } catch (eCdsF) {}
+                                    }
+                                    var jt = jParse(createIl2CppString(raw), NULL);
+                                    if (!jt || jt.isNull()) continue;
+                                    var list = new NativeFunction(x.toObjMI.readPointer(), "pointer", ["pointer", "pointer"])(jt, x.toObjMI);
+                                    new NativeFunction(x.openMI.readPointer(), "void", ["pointer", "pointer", "pointer", "pointer"])(
+                                        list, x.gk, createIl2CppString(x.jsonFp), x.openMI
+                                    );
+                                    loadedCount++;
+                                } catch (eTbl) {
+                                    log("[-] [SHOP] Failed loading table " + x.k + ": " + eTbl.message);
+                                }
+                            }
+
+                            // Ensure TimeControl / AppConfig / DateTime and all Store controllers have initialized static_fields (.cctor)
+                            try {
+                                var tcCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "TimeControl");
+                                if (tcCls && !tcCls.isNull()) ensureIl2CppClassInit(tcCls);
+                                var dtCls = getClass("mscorlib", "System", "DateTime");
+                                if (dtCls && !dtCls.isNull()) ensureIl2CppClassInit(dtCls);
+                                var acCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app", "AppConfig");
+                                if (acCls && !acCls.isNull()) ensureIl2CppClassInit(acCls);
+                            } catch (eCoreCi) {}
+                            var ctrlNames = [
+                                "ExtraResourceControl", "CashPurchaseEventDataControl",
+                                "StoreControl", "StoreMenuControl", "StoreNewsControl", "PointRewardControl",
+                                "CardStoreControl", "RhythmPointStoreControl", "HeadphoneStoreControl",
+                                "CardInvenExpandStoreControl", "DiamondStoreControl", "FreeDiamondStoreControl",
+                                "SpecialStoreControl", "RecommendStoreControl", "ArtistStoreDataControl",
+                                "MyStoreControl", "MyStoreInfoControl", "LobbyBgStoreDataControl",
+                                "MyLobbyControl", "PopupListStoreControl", "StarPassStoreControl"
+                            ];
+                            for (var ci = 0; ci < ctrlNames.length; ci++) {
+                                try {
+                                    var cCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", ctrlNames[ci]);
+                                    if (cCls && !cCls.isNull()) ensureIl2CppClassInit(cCls);
+                                } catch (eCi) {}
+                            }
+                            try {
+                                new NativeFunction(baseAddr.add(0xF87938), "bool", ["pointer"])(NULL); // RecommendStoreControl.get_IsOpened
+                                new NativeFunction(baseAddr.add(0xDE7DF8), "bool", ["pointer"])(NULL); // PopupListStoreControl.get_IsOpened
+                            } catch (ePreOpen) {}
+
+                            // Open all native Store controllers cleanly
+                            var voidOpens = [
+                                0xD252E0, // ExtraResourceControl.Open (pack artwork + currency icons 608/609/800..806!)
+                                0xC34300, // CashPurchaseEventDataControl.Open (must precede DiamondStoreControl.Open)
+                                0xB7F4F4, // StoreControl.Open
+                                0xE5D648, // StoreNewsControl.Open
+                                0x11446D4, // PointRewardControl.Open
+                                0x13919F8, // CardStoreControl.Open
+                                0xD4D970, // RhythmPointStoreControl.Open
+                                0xBA631C, // HeadphoneStoreControl.Open
+                                0x1384C68, // CardInvenExpandStoreControl.Open
+                                0x1251834, // DiamondStoreControl.Open
+                                0xD36E7C, // FreeDiamondStoreControl.Open
+                                0xD0B2BC, // SpecialStoreControl.Open
+                                0xF87DDC, // RecommendStoreControl.Open
+                                0xAD64D8, // ArtistStoreDataControl.Open
+                                0x1001BC0, // MyStoreControl.Open
+                                0x1002358, // MyStoreInfoControl.Open
+                                0xB3F628, // LobbyBgStoreDataControl.Open
+                                0xFF3B48, // MyLobbyControl.Open (must run before synchronous GetPointRewardInfo -> SortTypeReset!)
+                                0xDE82C8  // PopupListStoreControl.Open
+                            ];
+                            for (var vo = 0; vo < voidOpens.length; vo++) {
+                                try {
+                                    new NativeFunction(baseAddr.add(voidOpens[vo]), "void", ["pointer"])(NULL);
+                                } catch (eVo) {
+                                    log("[-] [SHOP] Controller Open(0x" + voidOpens[vo].toString(16) + ") warn: " + eVo.message);
+                                }
+                            }
+                            try {
+                                new NativeFunction(baseAddr.add(0xE571E4), "void", ["bool", "pointer"])(1, NULL); // StoreMenuControl.Open(true)
+                                new NativeFunction(baseAddr.add(0xE57AA0), "void", ["pointer"])(NULL); // StoreMenuControl.UpdateDisplayListAll()
+                                new NativeFunction(baseAddr.add(0xE5DA8C), "void", ["pointer"])(NULL); // StoreNewsControl.UpdateDisplayList()
+                            } catch (eSmc) {
+                                log("[-] [SHOP] StoreMenuControl/StoreNewsControl Open warn: " + eSmc.message);
+                            }
+
+                            if (gcHandle && typeof il2cpp_gchandle_free === "function") {
+                                try { il2cpp_gchandle_free(gcHandle); } catch (eGcf) {}
+                            }
+                            offlineShopTablesLoaded = true;
+                            log("[🛒 SHOP] Native Shop tables & controllers hydrated (" + loadedCount + "/" + hits.length + " tables)!");
+                        } catch (eShopLoad) {
+                            log("[-] [SHOP] ensureOfflineShopTablesOpened error: " + eShopLoad.message);
+                        }
+                    }
+
+                    function refreshStorePopupCurrencies() {
+                        try {
+                            refreshTopViewAll();
+                        } catch (eRt) {}
+                        try {
+                            if (activeStoreAssistInstance && !activeStoreAssistInstance.isNull()) {
+                                var sp = activeStoreAssistInstance.add(0x18).readPointer();
+                                if (sp && !sp.isNull()) {
+                                    new NativeFunction(baseAddr.add(0xB701F8), "void", ["pointer", "pointer", "pointer"])(
+                                        activeStoreAssistInstance, sp, NULL
+                                    );
+                                }
+                            }
+                        } catch (eRsp) {}
+                    }
+
+                    function createShopProvideList(entries) {
+                        try {
+                            var listCls = resolveMetadataSlot(0x31E3718);
+                            var ctorMi = resolveMetadataSlot(0x320B770);
+                            var addMi = resolveMetadataSlot(0x320B780);
+                            var pDataCls = resolveMetadataSlot(0x31F4CC8);
+                            var rpCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "RecentProvide") ||
+                                        getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "RecentProvide");
+                            if (!listCls || listCls.isNull() || !pDataCls || pDataCls.isNull() || !rpCls || rpCls.isNull()) return NULL;
+
+                            var listObj = il2cpp_object_new(listCls);
+                            new NativeFunction(baseAddr.add(0x23CD7B4), "void", ["pointer", "pointer"])(listObj, ctorMi);
+                            var addFn = new NativeFunction(baseAddr.add(0x23CE41C), "void", ["pointer", "pointer", "pointer"]);
+                            var pdCtorFn = new NativeFunction(baseAddr.add(0xBDF4A4), "void", ["pointer", "pointer", "pointer"]);
+                            var rpCtorFn = new NativeFunction(baseAddr.add(0xF87928), "void", ["pointer", "pointer"]);
+
+                            for (var i = 0; i < entries.length; i++) {
+                                var ent = entries[i];
+                                if (!ent) continue;
+                                var rpObj = il2cpp_object_new(rpCls);
+                                rpCtorFn(rpObj, NULL);
+                                rpObj.add(0x10).writePointer(createIl2CppString(ent.tag || ""));
+                                rpObj.add(0x18).writeS32(ent.item !== undefined ? ent.item : -1);
+                                rpObj.add(0x1C).writeU8(1); // Nullable<PaymentCategory>.has_value = true
+                                rpObj.add(0x20).writeS32(parseInt(ent.quantity, 10) || 0);
+                                if (ent.contextPtr && !ent.contextPtr.isNull()) {
+                                    rpObj.add(0x28).writePointer(ent.contextPtr);
+                                }
+                                rpObj.add(0x30).writeS32(parseInt(ent.providableItemCode, 10) || 0);
+
+                                var pdObj = il2cpp_object_new(pDataCls);
+                                pdCtorFn(pdObj, rpObj, NULL);
+                                addFn(listObj, pdObj, addMi);
+                            }
+                            return listObj;
+                        } catch (eSpl) {
+                            log("[-] [SHOP] createShopProvideList error: " + eSpl.message);
+                            return NULL;
+                        }
+                    }
+
+                    function ensureOfflineShopCardPools() {
+                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll) return;
+                        try {
+                            getCardMetadata(1001); // warm cddCache
+                            var tmdMap = {};
+                            try {
+                                var rawTmd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/tmd.json");
+                                if (rawTmd) {
+                                    if (rawTmd.charCodeAt(0) === 0xFEFF) rawTmd = rawTmd.slice(1);
+                                    var tArr = JSON.parse(rawTmd);
+                                    for (var ti = 0; ti < tArr.length; ti++) {
+                                        tmdMap[tArr[ti].code] = tArr[ti];
+                                    }
+                                }
+                            } catch (eTmdP) {}
+
+                            var normalPool = [];
+                            var allPool = [];
+                            var rawCdd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/cdd.json");
+                            if (rawCdd) {
+                                if (rawCdd.charCodeAt(0) === 0xFEFF) rawCdd = rawCdd.slice(1);
+                                var cArr = JSON.parse(rawCdd);
+                                for (var ci = 0; ci < cArr.length; ci++) {
+                                    var cm = cArr[ci];
+                                    if (!cm || cm.material === 1) continue;
+                                    if (cm.code >= 30001 && cm.code <= 30099) continue;
+                                    var tm = tmdMap[cm.theme];
+                                    if (tm && tm.rehearsalTheme) continue;
+                                    allPool.push(cm.code);
+                                    if (!tm || (parseInt(tm.limitedType, 10) || 0) === 0) {
+                                        normalPool.push(cm.code);
+                                    }
+                                }
+                            }
+                            if (normalPool.length === 0) normalPool = allPool.slice();
+                            if (allPool.length === 0) allPool = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
+                            offlineShopCardPoolNormal = normalPool;
+                            offlineShopCardPoolAll = allPool;
+                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length);
+                        } catch (ePool) {
+                            log("[-] [SHOP] ensureOfflineShopCardPools error: " + ePool.message);
+                            offlineShopCardPoolNormal = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
+                            offlineShopCardPoolAll = offlineShopCardPoolNormal;
+                        }
+                    }
+
+                    function generateOfflinePackCards(count, isPremium, profile) {
+                        ensureOfflineShopCardPools();
+                        var existing = (profile && Array.isArray(profile.inventoryCards)) ? profile.inventoryCards : [];
+                        var maxObjId = 900000;
+                        for (var ei = 0; ei < existing.length; ei++) {
+                            var oid = parseInt(existing[ei].objectID, 10) || 0;
+                            if (oid > maxObjId) maxObjId = oid;
+                        }
+
+                        var cards = [];
+                        var hasHighGrade = false;
+                        for (var i = 0; i < count; i++) {
+                            // Grade roll: 0=C, 1=B, 2=A, 3=S, 4=R
+                            var r = Math.random() * 100.0;
+                            var grade = 0;
+                            if (isPremium) {
+                                if (r < 50.0) grade = 1;       // B: 50%
+                                else if (r < 80.0) grade = 2;  // A: 30%
+                                else if (r < 95.0) grade = 3;  // S: 15%
+                                else grade = 4;                // R: 5%
+                            } else {
+                                if (r < 65.0) grade = 0;       // C: 65%
+                                else if (r < 90.0) grade = 1;  // B: 25%
+                                else if (r < 98.0) grade = 2;  // A: 8%
+                                else grade = 3;                // S: 2%
+                            }
+                            // Pity guarantee: Premium 10/30 packs always grant at least one S or R card
+                            if (isPremium && count >= 10 && i === count - 1 && !hasHighGrade) {
+                                grade = (Math.random() < 0.25) ? 4 : 3;
+                            }
+                            if (grade >= 3) hasHighGrade = true;
+
+                            var isPrism = Math.random() < (isPremium ? 0.10 : 0.02);
+                            var pool = isPremium ? offlineShopCardPoolAll : offlineShopCardPoolNormal;
+                            var cardID = pool[Math.floor(Math.random() * pool.length)];
+                            var stats = getCardBaseStats(grade, 1, isPrism);
+
+                            cards.push({
+                                objectID: maxObjId + 1 + i,
+                                energy: stats.energy,
+                                score: stats.score,
+                                level: 1,
+                                cardID: cardID,
+                                grade: grade,
+                                isEquip: false,
+                                isLock: false,
+                                isPrism: isPrism
+                            });
+                        }
+                        return cards;
+                    }
+
+                    // Install Offline Shop Hooks (Phase 1 & Phase 2)
+                    try {
+                        // Ensure Shop tables & StoreNewsControl.DisplayList are hydrated BEFORE any OnStore handler runs!
+                        var preShopHydrateHooks = [0xCEEE40, 0xB4C7F0, 0xC2CEB4, 0x105DD24, 0x11D2D14];
+                        for (var psi = 0; psi < preShopHydrateHooks.length; psi++) {
+                            try {
+                                Interceptor.attach(baseAddr.add(preShopHydrateHooks[psi]), {
+                                    onEnter: function () {
+                                        ensureOfflineShopTablesOpened();
+                                    }
+                                });
+                            } catch (ePsh) {}
+                        }
+
+                        // Track active StoreAssist instance for live currency header refreshes
+                        // Null-safe guard on DiamondStoreControl.Data.IsEvent (0x10343A4) when Events array is null
+                        var origDiaIsEventFn = new NativeFunction(baseAddr.add(0x10343A4), "bool", ["pointer", "int64", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0x10343A4), keepCb(new NativeCallback(function (thisPtr, dtVal, methodInfo) {
+                            if (!thisPtr || thisPtr.isNull()) return 0;
+                            var evArr = thisPtr.add(0x38).readPointer();
+                            if (!evArr || evArr.isNull()) return 0;
+                            return origDiaIsEventFn(thisPtr, dtVal, methodInfo);
+                        }, "bool", ["pointer", "int64", "pointer"])));
+                        Interceptor.attach(baseAddr.add(0xB6F108), { // StoreAssist.Start
+                            onEnter: function (args) {
+                                activeStoreAssistInstance = args[0];
+                                ensureOfflineShopTablesOpened();
+                            }
+                        });
+                        Interceptor.attach(baseAddr.add(0xB6FD74), { // StoreAssist.Close
+                            onEnter: function () {
+                                activeStoreAssistInstance = NULL;
+                            }
+                        });
+
+                        // Safe offline replacement for InventoryControl.AddCardList (0xF2A37C) used by ProvideControl.AddCardPack_*
+                        // Only invokes native AddCard when CardMap is initialized, preventing caught NRE spam while syncing live Inventory cleanly
+                        var addCardSingleFn = new NativeFunction(baseAddr.add(0xF2A210), "void", ["pointer", "pointer"]);
+                        var getCardMapFn = new NativeFunction(baseAddr.add(0xF2751C), "pointer", ["pointer"]);
+                        Interceptor.replace(baseAddr.add(0xF2A37C), keepCb(new NativeCallback(function (cardItemsArr, methodInfo) {
+                            try {
+                                if (!cardItemsArr || cardItemsArr.isNull()) return cardItemsArr;
+                                var arrLen = cardItemsArr.add(0x18).readU32();
+                                if (arrLen <= 0 || arrLen > 100) return cardItemsArr;
+                                var cardMapPtr = NULL;
+                                try { cardMapPtr = getCardMapFn(NULL); } catch (eCm) {}
+                                var hasCardMap = !!(cardMapPtr && !cardMapPtr.isNull());
+                                var synced = 0;
+                                for (var i = 0; i < arrLen; i++) {
+                                    var cardItemObj = cardItemsArr.add(0x20 + i * Process.pointerSize).readPointer();
+                                    if (!cardItemObj || cardItemObj.isNull()) continue;
+                                    var rawCard = cardItemObj.add(0x10).readPointer();
+                                    if (!rawCard || rawCard.isNull()) continue;
+                                    var objId = rawCard.add(0x10).readS64().toNumber();
+                                    var key = objIdKey(objId);
+                                    if (il2cpp_gchandle_new) {
+                                        try { il2cpp_gchandle_new(cardItemObj, 0); } catch (eGh) {}
+                                    }
+                                    if (hasCardMap) {
+                                        try { addCardSingleFn(cardItemObj, NULL); } catch (eAcs) {}
+                                    }
+                                    if (!offlineCardItemByObjectId[key]) {
+                                        loonaCardItems.push(cardItemObj);
+                                        offlineCardItemByObjectId[key] = cardItemObj;
+                                        synced++;
+                                    }
+                                }
+                                if (synced > 0) {
+                                    sortLoonaCardItems();
+                                    log("[🃏 SHOP SYNC] AddCardList registered " + synced + " new pack CardItems into live Inventory!");
+                                }
+                            } catch (eAcl) {
+                                log("[-] [SHOP] AddCardList offline warn: " + eAcl.message);
+                            }
+                            return cardItemsArr;
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // --- Phase 1: StoreControl Init RPCs ---
+                        Interceptor.replace(baseAddr.add(0xB6FF8C), keepCb(new NativeCallback(function (cbPtr, loginState, methodInfo) {
+                            log("[🛒 SHOP RPC] StoreControl.GetPointRewardInfo offline");
+                            var prData = NULL;
+                            try {
+                                var prCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "StoreControl/PointRewardData") ||
+                                            getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "PointRewardData");
+                                if (!prCls || prCls.isNull()) {
+                                    var scCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "StoreControl");
+                                    if (scCls && !scCls.isNull() && il2cpp_class_get_nested_types) {
+                                        var iter = Memory.alloc(Process.pointerSize);
+                                        iter.writePointer(NULL);
+                                        var nt;
+                                        while (!(nt = il2cpp_class_get_nested_types(scCls, iter)).isNull()) {
+                                            var nName = il2cpp_class_get_name(nt).readUtf8String();
+                                            if (nName === "PointRewardData") { prCls = nt; break; }
+                                        }
+                                    }
+                                }
+                                if (prCls && !prCls.isNull()) {
+                                    prData = il2cpp_object_new(prCls);
+                                    new NativeFunction(baseAddr.add(0xC7B550), "void", ["pointer", "pointer"])(prData, NULL);
+                                    prData.add(0x10).writeU8(1); // success = true
+                                }
+                            } catch (ePr) {
+                                log("[-] [SHOP] PointRewardData alloc error: " + ePr.message);
+                            }
+                            safeInvokeDelegate1(cbPtr, "pointer", prData);
+                        }, "void", ["pointer", "bool", "pointer"])));
+
+                        var storeOkIntCb = function (label) {
+                            return keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                                log("[🛒 SHOP RPC] " + label + " -> 1000");
+                                safeInvokeActionInt(cbPtr, 1000);
+                            }, "void", ["pointer", "pointer"]));
+                        };
+                        Interceptor.replace(baseAddr.add(0xB71CEC), storeOkIntCb("GetBuyCount"));
+                        Interceptor.replace(baseAddr.add(0xB72634), storeOkIntCb("GetLimitedBuyCount"));
+                        Interceptor.replace(baseAddr.add(0xB8398C), storeOkIntCb("GetConsumableItemCount"));
+                        Interceptor.replace(baseAddr.add(0xB83B24), storeOkIntCb("GetMembership"));
+                        Interceptor.replace(baseAddr.add(0xB838CC), storeOkIntCb("GetPurchaseEvent"));
+
+                        Interceptor.replace(baseAddr.add(0xB804DC), keepCb(new NativeCallback(function (methodInfo) {
+                            return 1; // IapEnabled = true
+                        }, "bool", ["pointer"])));
+                        Interceptor.replace(baseAddr.add(0xB80538), keepCb(new NativeCallback(function (timeout, cbPtr, methodInfo) {
+                            log("[🛒 SHOP RPC] InAppInitialize -> Ok (0)");
+                            safeInvokeActionInt(cbPtr, 0);
+                        }, "void", ["float", "pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xB81AD8), keepCb(new NativeCallback(function (cbPtr, forceFinish, methodInfo) {
+                            // UpdateIncompleteTransaction -> safe no-op offline
+                        }, "void", ["pointer", "bool", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xB83BE4), keepCb(new NativeCallback(function (dataList, cbPtr, methodInfo) {
+                            safeInvokeActionIntList(cbPtr, 1000, NULL);
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // --- Online-only Feature Guards (Probability, Ads, Gift, Phase 3 IAP placeholders) ---
+                        Interceptor.replace(baseAddr.add(0xB754A0), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            openOfflineNoticePopup(
+                                "Drop Rates (Offline Mode)",
+                                "Normal Card Pack (RP):\nC: 65% | B: 25% | A: 8% | S: 2% | Prism: 2%\n\nPremium Card Pack (Diamonds):\nB: 50% | A: 30% | S: 15% | R: 5% | Prism: 10%\n(10/30 Packs guarantee S/R + Limited Themes!)"
+                            );
+                        }, "void", ["pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xB75CD8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            openOfflineNoticePopup("Ads (Offline Mode)", "Rewarded video ads are disabled in offline standalone mode.");
+                        }, "void", ["pointer", "pointer"])));
+                        // Disable ad button refresh / ad availability checks offline (prevents ADControl.Find(1) NRE on StorePopup open!)
+                        Interceptor.replace(baseAddr.add(0xB76AB4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            // StoreAssist.RefreshAdButton -> no-op offline
+                        }, "void", ["pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0x1222BC0), keepCb(new NativeCallback(function (adType, methodInfo) {
+                            return 0; // ADControl.IsEnabled -> false offline
+                        }, "bool", ["int", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xE4A6E4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            return 0; // CardStoreControl.Data.get_IsAD -> false offline (never query ADControl.GetData)
+                        }, "bool", ["pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xAACBAC), keepCb(new NativeCallback(function (methodInfo) {
+                            return 1900; // UserControl.get_GetMaxExtendedInvenCount -> 200 base + 85*20 expansions
+                        }, "int", ["pointer"])));
+                        Interceptor.replace(baseAddr.add(0xB7584C), keepCb(new NativeCallback(function (thisPtr, storePopup, methodInfo) {
+                            openOfflineNoticePopup("Free Diamonds (Offline Mode)", "Offerwall and ad rewards are disabled in offline standalone mode.");
+                            return 0;
+                        }, "bool", ["pointer", "pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xB759D8), keepCb(new NativeCallback(function (thisPtr, storePopup, idx, methodInfo) {
+                            openOfflineNoticePopup("Free Diamonds (Offline Mode)", "Offerwall and ad rewards are disabled in offline standalone mode.");
+                        }, "void", ["pointer", "pointer", "int", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xE65E80), keepCb(new NativeCallback(function (type, prodPath, iconPath, code, price, packIdx, qty, evCode, anaData, cbPtr, methodInfo) {
+                            openOfflineNoticePopup("Send Gift (Offline Mode)", "Sending gifts to other players requires an online server.");
+                        }, "void", ["int", "pointer", "pointer", "int16", "int", "int", "int", "pointer", "pointer", "pointer", "pointer"])));
+                        var giftOfflineCb = keepCb(new NativeCallback(function (code, price, targetId, desc, cbPtr, methodInfo) {
+                            openOfflineNoticePopup("Send Gift (Offline Mode)", "Sending gifts to other players requires an online server.");
+                            safeInvokeActionInt(cbPtr, -6001);
+                        }, "void", ["int16", "int", "int64", "pointer", "pointer", "pointer"]));
+                        Interceptor.replace(baseAddr.add(0xB83548), giftOfflineCb);
+                        Interceptor.replace(baseAddr.add(0xB83628), giftOfflineCb);
+                        Interceptor.replace(baseAddr.add(0xB83708), giftOfflineCb);
+
+                        // Phase 3 IAP placeholders (prevent Google Play Billing calls until converted to Diamonds/RP in Phase 3)
+                        var iapPhase3Guard = function (label) {
+                            return keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                                log("[🛒 SHOP IAP GUARD] " + label + " blocked cleanly until Phase 3 conversion");
+                                try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLc) {} // LoadingIndicator.Complete
+                                openOfflineNoticePopup("Offline Store (Phase 3)", "Real-money billing is disabled. This section will be converted to RP / Diamonds in Phase 3.");
+                            }, "void", ["pointer", "pointer", "pointer"]));
+                        };
+                        Interceptor.replace(baseAddr.add(0xB81C98), iapPhase3Guard("BuyDiamond"));
+                        Interceptor.replace(baseAddr.add(0xB828D8), iapPhase3Guard("BuyRecommendIAP"));
+                        Interceptor.replace(baseAddr.add(0xB8324C), iapPhase3Guard("BuyArtistPackIAP"));
+                        Interceptor.replace(baseAddr.add(0xB83E40), iapPhase3Guard("BuyMyLobbyBgIAP"));
+                        Interceptor.replace(baseAddr.add(0xB83F78), iapPhase3Guard("BuyStarPassIAP"));
+                        Interceptor.replace(baseAddr.add(0xB81DD0), iapPhase3Guard("BuyPopup"));
+
+                        // --- Phase 2: Working Offline Purchases (RP, Headphones, Inventory Expand, Card Packs) ---
+                        // 2a. StoreControl.BuyRhythmPoint (0xB82358)
+                        Interceptor.replace(baseAddr.add(0xB82358), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var price = new NativeFunction(baseAddr.add(0xBE8724), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var qty = new NativeFunction(baseAddr.add(0xBE86EC), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var bonus = new NativeFunction(baseAddr.add(0xBE8708), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var totalRp = Math.max(0, qty + bonus);
+                                var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var curDia = parseInt(profile.diamond, 10) || 0;
+                                if (curDia < price) {
+                                    log("[-] [SHOP BUY RP] Insufficient Diamonds: need=" + price + " have=" + curDia);
+                                    safeInvokeActionIntList(cbPtr, -6004, NULL);
+                                    return;
+                                }
+                                profile.diamond = curDia - price;
+                                profile.rhythmPoint = (parseInt(profile.rhythmPoint, 10) || 0) + totalRp;
+                                savePlayerProfile(profile);
+                                refreshStorePopupCurrencies();
+                                var pList = createShopProvideList([{ tag: "rhythmPoint", item: 5, quantity: totalRp, providableItemCode: 4 }]);
+                                log("[🛒 SHOP BUY RP] -" + price + " Dia -> +" + totalRp + " RP (newDia=" + profile.diamond + ", newRP=" + profile.rhythmPoint + ")");
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eBuyRp) {
+                                log("[-] [SHOP BUY RP] Error: " + eBuyRp.message);
+                                safeInvokeActionIntList(cbPtr, -6001, NULL);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 2b. StoreControl.BuyHeadphone (0xB82524)
+                        Interceptor.replace(baseAddr.add(0xB82524), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var price = new NativeFunction(baseAddr.add(0xCA815C), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var qty = new NativeFunction(baseAddr.add(0xCA8124), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var bonus = new NativeFunction(baseAddr.add(0xCA8140), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var totalHp = Math.max(0, qty + bonus);
+                                var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var curDia = parseInt(profile.diamond, 10) || 0;
+                                if (curDia < price) {
+                                    log("[-] [SHOP BUY HP] Insufficient Diamonds: need=" + price + " have=" + curDia);
+                                    safeInvokeActionIntList(cbPtr, -6004, NULL);
+                                    return;
+                                }
+                                var curHp = getPlayerHeadphone();
+                                profile.diamond = curDia - price;
+                                profile.headphone = curHp + totalHp;
+                                profile.lastHeadphoneChargeMs = Date.now();
+                                savePlayerProfile(profile);
+                                refreshStorePopupCurrencies();
+                                var pList = createShopProvideList([{ tag: "headphone", item: 6, quantity: totalHp, providableItemCode: 6 }]);
+                                log("[🛒 SHOP BUY HP] -" + price + " Dia -> +" + totalHp + " HP (newDia=" + profile.diamond + ", newHP=" + profile.headphone + ")");
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eBuyHp) {
+                                log("[-] [SHOP BUY HP] Error: " + eBuyHp.message);
+                                safeInvokeActionIntList(cbPtr, -6001, NULL);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 2c. StoreControl.BuyCardInvenExpand (0xB837E8)
+                        Interceptor.replace(baseAddr.add(0xB837E8), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var price = new NativeFunction(baseAddr.add(0xE4541C), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var qty = new NativeFunction(baseAddr.add(0xE453C8), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var bonus = new NativeFunction(baseAddr.add(0xE453E4), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var addSlots = (qty + bonus) > 0 ? (qty + bonus) : 20;
+                                var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var curMax = parseInt(profile.cardInvenMax, 10) || 200;
+                                if (curMax >= 1900) {
+                                    safeInvokeActionInt(cbPtr, -6007);
+                                    return;
+                                }
+                                var curDia = parseInt(profile.diamond, 10) || 0;
+                                if (curDia < price) {
+                                    log("[-] [SHOP BUY INVEN] Insufficient Diamonds: need=" + price + " have=" + curDia);
+                                    safeInvokeActionInt(cbPtr, -6004);
+                                    return;
+                                }
+                                profile.diamond = curDia - price;
+                                profile.cardInvenMax = curMax + addSlots;
+                                savePlayerProfile(profile);
+                                refreshStorePopupCurrencies();
+                                log("[🛒 SHOP BUY INVEN] -" + price + " Dia -> +" + addSlots + " slots (newMax=" + profile.cardInvenMax + ", newDia=" + profile.diamond + ")");
+                                safeInvokeActionInt(cbPtr, 1000);
+                            } catch (eBuyInv) {
+                                log("[-] [SHOP BUY INVEN] Error: " + eBuyInv.message);
+                                safeInvokeActionInt(cbPtr, -6001);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 2d. StoreControl.BuyCardPack (0xB82A10)
+                        Interceptor.replace(baseAddr.add(0xB82A10), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var code = new NativeFunction(baseAddr.add(0xE4A1D0), "int16", ["pointer", "pointer"])(dataPtr, NULL);
+                                var price = new NativeFunction(baseAddr.add(0xE4A934), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var qty = new NativeFunction(baseAddr.add(0xE4A8C4), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var bonus = new NativeFunction(baseAddr.add(0xE4A8E0), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var payCat = new NativeFunction(baseAddr.add(0xE4A918), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var totalCards = Math.max(1, qty + bonus);
+                                var isPremium = (payCat === 1 || code === 0 || code === 1 || code === 2 || code === 901);
+
+                                var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                if (!Array.isArray(profile.inventoryCards)) profile.inventoryCards = [];
+                                var maxSlots = parseInt(profile.cardInvenMax, 10) || 200;
+                                if (profile.inventoryCards.length + totalCards > maxSlots) {
+                                    log("[-] [SHOP BUY PACK] Inventory full: " + profile.inventoryCards.length + "+" + totalCards + " > " + maxSlots);
+                                    safeInvokeActionIntList(cbPtr, -6007, NULL);
+                                    return;
+                                }
+
+                                if (price > 0) {
+                                    if (isPremium) {
+                                        var curDia = parseInt(profile.diamond, 10) || 0;
+                                        if (curDia < price) {
+                                            safeInvokeActionIntList(cbPtr, -6004, NULL);
+                                            return;
+                                        }
+                                        profile.diamond = curDia - price;
+                                    } else {
+                                        var curRp = parseInt(profile.rhythmPoint, 10) || 0;
+                                        if (curRp < price) {
+                                            safeInvokeActionIntList(cbPtr, -6004, NULL);
+                                            return;
+                                        }
+                                        profile.rhythmPoint = curRp - price;
+                                    }
+                                }
+
+                                var generated = generateOfflinePackCards(totalCards, isPremium, profile);
+                                for (var gi = 0; gi < generated.length; gi++) {
+                                    profile.inventoryCards.push(generated[gi]);
+                                }
+                                savePlayerProfile(profile);
+                                refreshStorePopupCurrencies();
+
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                var jArr = jParse(createIl2CppString(JSON.stringify(generated)), NULL);
+                                var pList = createShopProvideList([{
+                                    tag: "cardPack",
+                                    item: isPremium ? 1 : 0, // CARD_PACK_PREMIUM (1) or CARD_PACK_NORMAL (0)
+                                    quantity: totalCards,
+                                    contextPtr: jArr,
+                                    providableItemCode: isPremium ? 1 : 0
+                                }]);
+
+                                log("[🃏 SHOP BUY PACK] code=" + code + " premium=" + isPremium + " price=" + price + " cards=" + totalCards + " (inv=" + profile.inventoryCards.length + "/" + maxSlots + ", RP=" + profile.rhythmPoint + ", Dia=" + profile.diamond + ")");
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eBuyCp) {
+                                log("[-] [SHOP BUY PACK] Error: " + eBuyCp.message);
+                                safeInvokeActionIntList(cbPtr, -6001, NULL);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        log("[+] Offline Shop Phase 1 & Phase 2 hooks installed!");
+                    } catch (eShopHooks) {
+                        log("[-] Error installing Offline Shop hooks: " + eShopHooks.message);
+                    }
 
                     // 6. Diagnostic trace & Prefab Shield for SelectMusicScene & IngameLoadingScene & IngameScene & ResultScene
                     try {

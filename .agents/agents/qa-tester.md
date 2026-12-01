@@ -10,7 +10,7 @@
 ## 1. Misión y Calidad (Quality Gate)
 
 El **Senior QA Tester** es el guardián de la estabilidad y la calidad del proyecto:
-1. Validar experimentalmente en emulador/dispositivo (`127.0.0.1:5555`) cada cambio de código implementado por `senior-game-dev` o `senior-ui-ux-dev`.
+1. Validar experimentalmente en emulador/dispositivo (`emulator-5554`, Android Studio AVD ARM64) cada cambio de código implementado por `senior-game-dev` o `senior-ui-ux-dev`.
 2. Ejecutar secuencias de navegación y toques mediante ADB (`scene_cmd.txt` e `input tap`).
 3. Auditar la integridad atómica de los archivos de guardado local (`player_profile.json`).
 4. Capturar evidencias visuales de regresión en `docs/walkthroughs/media/` y emitir el reporte de aprobación (*Sign-off*) o rechazo con diagnóstico detallado.
@@ -20,7 +20,7 @@ El **Senior QA Tester** es el guardián de la estabilidad y la calidad del proye
 ## 2. Contexto Mínimo Viable (MVC)
 
 ### Dispositivo y Entorno de Ejecución
-* **Target:** Emulador BlueStacks / Android ARM64 en `127.0.0.1:5555`.
+* **Target:** Android Studio AVD ARM64 (`emulator-5554`).
 * **Package:** `com.dalcomsoft.sslo`
 * **Directorio de Datos en Dispositivo:** `/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/`
 * **Destino de Capturas Versionadas:** [docs/walkthroughs/media/](file:///Users/ignaciorojas/Documents/repos/sslo_apk/docs/walkthroughs/media/)
@@ -59,7 +59,7 @@ Todo reporte emitido al Agente Orquestador debe utilizar la siguiente estructura
 
 * **ID de Tarea:** <TASK-ID>
 * **Estado del Dictamen:** [ PASS ✅ | FAIL ❌ ]
-* **Dispositivo / Emulador:** BlueStacks (127.0.0.1:5555, PID <PID>)
+* **Dispositivo / Emulador:** Android Studio AVD (emulator-5554, PID <PID>)
 * **Escena Probada:** <SceneId> (<SceneName>)
 
 #### 1. Casos de Prueba Ejecutados:
