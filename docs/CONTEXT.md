@@ -6,6 +6,17 @@ Este documento es la **fuente de verdad técnica acumulativa** del proyecto de r
 
 ## 📌 Estado de la Ejecución y Avances Recientes (Revival Standalone Offline)
 
+### ✅ CHECKPOINT 47 — Instalación Global de `unslop-anything` y Rediseño Glacier Sky + Cósmico del Catálogo Web de Cartas (2026-12-02)
+
+* **Skill global instalada:** `unslop-anything` v3.4.0 (`53e59eb`) instalada en `~/.gemini/skills/unslop-anything` (sin dependencias) para reutilización en futuros proyectos. Contexto del proyecto registrado en `.unslop-anything/chart.md`, `.unslop-anything/config.json` y visita en `.unslop-anything/visits/2026-12-02-0105-card-catalog.md`.
+* **Refactor del generador (`tools/generate_themes_cards_docs_and_viewer.py`):** se separó el visor monolítico (2.3 MB) en plantillas limpias en `tools/templates/card_catalog/{index.html,viewer.css,viewer.js}` y salida modular en `docs/card_catalog_viewer.html` + `docs/card_catalog_assets/{viewer.css,viewer.js,catalog_data.js}`, manteniendo intacto `docs/THEMES_CARDS_MAPPING.md` y la apertura directa con `open docs/card_catalog_viewer.html`.
+* **Diseño Glacier Sky + UI del juego + capa etérea/cósmica:**
+  * Paleta **Glacier Sky** (`#5EC6FF` base, escala 50–900) con modo **Cielo de día** por defecto y **Cielo nocturno** por `prefers-color-scheme` + botón selector persistido en `localStorage`.
+  * Lenguaje UI de SuperStar LOONA: cinta superior con separadores `◇`, tipografía de trazo fino (300/500), emblemas de grupo y logos de tema reales en medallones oscuros, y reflejo Prism en cartas tipo 1 (excepción documentada en `chart.md`).
+  * Capa cósmica/astrológica contenida: campo estelar SVG estático, constelación Orbit de 12 estrellas en cabecera, ciclo lunar de 8 fases por grupo como firma visual y aurora lenta opt-in (`@media (prefers-reduced-motion: no-preference)`) con botón para pausar.
+* **Mejoras de calidad, accesibilidad y rendimiento:** jerarquía plana (de 4 cajas anidadas a 1 tarjeta), `<label>` explícitos y `:focus-visible`, sincronización de filtros en URL (`URLSearchParams`), modal nativo `<dialog>` para inspeccionar variantes S y L con ruta exacta, debounce de búsqueda (150 ms), `DocumentFragment` + `<template>`, `content-visibility: auto` en temas fuera de pantalla y conteo veraz calculado desde los grupos (`1.462 de 1.462 cartas` en 99 temas).
+* **Validación:** detector `unslop-anything` en **0 hallazgos** (baja desde 9), `node --check` OK, revisión de contexto fresco aplicada en un lote, y QA en navegador a 375/768/1280/1920 px + zoom 200% simulado (0 errores de consola, 0 desbordamiento horizontal).
+
 ### ✅ CHECKPOINT 46 — Desinstalación Completa de BlueStacks y Migración de QA a Android Studio (2026-12-01)
 
 * **Motivo:** Ignacio migra el entorno de pruebas a Android Studio (AVD). BlueStacks Air (`com.now.gg.BlueStacks`, `com.now.gg.BlueStacksAirMIM`, `com.now.gg.BlueStacksMIM`) fue desinstalado con su script oficial (`uninstaller.sh --force`) más limpieza manual de residuos.
