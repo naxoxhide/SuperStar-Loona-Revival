@@ -6238,6 +6238,14 @@ function initIl2Cpp(module) {
                                 var cGrp = parseInt(cr.groupID, 10) || 0;
                                 var cArt = parseInt(cr.artistID, 10) || 0;
                                 var cThm = parseInt(cr.theme, 10) || 0;
+                                var cSmallPath = resolveSharedUrlRelPath(cr.cardImageSmall, "asiudgasg/asodhsg/wadceg/" + cCode + "_s.i.bytes");
+                                var cLargePath = resolveSharedUrlRelPath(cr.cardImageLarge, "asiudgasg/asodhsg/wadceg/" + cCode + "_l.i.bytes");
+                                if (cLargePath && cLargePath.indexOf("wadceg/") !== -1 && cLargePath.indexOf("_s.i.bytes") !== -1) {
+                                    var hiResLarge = "asiudgasg/asodhsg/wadceg/" + cCode + "_l.i.bytes";
+                                    if (fileExists("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/" + hiResLarge)) {
+                                        cLargePath = hiResLarge;
+                                    }
+                                }
                                 cardsObj[String(cCode)] = {
                                     code: cCode,
                                     groupID: cGrp,
@@ -6246,8 +6254,8 @@ function initIl2Cpp(module) {
                                     type: parseInt(cr.type, 10) || 0,
                                     material: parseInt(cr.material, 10) || 0,
                                     intensifyPercentage: parseInt(cr.intensifyPercentage, 10) || 0,
-                                    smallImagePath: resolveSharedUrlRelPath(cr.cardImageSmall, "asiudgasg/asodhsg/wadceg/" + cCode + "_s.i.bytes"),
-                                    largeImagePath: resolveSharedUrlRelPath(cr.cardImageLarge, "asiudgasg/asodhsg/wadceg/" + cCode + "_l.i.bytes")
+                                    smallImagePath: cSmallPath,
+                                    largeImagePath: cLargePath
                                 };
                                 if (playableSet[cGrp]) {
                                     if (cThm > 0) {
@@ -6446,6 +6454,14 @@ function initIl2Cpp(module) {
                                 urlToCardMap = {};
                                 for (var i = 0; i < arr.length; i++) {
                                     var item = arr[i];
+                                    var normSmall = resolveSharedUrlRelPath(item.cardImageSmall, "asiudgasg/asodhsg/wadceg/" + item.code + "_s.i.bytes");
+                                    var normLarge = resolveSharedUrlRelPath(item.cardImageLarge, "asiudgasg/asodhsg/wadceg/" + item.code + "_l.i.bytes");
+                                    if (normLarge && normLarge.indexOf("wadceg/") !== -1 && normLarge.indexOf("_s.i.bytes") !== -1) {
+                                        var normHiLarge = "asiudgasg/asodhsg/wadceg/" + item.code + "_l.i.bytes";
+                                        if (fileExists("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/" + normHiLarge)) {
+                                            normLarge = normHiLarge;
+                                        }
+                                    }
                                     var normalized = {
                                         code: item.code,
                                         groupID: item.groupID,
@@ -6459,8 +6475,8 @@ function initIl2Cpp(module) {
                                         intensifyPercentage: item.intensifyPercentage || 0,
                                         cardImageSmall: item.cardImageSmall,
                                         cardImageLarge: item.cardImageLarge,
-                                        smallImagePath: resolveSharedUrlRelPath(item.cardImageSmall, "asiudgasg/asodhsg/wadceg/" + item.code + "_s.i.bytes"),
-                                        largeImagePath: resolveSharedUrlRelPath(item.cardImageLarge, "asiudgasg/asodhsg/wadceg/" + item.code + "_l.i.bytes")
+                                        smallImagePath: normSmall,
+                                        largeImagePath: normLarge
                                     };
                                     cddCache[item.code] = normalized;
                                     if (item.cardImageSmall) {
@@ -13259,23 +13275,14 @@ function initIl2Cpp(module) {
 
                             if (!relPath || relPath.length === 0) return NULL;
 
-                            // Accurate asset resolution: sdhgauwehdnu (artist empty card) vs wadceg (playable card)
+                            // Accurate asset resolution: sdhgauwehdnu (explicit artist empty card) vs wadceg (explicit playable card photo)
+                            // Never hijack explicit wadceg/ requests into sdhgauwehdnu/; unowned CardBook slots explicitly request sdhgauwehdnu/.
                             var tex = NULL;
                             if (relPath.indexOf("sdhgauwehdnu/") !== -1) {
                                 var matchEmpty = relPath.match(/(\d+)_([sl])\.i\.bytes/);
                                 if (matchEmpty) {
                                     var aCode = parseInt(matchEmpty[1], 10);
                                     tex = getOrCreateEmptyCardTexture(aCode, matchEmpty[2] === "l");
-                                }
-                            } else if (relPath.indexOf("wadceg/") !== -1) {
-                                var matchWad = relPath.match(/(\d+)_([sl])\.i\.bytes/);
-                                if (matchWad) {
-                                    var cId = parseInt(matchWad[1], 10);
-                                    if (!accountOwnedCards[cId]) {
-                                        // Unowned card in inventory or preview: load card's sdhgauwehdnu empty texture
-                                        var emptyCode = (typeof cardIdToEmptyArtistMap !== "undefined" && cardIdToEmptyArtistMap[cId]) || cId;
-                                        tex = getOrCreateEmptyCardTexture(emptyCode, matchWad[2] === "l");
-                                    }
                                 }
                             }
 
@@ -21380,13 +21387,35 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         log("[-] Error replacing CardIntensifyPopup.OnTry: " + eRepTry.message);
                     }
 
-                    // Popup.Close (0x114247C) -> Ensure root GameObject of any closed popup is deactivated cleanly & track nested lifecycle via LIFO stack
-                    var closingPopupClassStack = [];
+                    // Popup.Build (0x114AE24) & Popup.Close (0x114247C) -> Track exact per-popup HideScene() ownership across all popups
+                    // Native Popup.Build checks paramBuffer.hideScene (+0x5A) before invoking OnPopupShowEvents(true),
+                    // whereas native Popup.Close unconditionally invokes OnPopupShowEvents(false) without checking hideScene.
+                    // Tracking exact popup instances that invoked HideScene guarantees 1:1 SceneControl.HideCount balance everywhere.
+                    var buildingPopupStack = [];
+                    var closingPopupStack = [];
+                    var hiddenScenePopups = {};
+                    try {
+                        Interceptor.attach(baseAddr.add(0x114AE24), {
+                            onEnter: function(args) {
+                                var pKey = (args[0] && !args[0].isNull()) ? args[0].toString() : "";
+                                buildingPopupStack.push(pKey);
+                            },
+                            onLeave: function(retval) {
+                                if (buildingPopupStack.length > 0) buildingPopupStack.pop();
+                            }
+                        });
+                        log("[+] Interceptor.attach installed on Popup.Build (0x114AE24)!");
+                    } catch (ePopBld) {
+                        log("[-] Error attaching Popup.Build: " + ePopBld.message);
+                    }
+
                     try {
                         Interceptor.attach(baseAddr.add(0x114247C), {
                             onEnter: function(args) {
                                 this.pop = args[0];
+                                this.popKey = (this.pop && !this.pop.isNull()) ? this.pop.toString() : "";
                                 this.className = "";
+                                this.hideScene = 1;
                                 try {
                                     if (this.pop && !this.pop.isNull()) {
                                         var klass = this.pop.readPointer();
@@ -21396,9 +21425,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                                 this.className = namePtr.readCString();
                                             }
                                         }
+                                        var pBuf = this.pop.add(0x38).readPointer();
+                                        if (pBuf && !pBuf.isNull()) {
+                                            this.hideScene = pBuf.add(0x5A).readU8();
+                                        }
                                     }
                                 } catch (eClsN) {}
-                                closingPopupClassStack.push(this.className || "");
+                                closingPopupStack.push({ key: this.popKey, className: this.className || "", hideScene: this.hideScene });
                                 activeClosingPopupClass = this.className || null;
                             },
                             onLeave: function(retval) {
@@ -21419,9 +21452,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         }
                                     }
                                 } catch (eClsPopGo) {}
-                                if (closingPopupClassStack.length > 0) closingPopupClassStack.pop();
-                                activeClosingPopupClass = closingPopupClassStack.length > 0
-                                    ? (closingPopupClassStack[closingPopupClassStack.length - 1] || null)
+                                if (this.popKey && hiddenScenePopups[this.popKey]) {
+                                    delete hiddenScenePopups[this.popKey];
+                                }
+                                if (closingPopupStack.length > 0) closingPopupStack.pop();
+                                activeClosingPopupClass = closingPopupStack.length > 0
+                                    ? (closingPopupStack[closingPopupStack.length - 1].className || null)
                                     : null;
                             }
                         });
@@ -21430,44 +21466,33 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         log("[-] Error attaching Popup.Close: " + ePopCls.message);
                     }
 
-                    // TopViewControl.OnShowPopupEvent (0xB2EC60) -> Maintain exact 1:1 HideScene/ShowScene balance across nested popups and StorePopup transitions
+                    // TopViewControl.OnShowPopupEvent (0xB2EC60) -> Universal exact 1:1 HideScene/ShowScene balance across all popups
                     try {
                         var hideSceneGlobalFn = new NativeFunction(baseAddr.add(0xD57338), "void", []);
                         var showSceneGlobalFn = new NativeFunction(baseAddr.add(0xD575F0), "void", []);
 
-                        var storePopupHiddenSceneCount = 0;
-                        var suppressedStoreChildHides = 0;
                         Interceptor.replace(baseAddr.add(0xB2EC60), keepCb(new NativeCallback(function(thiz, show) {
-                            var isViewingStore = false;
-                            try { isViewingStore = new NativeFunction(baseAddr.add(0xB6ED70), "bool", ["pointer"])(NULL) !== 0; } catch (eStV) {}
-                            var closingCls = (closingPopupClassStack.length > 0)
-                                ? (closingPopupClassStack[closingPopupClassStack.length - 1] || activeClosingPopupClass)
-                                : activeClosingPopupClass;
                             if (show !== 0) {
-                                if (isViewingStore && storePopupHiddenSceneCount > 0) {
-                                    suppressedStoreChildHides++;
-                                    log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed nested HideScene() for child popup while StorePopup already hid scene! (suppressed=" + suppressedStoreChildHides + ")");
-                                    return;
+                                if (buildingPopupStack.length > 0) {
+                                    var buildKey = buildingPopupStack[buildingPopupStack.length - 1];
+                                    if (buildKey) {
+                                        if (hiddenScenePopups[buildKey]) {
+                                            log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed duplicate HideScene() for already-hiding popup (" + buildKey + ")");
+                                            return;
+                                        }
+                                        hiddenScenePopups[buildKey] = true;
+                                    }
                                 }
-                                if (isViewingStore) storePopupHiddenSceneCount = 1;
                                 log("[👁️ ON_SHOW_POPUP] show=true -> HideScene()");
                                 hideSceneGlobalFn();
                             } else {
-                                if (isCardBookDetailOpen && (closingCls === "CardInfoPopup" || closingCls === "CardPortraitPopup")) {
-                                    log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed ShowScene() for non-hiding child popup (" + closingCls + ") while CardBookDetailPopup is active!");
-                                    return;
-                                }
-                                if (isViewingStore && closingCls !== "StorePopup") {
-                                    if (suppressedStoreChildHides > 0) {
-                                        suppressedStoreChildHides--;
-                                        log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed ShowScene() for child popup (" + closingCls + ") while StorePopup is open! (remaining=" + suppressedStoreChildHides + ")");
+                                if (closingPopupStack.length > 0) {
+                                    var topClose = closingPopupStack[closingPopupStack.length - 1];
+                                    if (!topClose.key || !hiddenScenePopups[topClose.key]) {
+                                        log("[🛡️ ON_SHOW_POPUP SHIELD] Suppressed unbalanced ShowScene() for non-hiding popup (" + (topClose.className || "Popup") + ", hideScene=" + topClose.hideScene + ")");
                                         return;
                                     }
-                                    log("[👁️ ON_SHOW_POPUP] Allowing pre-Store parent popup (" + closingCls + ") ShowScene() to preserve 1:1 scene balance!");
-                                }
-                                if (closingCls === "StorePopup") {
-                                    storePopupHiddenSceneCount = 0;
-                                    suppressedStoreChildHides = 0;
+                                    delete hiddenScenePopups[topClose.key];
                                 }
                                 log("[👁️ ON_SHOW_POPUP] show=false -> ShowScene()");
                                 showSceneGlobalFn();
@@ -25060,6 +25085,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 }
                                 if (synced > 0) {
                                     sortLoonaCardItems();
+                                    try { syncAccountOwnedCards(); } catch (eSyncOwned) {}
+                                    try { isCardBookDataEnsured = false; } catch (eCbInv) {}
                                     log("[🃏 SHOP SYNC] AddCardList registered " + synced + " new pack CardItems into live Inventory!");
                                 }
                             } catch (eAcl) {
@@ -25312,6 +25339,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     profile.inventoryCards.push(generated[gi]);
                                 }
                                 savePlayerProfile(profile);
+                                try { syncAccountOwnedCards(); } catch (eSyncPack) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbPack) {}
                                 refreshStorePopupCurrencies();
 
                                 var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
@@ -25557,6 +25586,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     profile.inventoryCards.push(generated[gi]);
                                 }
                                 savePlayerProfile(profile);
+                                try { syncAccountOwnedCards(); } catch (eSyncRec) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbRec) {}
                                 refreshStorePopupCurrencies();
 
                                 var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
