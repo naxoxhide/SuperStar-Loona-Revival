@@ -2017,15 +2017,19 @@ function initIl2Cpp(module) {
                 loadHeadphoneConfigFromGcd();
                 try {
                     var ucClass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "UserControl");
-                    if (!ucClass || ucClass.isNull()) {
-                        try { ucClass = baseAddr.add(0x3136CD0).readPointer().readPointer(); } catch (eFb) {}
+                    if ((!ucClass || ucClass.isNull()) && baseAddr.add(0x3136CD0).readPointer().compare(ptr("0x100000000")) > 0) {
+                        try {
+                            var ucSlot = baseAddr.add(0x3136CD0).readPointer();
+                            var ucCand = ucSlot.readPointer();
+                            if (ucCand.compare(ptr("0x100000000")) > 0) ucClass = ucCand;
+                        } catch (eFb) {}
                     }
-                    if (ucClass && !ucClass.isNull()) {
+                    if (ucClass && !ucClass.isNull() && ucClass.compare(ptr("0x100000000")) > 0) {
                         if ((ucClass.add(0x133).readU8() & 4) !== 0 && ucClass.add(0xE0).readS32() === 0) {
                             try { new NativeFunction(baseAddr.add(0xA43C9C), "void", ["pointer"])(ucClass); } catch (eInitUc) {}
                         }
                         var sf = ucClass.add(0xB8).readPointer();
-                        if (sf && !sf.isNull()) {
+                        if (sf && !sf.isNull() && sf.compare(ptr("0x100000000")) > 0) {
                             var curMax = sf.add(0x10).readS32();
                             var curTerm = sf.add(0x00).readS64().toNumber();
                             if (forceWrite || !userControlHpConfigSynced || curMax !== OFFLINE_HP_RECHARGE_MAX || curTerm !== OFFLINE_HP_TERM_MS) {
@@ -2288,13 +2292,18 @@ function initIl2Cpp(module) {
 
             function setIngameLoginState(isLogin) {
                 try {
-                    var klassPtr = baseAddr.add(0x3107000 + 0xc08);
-                    var ingameKlass = klassPtr.readPointer();
-                    if (!ingameKlass.isNull()) {
+                    var ingameKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.scene", "IngameView");
+                    if ((!ingameKlass || ingameKlass.isNull())) {
+                        var cand = baseAddr.add(0x30EF7C0).readPointer();
+                        if (cand && !cand.isNull() && cand.compare(ptr("0x100000000")) > 0) ingameKlass = cand;
+                    }
+                    if (ingameKlass && !ingameKlass.isNull() && ingameKlass.compare(ptr("0x100000000")) > 0) {
+                        if ((ingameKlass.add(0x133).readU8() & 4) !== 0 && ingameKlass.add(0xE0).readS32() === 0) {
+                            try { new NativeFunction(baseAddr.add(0xA43C9C), "void", ["pointer"])(ingameKlass); } catch (eInitIv) {}
+                        }
                         var staticFields = ingameKlass.add(0xb8).readPointer();
-                        if (!staticFields.isNull()) {
+                        if (staticFields && !staticFields.isNull() && staticFields.compare(ptr("0x100000000")) > 0) {
                             staticFields.add(0x29).writeU8(isLogin ? 1 : 0);
-                            log("[🔑 LOGIN STATE] IngameView.IsLogin set to: " + (isLogin ? 1 : 0));
                             return true;
                         }
                     }
@@ -3694,10 +3703,14 @@ function initIl2Cpp(module) {
 
             // 2.6 Client Configuration & RPC Monitoring
             try {
-                var clientClassPtr = baseAddr.add(0x3118AE8).readPointer();
-                if (!clientClassPtr.isNull()) {
+                var clientClassPtr = getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client") ||
+                                     getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client");
+                if (clientClassPtr && !clientClassPtr.isNull() && clientClassPtr.compare(ptr("0x100000000")) > 0) {
+                    if ((clientClassPtr.add(0x133).readU8() & 4) !== 0 && clientClassPtr.add(0xE0).readS32() === 0) {
+                        try { new NativeFunction(baseAddr.add(0xA43C9C), "void", ["pointer"])(clientClassPtr); } catch (eInitCl) {}
+                    }
                     var staticFields = clientClassPtr.add(0xB8).readPointer();
-                    if (!staticFields.isNull()) {
+                    if (staticFields && !staticFields.isNull() && staticFields.compare(ptr("0x100000000")) > 0) {
                         // Force endpoint to 10.0.2.2:8000/api
                         staticFields.add(0x8).writePointer(createIl2CppString("http://10.0.2.2:8000/api"));
                         // Disable encryption and decryption so it uses plain JSON
@@ -4719,11 +4732,31 @@ function initIl2Cpp(module) {
                             log("[🎬 VC DIAG] VideoControl.Show called! this=" + args[0]);
                         }
                     });
-                    Interceptor.attach(baseAddr.add(0xABCC34), {
-                        onEnter: function (args) {
-                            log("[🎬 VC DIAG] VideoControl.OnOpenStep2 called! key=" + args[1].toInt32() + ", isPrepare=" + args[2].toInt32());
+                    // Item 4.2: Guard VideoControl.OnOpenStep2 (0xABCC34) against redundant ExoPlayer NonOES
+                    // re-opens (MOVIE_TYPE.Easy=2 / Normal=3 / Hard=4 all resolve to main_24.webm in offline mode;
+                    // tearing down & recreating a second AVProVideo ExoPlayer surface triggers SIGSEGV in
+                    // artQuickGenericJniEndTrampoline on Android 17 / API 37 emulator).
+                    var origVcOnOpenStep2 = new NativeFunction(baseAddr.add(0xABCC34), "void", ["pointer", "int", "int"]);
+                    var vcPlayFnGuard = new NativeFunction(baseAddr.add(0xABBDC4), "void", ["pointer"]);
+                    var vcShowDisplayFnGuard = new NativeFunction(baseAddr.add(0xABCEC8), "void", ["pointer"]);
+                    var mainVideoOpenedVc = null;
+                    Interceptor.replace(baseAddr.add(0xABCC34), keepCb(new NativeCallback(function (vcPtr, key, isPrepare) {
+                        log("[🎬 VC DIAG] VideoControl.OnOpenStep2 called! key=" + key + ", isPrepare=" + isPrepare);
+                        try {
+                            if (mainVideoOpenedVc && !vcPtr.isNull() && mainVideoOpenedVc.equals(vcPtr)) {
+                                log("[🎬 AVPRO GUARD] Skipping redundant OnOpenStep2(key=" + key + ") — video already open; resuming Play()!");
+                                vcPlayFnGuard(vcPtr);
+                                vcShowDisplayFnGuard(vcPtr);
+                                return;
+                            }
+                            if (!vcPtr.isNull()) {
+                                mainVideoOpenedVc = vcPtr;
+                            }
+                        } catch (eVcGuard) {
+                            log("[-] Error in VideoControl.OnOpenStep2 guard: " + eVcGuard.message);
                         }
-                    });
+                        origVcOnOpenStep2(vcPtr, key, isPrepare);
+                    }, "void", ["pointer", "int", "int"])));
                     Interceptor.attach(baseAddr.add(0xCAEFC4), {
                         onEnter: function (args) {
                             var loc = args[1].toInt32();
@@ -5542,9 +5575,13 @@ function initIl2Cpp(module) {
                                 var setForceFn = new NativeFunction(baseAddr.add(0xABBCEC), "void", ["pointer", "int"]);
                                 setForceFn(vc, 1);
 
-                                // VideoControl.AddUri(vc, 1, uri, fileName) (0xABB9C4)
+                                // VideoControl.AddUri(vc, key, uri, fileName) (0xABB9C4)
+                                // Register all MOVIE_TYPE keys (0..11) with the identical main_24.webm URI
+                                // so VideoControl.OnOpenStep1 natively deduplicates all scene & difficulty transitions.
                                 var addUriFn = new NativeFunction(baseAddr.add(0xABB9C4), "void", ["pointer", "int", "pointer", "pointer"]);
-                                addUriFn(vc, 1, strIl2CppUri, strIl2CppFile);
+                                for (var mvKey = 0; mvKey <= 11; mvKey++) {
+                                    addUriFn(vc, mvKey, strIl2CppUri, strIl2CppFile);
+                                }
 
                                 // VideoControl.SetDefaultUri(vc, uri, fileName) (0xABBC2C)
                                 var setDefaultUriFn = new NativeFunction(baseAddr.add(0xABBC2C), "void", ["pointer", "pointer", "pointer"]);
@@ -5577,12 +5614,9 @@ function initIl2Cpp(module) {
                                     if (!mpGo.isNull()) {
                                         setActiveFn(mpGo, 1);
                                     }
-                                    var openVideoFn = new NativeFunction(baseAddr.add(0xCAEFC4), "int", ["pointer", "int", "pointer", "int"]);
                                     var playFn = new NativeFunction(baseAddr.add(0xCB0170), "void", ["pointer"]);
-
-                                    var res = openVideoFn(mp, 0, strIl2CppUri, 1);
                                     playFn(mp);
-                                    log("[🎬 VIDEO ACTIVATOR] Direct MediaPlayer.OpenVideoFromFile returned: " + res + " and Play() called!");
+                                    log("[🎬 VIDEO ACTIVATOR] MediaPlayer active & Play() called (single-open, no redundant OpenVideoFromFile)!");
                                 }
                             }
                         } catch (ve) {
@@ -5967,6 +6001,99 @@ function initIl2Cpp(module) {
                     return NULL;
                 }
 
+                var DEFAULT_GRADE_THEME_BONUS = [
+                    0, 5000, 15000, 25000,
+                    5000, 10000, 30000, 50000,
+                    10000, 20000, 60000, 100000,
+                    15000, 30000, 90000, 150000,
+                    25000, 50000, 150000, 250000,
+                    50000, 100000, 300000, 500000
+                ];
+                var DEFAULT_EXTRA_THEME_BONUS_PCT = [0, 0, 0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30];
+                var cachedExtraThemeBonusList = null;
+                var inventoryBonusTablesHydrated = false;
+
+                function getGradeThemeBonusTableValue(gradeCode, themeLevel) {
+                    loadOfflineCardDataTables();
+                    var gc = (gradeCode >= -1 && gradeCode <= 4) ? gradeCode : -1;
+                    var tl = (themeLevel >= 0 && themeLevel <= 3) ? themeLevel : 0;
+                    var key = 4 * (gc + 1) + tl;
+                    if (gcdByCode && gcdByCode[15901 + key] && gcdByCode[15901 + key].integerValue !== undefined && gcdByCode[15901 + key].integerValue !== null) {
+                        return parseInt(gcdByCode[15901 + key].integerValue, 10) || 0;
+                    }
+                    return (key >= 0 && key < DEFAULT_GRADE_THEME_BONUS.length) ? DEFAULT_GRADE_THEME_BONUS[key] : 0;
+                }
+
+                function getExtraThemeBonusList() {
+                    if (cachedExtraThemeBonusList) return cachedExtraThemeBonusList;
+                    loadOfflineCardDataTables();
+                    var list = DEFAULT_EXTRA_THEME_BONUS_PCT.slice();
+                    try {
+                        if (gcdByCode && gcdByCode[38] && gcdByCode[38].stringValue) {
+                            var parsed = JSON.parse(gcdByCode[38].stringValue);
+                            if (Array.isArray(parsed) && parsed.length > 0) {
+                                list = parsed.map(function (v) { return parseFloat(v) || 0; });
+                            }
+                        }
+                    } catch (eExt) {}
+                    cachedExtraThemeBonusList = list;
+                    return list;
+                }
+
+                function getCardGradeValueForAvg(grade) {
+                    loadOfflineCardDataTables();
+                    var gr = parseInt(grade, 10);
+                    if (Array.isArray(cgdCache)) {
+                        for (var i = 0; i < cgdCache.length; i++) {
+                            if (cgdCache[i] && parseInt(cgdCache[i].code, 10) === gr) {
+                                return parseFloat(cgdCache[i].gradeValue) || 0.0;
+                            }
+                        }
+                    }
+                    var fallback = [0.0, 1.0, 2.5, 4.0, 5.0];
+                    return (gr >= 0 && gr < fallback.length) ? fallback[gr] : 0.0;
+                }
+
+                function resolveGroupGradeCodeFromAvg(avgVal) {
+                    loadOfflineCardDataTables();
+                    if (Array.isArray(cgdCache) && cgdCache.length > 0) {
+                        for (var i = 0; i < cgdCache.length; i++) {
+                            var row = cgdCache[i];
+                            if (!row) continue;
+                            var minV = parseFloat(row.minGradeValue);
+                            var maxV = parseFloat(row.maxGradeValue);
+                            var minOk = (minV === -1.0) || (avgVal > minV);
+                            var maxOk = (maxV === -1.0) || (avgVal <= maxV);
+                            if (minOk && maxOk) return parseInt(row.code, 10);
+                        }
+                    }
+                    if (avgVal <= 0.5) return 0;
+                    if (avgVal <= 1.5) return 1;
+                    if (avgVal <= 2.5) return 2;
+                    if (avgVal <= 4.0) return 3;
+                    return 4;
+                }
+
+                function ensureInventoryControlBonusTables() {
+                    if (inventoryBonusTablesHydrated) return;
+                    try {
+                        loadOfflineCardDataTables();
+                        var initMapFn = new NativeFunction(baseAddr.add(0xF277D8), "void", ["pointer"]);
+                        var setMapFn = new NativeFunction(baseAddr.add(0xF278F0), "void", ["int16", "int32", "pointer"]);
+                        initMapFn(NULL);
+                        for (var k = 0; k < 24; k++) {
+                            var gc = Math.floor(k / 4) - 1;
+                            var tl = k % 4;
+                            setMapFn(k, getGradeThemeBonusTableValue(gc, tl), NULL);
+                        }
+                        getManagedThemeAbilityValuesList();
+                        inventoryBonusTablesHydrated = true;
+                        log("[🎵 BONUS_TABLE] Hydrated InventoryControl.GradeThemeBonusMap (24 entries from gcd.json 15901..15924) & ThemeAbilityValues!");
+                    } catch (eHydBonus) {
+                        log("[-] Error hydrating InventoryControl bonus tables: " + eHydBonus.message);
+                    }
+                }
+
                 function computeGroupThemeBuffState(groupId, profileOpt) {
                     var gId = parseInt(groupId, 10) || 1001;
                     var gMeta = getGroupMetadata(gId);
@@ -5989,6 +6116,7 @@ function initIl2Cpp(module) {
                     var memberEquipped = {};
                     var eqCount = 0;
                     var minGrade = 4;
+                    var gradeValueSum = 0.0;
                     var bestThemeId = -1;
                     var maxThemeMatches = 0;
 
@@ -6005,7 +6133,10 @@ function initIl2Cpp(module) {
                             memberEquipped[aId] = true;
                             eqCount++;
 
-                            if (c.grade !== undefined && c.grade < minGrade) minGrade = c.grade;
+                            var grVal = (c.grade !== undefined && c.grade !== null) ? parseInt(c.grade, 10) : 0;
+                            if (grVal < minGrade) minGrade = grVal;
+                            gradeValueSum += getCardGradeValueForAvg(grVal);
+
                             var tId = (cm && cm.theme) ? cm.theme : (c.themeID || 1001);
                             var tMeta = getThemeMetadata(tId);
                             if (tMeta && tMeta.rehearsalTheme) continue;
@@ -6017,10 +6148,8 @@ function initIl2Cpp(module) {
                     for (var thKey in themeCounts) {
                         var cnt = themeCounts[thKey];
                         var thNum = parseInt(thKey, 10);
-                        var lv = 0;
-                        if (cnt >= thresholds[2]) lv = 3;
-                        else if (cnt >= thresholds[1]) lv = 2;
-                        else if (cnt >= thresholds[0]) lv = 1;
+                        // Official native formula from GroupItem.BonusCheck (0xB58648..0xB58688): floor((MaxThemeLevel / activeMembers) * count)
+                        var lv = Math.min(3, Math.max(0, Math.floor((3.0 / activeMembers) * cnt)));
                         themeLevels[thNum] = lv;
                         if (cnt > maxThemeMatches) {
                             maxThemeMatches = cnt;
@@ -6028,7 +6157,21 @@ function initIl2Cpp(module) {
                         }
                     }
 
+                    var isGroupComplete = (eqCount === activeMembers);
+                    var gradeCode = isGroupComplete ? resolveGroupGradeCodeFromAvg(gradeValueSum / activeMembers) : -1;
                     var groupThemeLevel = (bestThemeId > 0) ? (themeLevels[bestThemeId] || 0) : 0;
+                    var tav = getThemeAbilityValues();
+                    var themeAbility = (groupThemeLevel >= 1 && groupThemeLevel <= tav.length) ? (tav[groupThemeLevel - 1] || groupThemeLevel) : 0;
+                    var gradeBonusValue = getGradeThemeBonusTableValue(gradeCode, groupThemeLevel);
+
+                    // Official native ExtraThemeBonus formula from GroupItem.BonusCheck (0xB58804..0xB588D4)
+                    var extraList = getExtraThemeBonusList();
+                    var clampedCnt = (maxThemeMatches >= extraList.length) ? extraList.length : maxThemeMatches;
+                    var extraIdx = (clampedCnt > 0) ? (clampedCnt - 1) : 0;
+                    var extraPct = extraList[extraIdx] || 0;
+                    var themeMemberCountBonusValue = Math.trunc(extraPct * 0.01 * gradeBonusValue + 0.5);
+                    var totalStartScore = gradeBonusValue + themeMemberCountBonusValue;
+
                     return {
                         groupId: gId,
                         memberCount: memberCount,
@@ -6038,11 +6181,16 @@ function initIl2Cpp(module) {
                         themeCounts: themeCounts,
                         themeLevels: themeLevels,
                         eqCount: eqCount,
-                        isGroupComplete: (eqCount === memberCount),
+                        isGroupComplete: isGroupComplete,
                         minGrade: minGrade,
+                        gradeCode: gradeCode,
+                        gradeBonusValue: gradeBonusValue,
                         bestThemeId: bestThemeId,
                         maxThemeMatches: maxThemeMatches,
-                        groupThemeLevel: groupThemeLevel
+                        groupThemeLevel: groupThemeLevel,
+                        themeAbility: themeAbility,
+                        themeMemberCountBonusValue: themeMemberCountBonusValue,
+                        totalStartScore: totalStartScore
                     };
                 }
 
@@ -6093,11 +6241,33 @@ function initIl2Cpp(module) {
                         var gItemObj = allInvenGroupItems[gId];
                         if (gItemObj && !gItemObj.isNull()) {
                             try {
+                                gItemObj.add(0x4A).writeS16(state.gradeCode);
+                                gItemObj.add(0x4C).writeS32(state.gradeBonusValue);
                                 gItemObj.add(0x50).writeS32(state.bestThemeId);
                                 gItemObj.add(0x54).writeS32(state.groupThemeLevel);
+                                gItemObj.add(0x58).writeS32(state.themeAbility);
+                                gItemObj.add(0x5C).writeS32(state.themeMemberCountBonusValue);
                             } catch (eGi) {}
                         }
-                    } catch (eSync) {}
+                        return state;
+                    } catch (eSync) { return null; }
+                }
+
+                function syncAllGroupCardThemeLevels(profileOpt) {
+                    try {
+                        ensureInventoryControlBonusTables();
+                        var prof = profileOpt;
+                        if (!prof) {
+                            try { prof = loadPlayerProfile(); } catch (eP) { prof = null; }
+                        }
+                        var metaAll = getGlobalMetadata();
+                        var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
+                        for (var gi = 0; gi < playables.length; gi++) {
+                            syncGroupCardThemeLevels(playables[gi], prof);
+                        }
+                    } catch (eSyncAll) {
+                        log("[-] Error in syncAllGroupCardThemeLevels: " + eSyncAll.message);
+                    }
                 }
 
                 function getCardBaseStats(grade, level, isPrism) {
@@ -6285,6 +6455,7 @@ function initIl2Cpp(module) {
                                     name: aName,
                                     analyticsData: ar.analyticsData || aName,
                                     orderIndex: parseInt(ar.orderIndex, 10) || 0,
+                                    nameImagePath: resolveSharedUrlRelPath(ar.nameImage, "asiudgasg/asodhsg/vhydigygvd/" + aCode + ".i.bytes"),
                                     emptyImageSmall: resolveSharedUrlRelPath(ar.emptyImageSmall, "asiudgasg/asodhsg/sdhgauwehdnu/" + aCode + "_s.i.bytes"),
                                     emptyImageLarge: resolveSharedUrlRelPath(ar.emptyImageLarge, "asiudgasg/asodhsg/sdhgauwehdnu/" + aCode + "_l.i.bytes")
                                 };
@@ -6335,6 +6506,8 @@ function initIl2Cpp(module) {
                                     analyticsData: tr.analyticsData || tName,
                                     limitedType: parseInt(tr.limitedType, 10) || 0,
                                     themeTypeCode: parseInt(tr.themeTypeCode, 10) || 0,
+                                    effectType: parseInt(tr.effectType, 10) || 0,
+                                    rehearsalTheme: !!tr.rehearsalTheme,
                                     themePercentage: parseInt(tr.themePercentage, 10) || 20,
                                     smallImagePath: resolveSharedUrlRelPath(tr.nameImageSmall, "asiudgasg/asodhsg/agewfcbxhaa/" + tCode + "_s.i.bytes"),
                                     largeImagePath: resolveSharedUrlRelPath(tr.nameImageLarge, "asiudgasg/asodhsg/agewfcbxhaa/" + tCode + "_l.i.bytes"),
@@ -6342,6 +6515,18 @@ function initIl2Cpp(module) {
                                 };
                             }
 
+                            var parsePosJson = function (posStr) {
+                                if (!posStr) return { x: 0.0, y: 0.0 };
+                                try {
+                                    var o = (typeof posStr === "string") ? JSON.parse(posStr) : posStr;
+                                    return {
+                                        x: (o && o.x !== undefined) ? (parseFloat(o.x) || 0.0) : 0.0,
+                                        y: (o && o.y !== undefined) ? (parseFloat(o.y) || 0.0) : 0.0
+                                    };
+                                } catch (ePos) {
+                                    return { x: 0.0, y: 0.0 };
+                                }
+                            };
                             for (var tti = 0; tti < ttdArr.length; tti++) {
                                 var ttr = ttdArr[tti];
                                 if (!ttr || ttr.code === undefined) continue;
@@ -6352,7 +6537,10 @@ function initIl2Cpp(module) {
                                     gradeB: resolveSharedUrlRelPath(ttr.gradeB, "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ttCode + "_b_s.i.bytes"),
                                     gradeA: resolveSharedUrlRelPath(ttr.gradeA, "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ttCode + "_a_s.i.bytes"),
                                     gradeS: resolveSharedUrlRelPath(ttr.gradeS, "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ttCode + "_s_s.i.bytes"),
-                                    gradeR: resolveSharedUrlRelPath(ttr.gradeR, "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ttCode + "_r_s.i.bytes")
+                                    gradeR: resolveSharedUrlRelPath(ttr.gradeR, "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ttCode + "_r_s.i.bytes"),
+                                    emblemPosition: parsePosJson(ttr.emblemPosition),
+                                    namePosition: parsePosJson(ttr.namePosition),
+                                    themePosition: parsePosJson(ttr.themePosition)
                                 };
                             }
 
@@ -6962,6 +7150,8 @@ function initIl2Cpp(module) {
                                         if (il2cpp_gchandle_new && !aObj.isNull()) il2cpp_gchandle_new(aObj, 2);
                                         aObj.add(0x18).writePointer(createManagedList([], 'int') || NULL); // issueThemeCode
                                         aObj.add(0x20).writePointer(createIl2CppString(aMeta.name || "Artist"));
+                                        var nameImgPath = (aMeta && aMeta.nameImagePath) ? aMeta.nameImagePath : ("asiudgasg/asodhsg/vhydigygvd/" + aCode + ".i.bytes");
+                                        aObj.add(0x28).writePointer(createDownloadPath(nameImgPath));
                                         var sEmptyPath = (aMeta && aMeta.emptyImageSmall) ? aMeta.emptyImageSmall : ("asiudgasg/asodhsg/sdhgauwehdnu/" + aCode + "_s.i.bytes");
                                         var lEmptyPath = (aMeta && aMeta.emptyImageLarge) ? aMeta.emptyImageLarge : ("asiudgasg/asodhsg/sdhgauwehdnu/" + aCode + "_l.i.bytes");
                                         aObj.add(0x38).writePointer(createDownloadPath(sEmptyPath));
@@ -6972,6 +7162,7 @@ function initIl2Cpp(module) {
                                         ad.add(0x10).writeS32(aCode);
                                         if (aMeta.localeName) ad.add(0x14).writeS32(parseInt(aMeta.localeName, 10) || 0);
                                         ad.add(0x18).writeS32(aMeta.group || 1001);
+                                        ad.add(0x28).writePointer(createIl2CppString(nameImgPath));
                                         ad.add(0x38).writePointer(createIl2CppString(sEmptyPath));
                                         ad.add(0x40).writePointer(createIl2CppString(lEmptyPath));
                                         if (aMeta.birthday) ad.add(0x48).writeS32(parseInt(aMeta.birthday, 10) || 0);
@@ -7863,7 +8054,6 @@ function initIl2Cpp(module) {
                     0xE43368, // CardControl.Data.get_Prism -> 0
                     0xE433D4, // CardControl.Data.get_IsSelectCard -> 0
                     0xE433F0, // CardControl.Data.get_IntensifyPercentage -> 0
-                    0xE435FC, // CardControl.Data.get_IsEquipCard -> 0
                     0xE43694, // CardControl.Data.get_GetCardBookScoreType -> 0
                     0xBD90BC, // PrismControl.Data.get_Code -> 0
                     0xBD90F4, // PrismControl.Data.get_ServerDataUse -> 0
@@ -7875,6 +8065,26 @@ function initIl2Cpp(module) {
                         baseAddr.add(rva).writeByteArray([0xe0, 0x03, 0x1f, 0x2a, 0xc0, 0x03, 0x5f, 0xd6]); // mov w0, wzr; ret
                     } catch (e) {}
                 });
+
+                // Proxy CardControl.Data.get_IsEquipCard (0xE435FC) -> true for equippable artist cards, false for material cards (30001..30004)
+                try {
+                    Interceptor.replace(baseAddr.add(0xE435FC), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        if (!thisPtr || thisPtr.isNull()) return 0;
+                        try {
+                            var cd = thisPtr.add(0x10).readPointer();
+                            if (!cd.isNull()) {
+                                var cId = cd.add(0x10).readS32();
+                                var meta = getCardMetadata(cId);
+                                if (meta && (meta.isMaterial || meta.material === 1)) return 0;
+                                return (cId > 0 && cId < 30000) ? 1 : 0;
+                            }
+                        } catch (eEqC) {}
+                        return 1;
+                    }, "int", ["pointer", "pointer"])));
+                    log("[+] Interceptor.replace installed on CardControl.Data.get_IsEquipCard (0xE435FC)!");
+                } catch (eEqCard) {
+                    log("[-] Error replacing CardControl.Data.get_IsEquipCard: " + eEqCard.message);
+                }
 
                 // Proxy CardControl.Data.get_IsPrism (0xE43344)
                 try {
@@ -8334,36 +8544,71 @@ function initIl2Cpp(module) {
                             ctorFn(p, NULL);
                         } catch (eCt) {}
 
-                        var cFolder = "wadceg";
-                        var photoDp = createDownloadPath("asiudgasg/asodhsg/" + cFolder + "/" + cardId + "_l.i.bytes");
-                        var tierDp = getGradeFrameDownloadPath(grade, 0);
+                        var cMeta = getCardMetadata(cardId);
+                        var isMaterial = !!(cMeta && (cMeta.isMaterial || cMeta.material === 1)) || (cardId >= 30000);
+                        var gCode = (cMeta && (cMeta.groupID || cMeta.group)) ? (cMeta.groupID || cMeta.group) : 1001;
+                        var aCode = (cMeta && cMeta.artistID) ? cMeta.artistID : 0;
+                        var tCode = (cMeta && cMeta.theme) ? cMeta.theme : 0;
+                        var tMeta = (!isMaterial && tCode > 0) ? getThemeMetadata(tCode) : null;
+                        var metaAll = getGlobalMetadata();
+                        var gMeta = (metaAll && metaAll.groups) ? (metaAll.groups[gCode] || metaAll.groups[String(gCode)]) : null;
+                        var aMeta = (metaAll && metaAll.artists && aCode > 0) ? (metaAll.artists[aCode] || metaAll.artists[String(aCode)]) : null;
+                        var ttCode = (tMeta && tMeta.themeTypeCode) ? (parseInt(tMeta.themeTypeCode, 10) || 0) : 0;
+                        var ttMeta = (metaAll && metaAll.themeTypes) ? (metaAll.themeTypes[ttCode] || metaAll.themeTypes[String(ttCode)]) : null;
+                        var isLimited = !!(tMeta && tMeta.limitedType && parseInt(tMeta.limitedType, 10) > 0);
+                        var effectType = (tMeta && tMeta.effectType) ? (parseInt(tMeta.effectType, 10) || 0) : 0;
+
+                        var photoRel = (cMeta && cMeta.largeImagePath) ? cMeta.largeImagePath : ("asiudgasg/asodhsg/wadceg/" + cardId + "_l.i.bytes");
+                        var photoDp = createDownloadPath(photoRel);
+                        var tierDp = getGradeFrameDownloadPath(grade, 0, false, isMaterial ? 0 : ttCode);
 
                         var prismLargeDp = isPrism ? createDownloadPath("asiudgasg/asodhsg/uhg/1_l.i.bytes") : NULL;
+                        var emblemDp = NULL;
+                        var themeDp = NULL;
+                        var artistDp = NULL;
+                        if (!isMaterial) {
+                            var embRel = (gMeta && gMeta.emblemPath) ? gMeta.emblemPath : ("asiudgasg/asodhsg/aweoijs/" + gCode + ".i.bytes");
+                            emblemDp = createDownloadPath(embRel);
+                            if (tCode > 0) {
+                                var thmRel = (tMeta && tMeta.smallImagePath) ? tMeta.smallImagePath : ("asiudgasg/asodhsg/agewfcbxhaa/" + tCode + "_s.i.bytes");
+                                themeDp = createDownloadPath(thmRel);
+                            }
+                            if (aMeta && aMeta.nameImagePath) {
+                                artistDp = createDownloadPath(aMeta.nameImagePath);
+                            } else if (aCode > 0) {
+                                artistDp = createDownloadPath("asiudgasg/asodhsg/vhydigygvd/" + aCode + ".i.bytes");
+                            }
+                        }
+
+                        var embPos = (ttMeta && ttMeta.emblemPosition) ? ttMeta.emblemPosition : { x: 0.0, y: 0.0 };
+                        var namePos = (ttMeta && ttMeta.namePosition) ? ttMeta.namePosition : { x: 0.0, y: 0.0 };
+                        var thmPos = (ttMeta && ttMeta.themePosition) ? ttMeta.themePosition : { x: 0.0, y: 0.0 };
+
                         p.add(0x10).writePointer(photoDp || NULL);
                         p.add(0x18).writePointer(tierDp || NULL);
                         p.add(0x20).writeU8(isPrism ? 1 : 0);
                         p.add(0x28).writePointer(NULL);
                         p.add(0x30).writePointer(prismLargeDp || NULL);
-                        p.add(0x38).writeU8(0);
+                        p.add(0x38).writeU8(isLimited ? 1 : 0);
                         p.add(0x3C).writeS32(grade);
                         p.add(0x40).writeU8(grade === 4 ? 1 : 0);
                         p.add(0x41).writeU8(0);
                         p.add(0x44).writeS32(getMaxCardLevel(grade));
                         p.add(0x48).writeS32(level);
-                        p.add(0x4C).writeU8(0);
-                        p.add(0x4E).writeS16(0);
-                        p.add(0x50).writePointer(NULL); // emblemPath
-                        p.add(0x58).writePointer(NULL); // themePath
-                        p.add(0x60).writePointer(NULL); // artistPath
+                        p.add(0x4C).writeU8(isMaterial ? 1 : 0);
+                        p.add(0x4E).writeS16(effectType);
+                        p.add(0x50).writePointer(emblemDp || NULL); // emblemPath
+                        p.add(0x58).writePointer(themeDp || NULL);  // themePath (ThemeNameSmall)
+                        p.add(0x60).writePointer(artistDp || NULL); // artistPath (ArtistName)
                         p.add(0x68).writePointer(NULL); // backgroundPath
                         p.add(0x70).writePointer(NULL); // backgroundAnimPathList
                         p.add(0x78).writeDouble(0.0);   // backgroundAnimTime
-                        p.add(0x80).writeFloat(0.0);    // emblemPosition.x
-                        p.add(0x84).writeFloat(0.0);    // emblemPosition.y
-                        p.add(0x88).writeFloat(0.0);    // namePosition.x
-                        p.add(0x8C).writeFloat(0.0);    // namePosition.y
-                        p.add(0x90).writeFloat(0.0);    // themePosition.x
-                        p.add(0x94).writeFloat(0.0);    // themePosition.y
+                        p.add(0x80).writeFloat(embPos.x || 0.0);    // emblemPosition.x
+                        p.add(0x84).writeFloat(embPos.y || 0.0);    // emblemPosition.y
+                        p.add(0x88).writeFloat(namePos.x || 0.0);   // namePosition.x
+                        p.add(0x8C).writeFloat(namePos.y || 0.0);   // namePosition.y
+                        p.add(0x90).writeFloat(thmPos.x || 0.0);    // themePosition.x
+                        p.add(0x94).writeFloat(thmPos.y || 0.0);    // themePosition.y
                         p.add(0x98).writeU8(0);         // isGray
                         return p;
                     } catch (eMlcp) {
@@ -8632,18 +8877,12 @@ function initIl2Cpp(module) {
                             var emptySummaryList = createManagedList([], 'string');
                             p.add(0x30).writePointer(emptySummaryList || NULL);
 
-                            // Dynamic Grade & Theme Calculations for current group (shared with BonusCheck / CardThemeInfoView)
+                            // Dynamic Grade & Theme Calculations for current group (shared with BonusCheck / CardThemeInfoView / ScoreData)
                             var grpBuffState = computeGroupThemeBuffState(gCode, profile);
-                            var minGrade = grpBuffState.minGrade;
 
-                            // 1. Group Grade calculation
-                            var isGroupComplete = grpBuffState.isGroupComplete;
-                            var gVal = isGroupComplete ? minGrade : -1;
-                            var gScore = 0;
-                            if (isGroupComplete) {
-                                var scoreByGrade = [100000, 200000, 300000, 400000, 500000];
-                                gScore = scoreByGrade[gVal] !== undefined ? scoreByGrade[gVal] : 500000;
-                            }
+                            // 1. Official Group Grade & Starting Base Score calculation (cgd.json average + gcd.json 15901..15924 + code 38)
+                            var gVal = grpBuffState.gradeCode;
+                            var gScore = grpBuffState.totalStartScore;
 
                             // 2. Group Theme calculation (native BonusCheck does not require full deck when threshold is met)
                             var bestThemeId = grpBuffState.bestThemeId;
@@ -14472,41 +14711,32 @@ function initIl2Cpp(module) {
                         // Explicit high-fidelity texture binding for CardBook reward icons
                         try {
                             var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
-                            var setColourFn = new NativeFunction(baseAddr.add(0x14E69AC), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
+                            var setGraphicColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
+                            var setBehaviourEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
+                            var getCompGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                            var setGoActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
                             var diaTex = loadLocalTexture2D("asiudgasg/asodhsg/bhfbfhbf/317.i.bytes");
                             var rpTex = loadLocalTexture2D("asiudgasg/asodhsg/bhfbfhbf/968.i.bytes");
 
-                            if (!cardColPoint.isNull() && diaTex && !diaTex.isNull()) {
-                                var cAch = cardColPoint.add(0x60).readPointer();
-                                if (!cAch.isNull()) {
-                                    var cRwView = cAch.add(0x48).readPointer();
-                                    if (!cRwView.isNull()) {
-                                        var cRwImg = cRwView.add(0x38).readPointer();
-                                        if (!cRwImg.isNull()) {
-                                            setTextureFn(cRwImg, diaTex, NULL);
-                                            try {
-                                                setColourFn(cRwImg, 1.0, 1.0, 1.0, 1.0, NULL);
-                                            } catch (eColC) {}
-                                        }
-                                    }
-                                }
-                            }
-                            if (!themeColPoint.isNull() && rpTex && !rpTex.isNull()) {
-                                var tAch = themeColPoint.add(0x60).readPointer();
-                                if (!tAch.isNull()) {
-                                    var tRwView = tAch.add(0x48).readPointer();
-                                    if (!tRwView.isNull()) {
-                                        var tRwImg = tRwView.add(0x38).readPointer();
-                                        if (!tRwImg.isNull()) {
-                                            setTextureFn(tRwImg, rpTex, NULL);
-                                            try {
-                                                setColourFn(tRwImg, 1.0, 1.0, 1.0, 1.0, NULL);
-                                            } catch (eColT) {}
-                                        }
-                                    }
-                                }
-                            }
-                            log("[📖 CARDBOOK] Assigned high-fidelity Diamond & RP reward icons directly to RawImages!");
+                            var bindRewardIconImg = function (colPointView, texPtr) {
+                                if (!colPointView || colPointView.isNull() || !texPtr || texPtr.isNull()) return;
+                                var ach = colPointView.add(0x60).readPointer();
+                                if (ach.isNull()) return;
+                                var rwView = ach.add(0x48).readPointer();
+                                if (rwView.isNull()) return;
+                                var rwImg = rwView.add(0x38).readPointer();
+                                if (rwImg.isNull()) return;
+                                setTextureFn(rwImg, texPtr, NULL);
+                                try { setGraphicColorFn(rwImg, 1.0, 1.0, 1.0, 1.0, NULL); } catch (eColR) {}
+                                try { setBehaviourEnabledFn(rwImg, 1, NULL); } catch (eEnR) {}
+                                try {
+                                    var rwGo = getCompGoFn(rwImg, NULL);
+                                    if (rwGo && !rwGo.isNull()) setGoActiveFn(rwGo, 1, NULL);
+                                } catch (eGoR) {}
+                            };
+                            bindRewardIconImg(cardColPoint, diaTex);
+                            bindRewardIconImg(themeColPoint, rpTex);
+                            log("[📖 CARDBOOK] Assigned high-fidelity Diamond & RP reward icons directly to RawImages (Graphic.set_color=1,1,1,1)!");
                         } catch (eRwBind) {
                             log("[-] Error binding reward icons directly: " + eRwBind.message);
                         }
@@ -16474,18 +16704,18 @@ function initIl2Cpp(module) {
                     log("[-] Error replacing ThemeControl.Data.get_EffectType: " + eTet.message);
                 }
 
-                // Proxy ArtistControl.Data.get_ArtistLargeImagePath (0xEBB874)
+                // Proxy ArtistControl.Data.get_ArtistNameImagePath (0xEBB874)
                 try {
                     Interceptor.replace(baseAddr.add(0xEBB874), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         if (!thisPtr.isNull()) {
-                            var dp = thisPtr.add(0x40).readPointer();
+                            var dp = thisPtr.add(0x28).readPointer();
                             if (!dp.isNull()) return dp;
                         }
-                        return createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/1001_l.i.bytes");
+                        return NULL;
                     }, "pointer", ["pointer", "pointer"])));
-                    log("[+] Interceptor.replace installed on ArtistControl.Data.get_ArtistLargeImagePath (0xEBB874)!");
+                    log("[+] Interceptor.replace installed on ArtistControl.Data.get_ArtistNameImagePath (0xEBB874)!");
                 } catch (eAlip) {
-                    log("[-] Error replacing ArtistControl.Data.get_ArtistLargeImagePath: " + eAlip.message);
+                    log("[-] Error replacing ArtistControl.Data.get_ArtistNameImagePath: " + eAlip.message);
                 }
 
                 // Hook CardControl.Data.get_ThemeType (0xE433B4)
@@ -16852,7 +17082,7 @@ function initIl2Cpp(module) {
                                                 break;
                                             }
                                         }
-                                        if (foundCard) gEquippedCards.push(foundCard);
+                                        gEquippedCards.push(foundCard || NULL);
                                     }
 
                                     var groupCardFastArray = createFastArray(gEquippedCards, 'card');
@@ -16878,10 +17108,10 @@ function initIl2Cpp(module) {
                                     groupItemObj.add(0x38).writeS16(-1);
                                     groupItemObj.add(0x40).writePointer(ltFastArray || NULL);
                                     groupItemObj.add(0x48).writeS16(-1);
-                                    groupItemObj.add(0x4A).writeS16(4);
+                                    groupItemObj.add(0x4A).writeS16(-1);
                                     groupItemObj.add(0x4C).writeS32(0);
-                                    groupItemObj.add(0x50).writeS32(gCode);
-                                    groupItemObj.add(0x54).writeS32(1);
+                                    groupItemObj.add(0x50).writeS32(-1);
+                                    groupItemObj.add(0x54).writeS32(0);
                                     groupItemObj.add(0x58).writeS32(0);
                                     groupItemObj.add(0x5C).writeS32(0);
 
@@ -16889,7 +17119,8 @@ function initIl2Cpp(module) {
                                     allInvenGroupItems[gCode] = groupItemObj;
                                     if (gCode === 1001) loonaGroupItemObj = groupItemObj;
                                 }
-                                log("[🃏 INVENTORY] Created GroupItems for all " + playables.length + " groups!");
+                                syncAllGroupCardThemeLevels(profile);
+                                log("[🃏 INVENTORY] Created GroupItems and synced official Theme/Grade bonuses for all " + playables.length + " groups!");
                             }
                             cachedDglInstance = NULL;
                             ensureDisplayGroupList();
@@ -17237,7 +17468,9 @@ function initIl2Cpp(module) {
                                                         var disGo = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"])(bDis, NULL);
                                                         var disAct = new NativeFunction(baseAddr.add(0x1DB3D4C), "int", ["pointer"])(bDis);
                                                         log("[🔍 BTN_BACK DIS] disGo=" + disGo + " act=" + disAct);
-                                                        new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"])(disGo, 0, NULL);
+                                                        if (disGo && !disGo.isNull()) {
+                                                            new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"])(disGo, 0, NULL);
+                                                        }
                                                         new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(bDis, 0, NULL);
                                                     }
                                                     if (!bBox.isNull()) {
@@ -17247,7 +17480,7 @@ function initIl2Cpp(module) {
                                                         log("[🔍 BTN_BACK BOX] boxGo=" + boxGo + " act=" + boxAct + " sprite=" + boxSprite + " col=" + bBox.add(0x20).readFloat() + "," + bBox.add(0x24).readFloat() + "," + bBox.add(0x28).readFloat() + "," + bBox.add(0x2C).readFloat());
                                                     }
                                                     var bTr = btnBack.add(0x18).readPointer();
-                                                    if (!bTr.isNull()) {
+                                                    if (bTr && !bTr.isNull() && bTr.compare(ptr("0x100000000")) > 0) {
                                                         var getChildCountFn = new NativeFunction(baseAddr.add(0x181ECF0), "int", ["pointer", "pointer"]);
                                                         var getChildFn = new NativeFunction(baseAddr.add(0x181ED28), "pointer", ["pointer", "int", "pointer"]);
                                                         var getNameFn = new NativeFunction(baseAddr.add(0x1DB64F0), "pointer", ["pointer", "pointer"]);
@@ -17256,7 +17489,9 @@ function initIl2Cpp(module) {
                                                         log("[🔍 BTN_BACK TR] bTr=" + bTr + " childCount=" + cc);
                                                         for (var ci = 0; ci < cc; ci++) {
                                                             var cTr = getChildFn(bTr, ci, NULL);
+                                                            if (!cTr || cTr.isNull()) continue;
                                                             var cGo = getGoFromComp(cTr, NULL);
+                                                            if (!cGo || cGo.isNull()) continue;
                                                             var cName = readIl2CppString(getNameFn(cGo, NULL));
                                                             log("[🔍 BTN_BACK CHILD " + ci + "] name=" + cName);
                                                         }
@@ -17407,28 +17642,48 @@ function initIl2Cpp(module) {
                     if (!callback || callback.isNull()) return;
                     try {
                         var res = (resVal !== undefined) ? resVal : 1000;
-                        var invokePtr = callback.add(Process.pointerSize * 2).readPointer();
-                        if (!invokePtr.isNull()) {
-                            var invokeFn = new NativeFunction(invokePtr, "void", ["pointer", "int", "pointer"]);
-                            invokeFn(callback, res, NULL);
-                            log("[🗃️ CALLBACK] Invoked Action<int> callback(" + res + ") -> Success!");
-                        }
+                        // Call authentic System.Action<int>.Invoke (0x18DDF3C) so m_target (closure/display class) and multicast delegates are dispatched properly
+                        var actionIntInvokeFn = new NativeFunction(baseAddr.add(0x18DDF3C), "void", ["pointer", "int", "pointer"]);
+                        actionIntInvokeFn(callback, res, NULL);
+                        log("[🗃️ CALLBACK] Invoked Action<int>.Invoke(" + res + ") -> Success!");
                     } catch (eCb) {
-                        log("[-] Error invoking Action<int> callback: " + eCb.message);
+                        log("[-] Error invoking Action<int> callback via 0x18DDF3C: " + eCb.message);
+                        try {
+                            var invokePtr = callback.add(0x10).readPointer();
+                            var targetPtr = callback.add(0x20).readPointer();
+                            var methodPtr = callback.add(0x28).readPointer();
+                            if (!invokePtr.isNull()) {
+                                var invokeFn = new NativeFunction(invokePtr, "void", ["pointer", "int", "pointer"]);
+                                invokeFn(targetPtr, resVal !== undefined ? resVal : 1000, methodPtr);
+                                log("[🗃️ CALLBACK] Invoked Action<int> fallback(target=" + targetPtr + ") -> Success!");
+                            }
+                        } catch (eCb2) {
+                            log("[-] Error in Action<int> fallback: " + eCb2.message);
+                        }
                     }
                 };
 
                 var invokeNativeCallbackVoid = function(callback) {
                     if (!callback || callback.isNull()) return;
                     try {
-                        var invokePtr = callback.add(Process.pointerSize * 2).readPointer();
-                        if (!invokePtr.isNull()) {
-                            var invokeFn = new NativeFunction(invokePtr, "void", ["pointer", "pointer"]);
-                            invokeFn(callback, NULL);
-                            log("[🗃️ CALLBACK] Invoked Action callback() -> Success!");
-                        }
+                        // Call authentic System.Action.Invoke (0x1DEBE44)
+                        var actionVoidInvokeFn = new NativeFunction(baseAddr.add(0x1DEBE44), "void", ["pointer", "pointer"]);
+                        actionVoidInvokeFn(callback, NULL);
+                        log("[🗃️ CALLBACK] Invoked Action.Invoke() -> Success!");
                     } catch (eCb) {
-                        log("[-] Error invoking Action callback: " + eCb.message);
+                        log("[-] Error invoking Action callback via 0x1DEBE44: " + eCb.message);
+                        try {
+                            var invokePtr = callback.add(0x10).readPointer();
+                            var targetPtr = callback.add(0x20).readPointer();
+                            var methodPtr = callback.add(0x28).readPointer();
+                            if (!invokePtr.isNull()) {
+                                var invokeFn = new NativeFunction(invokePtr, "void", ["pointer", "pointer"]);
+                                invokeFn(targetPtr, methodPtr);
+                                log("[🗃️ CALLBACK] Invoked Action fallback(target=" + targetPtr + ") -> Success!");
+                            }
+                        } catch (eCb2) {
+                            log("[-] Error in Action fallback: " + eCb2.message);
+                        }
                     }
                 };
 
@@ -17794,11 +18049,11 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.Equip (0xF2C374) with offline handler
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2C374), new NativeCallback(function (isEnterImmediately, beforeCardItem, newCardItem, callback, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2C374), keepCb(new NativeCallback(function (isEnterImmediately, beforeCardItem, newCardItem, callback, methodInfo) {
                         log("[🗃️ INVENTORY_CONTROL] Offline Equip called! before=" + beforeCardItem + ", new=" + newCardItem);
                         handleCardEquipOffline(beforeCardItem, newCardItem);
                         invokeNativeCallbackInt(callback, 1000);
-                    }, "void", ["int", "pointer", "pointer", "pointer", "pointer"]));
+                    }, "void", ["int", "pointer", "pointer", "pointer", "pointer"])));
                     log("[+] Replaced InventoryControl.Equip (0xF2C374) successfully!");
                 } catch (eEqHook) {
                     log("[-] Error replacing InventoryControl.Equip: " + eEqHook.message);
@@ -17806,11 +18061,11 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.MulitEquip (0xF2C474) with offline handler
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2C474), new NativeCallback(function (cardItems, callback, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2C474), keepCb(new NativeCallback(function (cardItems, callback, methodInfo) {
                         log("[🗃️ INVENTORY_CONTROL] Offline MulitEquip called! cards=" + cardItems);
                         handleMultiEquipOffline(cardItems);
                         invokeNativeCallbackInt(callback, 1000);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Replaced InventoryControl.MulitEquip (0xF2C474) successfully!");
                 } catch (eMeqHook) {
                     log("[-] Error replacing InventoryControl.MulitEquip: " + eMeqHook.message);
@@ -17818,11 +18073,11 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.Unequip (0xF2C5E4) with offline handler
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2C5E4), new NativeCallback(function (cardItem, callback, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2C5E4), keepCb(new NativeCallback(function (cardItem, callback, methodInfo) {
                         log("[🗃️ INVENTORY_CONTROL] Offline Unequip called! card=" + cardItem);
                         handleCardUnequipOffline(cardItem);
                         invokeNativeCallbackInt(callback, 1000);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Replaced InventoryControl.Unequip (0xF2C5E4) successfully!");
                 } catch (eUneqHook) {
                     log("[-] Error replacing InventoryControl.Unequip: " + eUneqHook.message);
@@ -17830,7 +18085,7 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.MulitUnequip (0xF2C6DC) with offline handler
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2C6DC), new NativeCallback(function (cardItems, callback, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2C6DC), keepCb(new NativeCallback(function (cardItems, callback, methodInfo) {
                         log("[🗃️ INVENTORY_CONTROL] Offline MulitUnequip called! cards=" + cardItems);
                         if (cardItems && !cardItems.isNull()) {
                             var count = cardItems.add(0x18).readS32();
@@ -17842,7 +18097,7 @@ function initIl2Cpp(module) {
                             refreshInventoryCardList();
                         }
                         invokeNativeCallbackInt(callback, 1000);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Replaced InventoryControl.MulitUnequip (0xF2C6DC) successfully!");
                 } catch (eMueqHook) {
                     log("[-] Error replacing InventoryControl.MulitUnequip: " + eMueqHook.message);
@@ -17850,11 +18105,11 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.AllUnequipCard (0xF2D414) with offline handler
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2D414), new NativeCallback(function (cardItems, callback, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2D414), keepCb(new NativeCallback(function (cardItems, callback, methodInfo) {
                         log("[🗃️ INVENTORY_CONTROL] Offline AllUnequipCard called!");
                         handleAllUnequipOffline();
                         invokeNativeCallbackInt(callback, 1000);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Replaced InventoryControl.AllUnequipCard (0xF2D414) successfully!");
                 } catch (eAueqHook) {
                     log("[-] Error replacing InventoryControl.AllUnequipCard: " + eAueqHook.message);
@@ -17862,7 +18117,7 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.AutoEquipCard (0xF2CFD0) with offline handler
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2CFD0), new NativeCallback(function (cardItems, callback, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2CFD0), keepCb(new NativeCallback(function (cardItems, callback, methodInfo) {
                         log("[🗃️ INVENTORY_CONTROL] Offline AutoEquipCard called!");
                         if (cardItems && !cardItems.isNull()) {
                             handleMultiEquipOffline(cardItems);
@@ -17870,7 +18125,7 @@ function initIl2Cpp(module) {
                             handleAutoEquipOffline();
                         }
                         invokeNativeCallbackVoid(callback);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Replaced InventoryControl.AutoEquipCard (0xF2CFD0) successfully!");
                 } catch (eAeHook) {
                     log("[-] Error replacing InventoryControl.AutoEquipCard: " + eAeHook.message);
@@ -17878,10 +18133,10 @@ function initIl2Cpp(module) {
 
                 // Hook InventoryScene.OnAutoEquip (0x105C024)
                 try {
-                    Interceptor.replace(baseAddr.add(0x105C024), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105C024), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[🗃️ AUTO_EQUIP] InventoryScene.OnAutoEquip clicked! Executing offline Auto Equip...");
                         handleAutoEquipOffline();
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Replaced InventoryScene.OnAutoEquip (0x105C024) successfully!");
                 } catch (eOae) {
                     log("[-] Error replacing InventoryScene.OnAutoEquip: " + eOae.message);
@@ -25916,6 +26171,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             onEnter: function (args) {
                                 log("[🚀 START] SelectMusicScene.SetStateGoToIngame entered");
                                 ensureMusicPreviewAssist(args[0]);
+                                try { syncAllGroupCardThemeLevels(); } catch (eSyncGo) {}
                             }
                         });
                         function getFadeInstancePtr() {
@@ -25966,11 +26222,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         });
                     var bgmLoadLock = 0;
+                    var miniaudioShieldsApplied = false;
                     function applyMiniaudioShields() {
+                        if (miniaudioShieldsApplied) return;
                         try {
                             var minaMod = Process.findModuleByName("libminiaudio.so");
-                            if (minaMod && !minaMod.isShielded) {
-                                minaMod.isShielded = true;
+                            if (minaMod) {
+                                miniaudioShieldsApplied = true;
                                 Memory.protect(minaMod.base.add(0xBEA0), 4, 'rwx');
                                 minaMod.base.add(0xBEA0).writeByteArray([0xe0, 0x01, 0xf8, 0x37]); // tbnz w0, #0x1f, #0xbedc (error check)
                                 Memory.protect(minaMod.base.add(0xBEA0), 4, 'r-x');
@@ -26029,8 +26287,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         });
                         Interceptor.attach(baseAddr.add(0xF79398), {
-                            onEnter: function () { log("[⏳ LOADING_SCENE] IngameLoadingScene.OnOpen entered!"); }
+                            onEnter: function () {
+                                log("[⏳ LOADING_SCENE] IngameLoadingScene.OnOpen entered!");
+                                try { syncAllGroupCardThemeLevels(); } catch (eSyncLoad) {}
+                            }
                         });
+                        // Ensure libminiaudio.so shields are active BEFORE SelectMusicScene plays song previews (fixes Android 17 API 37 SIGSEGV)
+                        try {
+                            Interceptor.attach(baseAddr.add(0xB0608C), {
+                                onEnter: function () { applyMiniaudioShields(); }
+                            });
+                        } catch (ePreviewShield) {}
                         Interceptor.attach(baseAddr.add(0xF79C7C), {
                             onEnter: function () {
                                 var retRva = this.returnAddress.sub(baseAddr);
