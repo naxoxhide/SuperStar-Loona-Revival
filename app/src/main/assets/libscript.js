@@ -1898,6 +1898,9 @@ function initIl2Cpp(module) {
                     repThemeCode: 1001,
                     repLobbyBgCode: 1007,
                     ownedProfiles: [],
+                    ownedLobbyBgs: [],
+                    ownedArtistPacks: [],
+                    equippedArtistPack: -1,
                     diamond: 10,
                     rhythmPoint: 10000,
                     headphone: 20,
@@ -1951,6 +1954,11 @@ function initIl2Cpp(module) {
                     profile.repLobbyBgCode = defBg;
                 }
                 if (!Array.isArray(profile.ownedProfiles)) profile.ownedProfiles = [];
+                if (!Array.isArray(profile.ownedLobbyBgs)) profile.ownedLobbyBgs = [];
+                if (!Array.isArray(profile.ownedArtistPacks)) profile.ownedArtistPacks = [];
+                if (profile.equippedArtistPack === undefined || profile.equippedArtistPack === null || isNaN(parseInt(profile.equippedArtistPack, 10))) {
+                    profile.equippedArtistPack = -1;
+                }
                 if (!profile.stats || typeof profile.stats !== "object") profile.stats = {};
                 if (!profile.stats.bestScoreMusic) profile.stats.bestScoreMusic = { code: 0, score: 0 };
                 if (!profile.stats.mostPlayMusic) profile.stats.mostPlayMusic = { code: 0, count: 0 };
@@ -2910,8 +2918,10 @@ function initIl2Cpp(module) {
                         return consumeOfflineHeadphone(amount) ? 1 : 0;
                     }, "int", ["int", "pointer"])));
 
-                    // Fallback wall-clock CurrentTimeMs when TimeControl.IsSynced is false offline
+                    // Fallback wall-clock CurrentTimeMs / CurrentTime / CurrentTimeUnixMs when TimeControl.IsSynced is false offline
                     try {
+                        var isSyncedTimeFn = new NativeFunction(baseAddr.add(0xB1D00C), "bool", ["pointer"]);
+                        var dtUtcNowFn = new NativeFunction(baseAddr.add(0x1B4F8F4), "int64", ["pointer"]);
                         var origCurrentTimeMsFn = new NativeFunction(baseAddr.add(0xB1D2CC), "int64", ["pointer"]);
                         Interceptor.replace(baseAddr.add(0xB1D2CC), keepCb(new NativeCallback(function (methodInfo) {
                             var res = origCurrentTimeMsFn(methodInfo);
@@ -2919,6 +2929,20 @@ function initIl2Cpp(module) {
                                 return int64(String(Date.now()));
                             }
                             return res;
+                        }, "int64", ["pointer"])));
+                        var origCurrentTimeFn = new NativeFunction(baseAddr.add(0xB1712C), "int64", ["pointer"]);
+                        Interceptor.replace(baseAddr.add(0xB1712C), keepCb(new NativeCallback(function (methodInfo) {
+                            try {
+                                if (!isSyncedTimeFn(NULL)) return dtUtcNowFn(NULL);
+                            } catch (eCt) {}
+                            return origCurrentTimeFn(methodInfo);
+                        }, "int64", ["pointer"])));
+                        var origCurrentTimeUnixMsFn = new NativeFunction(baseAddr.add(0xB1D398), "int64", ["pointer"]);
+                        Interceptor.replace(baseAddr.add(0xB1D398), keepCb(new NativeCallback(function (methodInfo) {
+                            try {
+                                if (!isSyncedTimeFn(NULL)) return int64(String(Date.now()));
+                            } catch (eCtU) {}
+                            return origCurrentTimeUnixMsFn(methodInfo);
                         }, "int64", ["pointer"])));
                     } catch (eTimeMs) {}
                     // Inventory capacity (CardInvenExpandCount is measured in expanded slots: 0, 20, 40, ... matching ces.json currentExpandCount)
@@ -22135,10 +22159,21 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 pModel.add(0x14).writeS32(parseInt(row.groupID, 10) || 1001);
                                 pModel.add(0x18).writeS32(parseInt(row.artistID, 10) || 1001);
                                 pModel.add(0x28).writePointer(createIl2CppString(row.profileImage));
-                                pModel.add(0x30).writeS32(parseInt(row.eventType, 10) || 0);
+                                var evTypeVal = parseInt(row.eventType, 10) || 0;
                                 pModel.add(0x34).writeS16(parseInt(row.profileType, 10) || 0);
-                                pModel.add(0x36).writeS16(0);
-                                pModel.add(0x3C).writeS32(parseInt(row.price, 10) || 0);
+                                if (evTypeVal > 0) {
+                                    // Phase 3: Native eventType=0 + saleItem=1 makes CallbackClickedProfile open ProfilePurchaseAssist (100 Diamonds)
+                                    // while profileMetaMap[pCode].eventType remains >0 so isProfileOwnedOffline keeps it locked until purchased!
+                                    pModel.add(0x30).writeS32(0);   // native eventType = 0 -> purchasable flow
+                                    pModel.add(0x36).writeS16(1);   // saleItem = 1 -> shows padlock until owned
+                                    pModel.add(0x38).writeS16(1);   // paymentType.value = 1 (Diamond)
+                                    pModel.add(0x3A).writeU8(1);    // paymentType.has_value = true
+                                    pModel.add(0x3C).writeS32(100); // price = 100 Diamonds
+                                } else {
+                                    pModel.add(0x30).writeS32(0);
+                                    pModel.add(0x36).writeS16(0);
+                                    pModel.add(0x3C).writeS32(parseInt(row.price, 10) || 0);
+                                }
                                 pModel.add(0x40).writePointer(row.eventCode ? createIl2CppString(String(row.eventCode)) : NULL);
                                 pModel.add(0x48).writePointer(row.analyticsData ? createIl2CppString(String(row.analyticsData)) : createIl2CppString("Profile " + pCode));
 
@@ -22938,21 +22973,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         commitProfileImageChange(code, cbPtr);
                     }, "void", ["pointer", "pointer", "pointer"])));
 
-                    // ProfilePurchaseAssist.Open (0xDEEFE8) -> Locked shop profiles notify cleanly with Shop popup
-                    Interceptor.replace(baseAddr.add(0xDEEFE8), keepCb(new NativeCallback(function (profileCode, cbPtr, methodInfo) {
-                        triggerShopOfflinePopup("ProfilePurchaseAssist.Open(" + profileCode + ")");
-                        if (cbPtr && !cbPtr.isNull()) {
-                            try {
-                                var mPtr = cbPtr.add(Process.pointerSize * 2).readPointer();
-                                if (!mPtr.isNull()) new NativeFunction(mPtr, "void", ["pointer", "bool", "bool", "pointer"])(cbPtr, 0, 0, NULL);
-                            } catch (ePpc) {}
+                    // ProfilePurchaseAssist.Open (0xDEEFE8) -> Unblocked in Phase 3 (offline Diamond purchase via RequestProfilePurchase 0xDEF4A0)
+                    // EditAssist.OnEventBGEdit (0x12599A4) -> Unblocked in Phase 3; ensure shop tables are hydrated before opening Event Wallpaper store
+                    Interceptor.attach(baseAddr.add(0x12599A4), {
+                        onEnter: function () {
+                            try { ensureOfflineShopTablesOpened(); } catch (eEbge) {}
                         }
-                    }, "void", ["int", "pointer", "pointer"])));
-
-                    // EditAssist.OnEventBGEdit (0x12599A4) -> Keep EditPopup open and show Shop offline notice popup
-                    Interceptor.replace(baseAddr.add(0x12599A4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
-                        triggerShopOfflinePopup("EditAssist.OnEventBGEdit");
-                    }, "void", ["pointer", "pointer"])));
+                    });
 
                     // User Search (ENABLE_OFFLINE_SEARCH_MOCK = false -> clean offline toast; ready mock code preserved if enabled later)
                     var offlineDummyPlayers = [
@@ -23143,8 +23170,45 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }, "void", ["pointer", "int", "bool", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xFF5760), keepCb(new NativeCallback(function (cbPtr, code, methodInfo) {
-                        triggerShopOfflinePopup("LobbyBgStore.buyLobbyBgItem(" + code + ")");
-                        safeInvokeActionInt(cbPtr, 0);
+                        try {
+                            var bgCode = (code & 0xFFFF);
+                            var price = 250;
+                            var bgId = bgCode;
+                            try {
+                                var lbData = new NativeFunction(baseAddr.add(0xB40810), "pointer", ["int16", "pointer"])(bgCode, NULL); // LobbyBgStoreDataControl.Find
+                                if (lbData && !lbData.isNull()) {
+                                    var pVal = Math.round(new NativeFunction(baseAddr.add(0xE74E7C), "double", ["pointer", "pointer"])(lbData, NULL));
+                                    if (pVal > 0) price = pVal;
+                                    var lid = new NativeFunction(baseAddr.add(0xE74B80), "int", ["pointer", "pointer"])(lbData, NULL);
+                                    if (lid > 0) bgId = lid;
+                                }
+                            } catch (eLbFind) {}
+
+                            var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            ensureProfileUserFields(p);
+                            if (bgCode <= 1011 || p.ownedLobbyBgs.indexOf(bgCode) !== -1 || p.ownedLobbyBgs.indexOf(bgId) !== -1) {
+                                log("[🖼️ SHOP BUY BG] Already owned code=" + bgCode + " bgId=" + bgId);
+                                safeInvokeActionInt(cbPtr, 1000);
+                                return;
+                            }
+                            var curDia = parseInt(p.diamond, 10) || 0;
+                            if (curDia < price) {
+                                log("[-] [SHOP BUY BG] Insufficient Diamonds: need=" + price + " have=" + curDia);
+                                safeInvokeActionInt(cbPtr, -6004);
+                                return;
+                            }
+                            p.diamond = curDia - price;
+                            if (p.ownedLobbyBgs.indexOf(bgCode) === -1) p.ownedLobbyBgs.push(bgCode);
+                            if (bgId > 0 && p.ownedLobbyBgs.indexOf(bgId) === -1) p.ownedLobbyBgs.push(bgId);
+                            savePlayerProfile(p);
+                            try { refreshStorePopupCurrencies(); } catch (eRscBg) {}
+                            try { new NativeFunction(baseAddr.add(0xFF47A0), "void", ["pointer"])(NULL); } catch (eRfdBg) {} // MyLobbyControl.RefreshDisplay
+                            log("[🖼️ SHOP BUY BG] -" + price + " Dia -> unlocked Event Wallpaper code=" + bgCode + " bgId=" + bgId + " (newDia=" + p.diamond + ", owned=" + p.ownedLobbyBgs.length + ")");
+                            safeInvokeActionInt(cbPtr, 1000);
+                        } catch (eBuyBg) {
+                            log("[-] [SHOP BUY BG] Error: " + eBuyBg.message);
+                            safeInvokeActionInt(cbPtr, -6001);
+                        }
                     }, "void", ["pointer", "int16", "pointer"])));
 
                     log("[+] Installed complete offline User Profile, Edit, Search, Guide, and Share hooks!");
@@ -24042,12 +24106,57 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }, "pointer", ["pointer", "int32", "pointer"])));
 
                     // =========================================================================
-                    // 5g. OFFLINE SHOP ENGINE (Phase 1: Native StorePopup + Phase 2: Purchases)
+                    // 5g. OFFLINE SHOP ENGINE (Phase 1: Native StorePopup + Phase 2 & 3: Purchases)
                     // =========================================================================
                     var offlineShopTablesLoaded = false;
                     var activeStoreAssistInstance = NULL;
                     var offlineShopCardPoolNormal = null;
                     var offlineShopCardPoolAll = null;
+                    var offlineShopCardPoolLimitedByGroup = null;
+                    var offlineShopCardPoolNormalByGroup = null;
+                    var offlineRecommendMetaByCode = {};
+
+                    // Balanced offline RP -> Diamonds exchange rates (no arbitrage vs rps.json 10 Dia -> 5,000 RP)
+                    var OFFLINE_DIA_RP_BY_CODE = {
+                        12: 35000,   // 39 Dia
+                        13: 55000,   // 62 Dia
+                        14: 100000,  // 120 Dia
+                        15: 280000,  // 375 Dia
+                        16: 450000,  // 650 Dia
+                        17: 750000   // 1200 Dia
+                    };
+                    var OFFLINE_DIA_RP_BY_SKU = {
+                        "sslogoogle202239dia": 35000,
+                        "sslogoogle202262dia": 55000,
+                        "sslogoogle2022120dia": 100000,
+                        "sslogoogle2022375dia": 280000,
+                        "sslogoogle2022650dia": 450000,
+                        "sslogoogle20221200dia": 750000
+                    };
+                    function formatCommaInt(n) {
+                        return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+                    }
+
+                    function syncOwnedArtistPacksToNative() {
+                        try {
+                            var prof = loadPlayerProfile();
+                            if (!prof) return;
+                            ensureProfileUserFields(prof);
+                            var owned = prof.ownedArtistPacks;
+                            if (!Array.isArray(owned) || owned.length === 0) return;
+                            var chgStoreFn = new NativeFunction(baseAddr.add(0xAD3904), "void", ["int16", "bool", "pointer"]); // ArtistStoreDataControl.ChangePurchasedState
+                            var chgPackFn = new NativeFunction(baseAddr.add(0xAD3818), "void", ["int16", "bool", "pointer"]);  // ArtistPackDataControl.ChangePurchased
+                            for (var i = 0; i < owned.length; i++) {
+                                var pid = parseInt(owned[i], 10);
+                                if (isNaN(pid) || pid < 0) continue;
+                                try { chgStoreFn(pid, 1, NULL); } catch (eCs) {}
+                                try { chgPackFn(pid, 1, NULL); } catch (eCp) {}
+                            }
+                            log("[🎤 SHOP ARTIST] Synced " + owned.length + " owned Artist Packs to native controllers.");
+                        } catch (eSap) {
+                            log("[-] [SHOP ARTIST] syncOwnedArtistPacksToNative warn: " + eSap.message);
+                        }
+                    }
 
                     function ensureOfflineShopTablesOpened() {
                         if (offlineShopTablesLoaded) return;
@@ -24075,7 +24184,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 "StoreMenuData", "StoreHomeData", "CardStoreData",
                                 "RhythmPointStoreData", "HeadphoneStoreData", "CardInvenExpandStoreData",
                                 "DiamondStoreData", "FreeDiamondStoreData", "SpecialStoreData",
-                                "RecommendStoreData", "ArtistStoreData", "MyStoreData",
+                                "RecommendStoreData", "ArtistPackData", "ArtistStoreData", "MyStoreData",
                                 "MyStoreInfoData", "LobbyBgData", "LobbyBgStoreData", "PopupStoreData",
                                 "PointRewardData", "SelectCardData", "CashPurchaseEventData",
                                 "StarPassData", "StarPassStoreData",
@@ -24109,15 +24218,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 });
                             }
 
+                            var OFFLINE_FUTURE_END_MS = 4081114800000; // 2099-05-01
                             var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
                             var loadedCount = 0;
                             for (var j = 0; j < hits.length; j++) {
                                 var x = hits[j];
                                 try {
                                     var raw = readTextFile(x.jsonFp);
-                                    if (!raw) continue;
+                                    if (!raw) {
+                                        log("[🛒 SHOP] Skipped missing JSON table: " + x.k + " (" + x.jsonFp + ")");
+                                        continue;
+                                    }
                                     if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
-                                    // Filter out ad-only Card Packs (code 900/901) cleanly in offline mode (P4: ads disabled)
+                                    // Phase 2 & 3 offline JSON transforms (zero real-money IAP, zero ads, My Store & Special excluded)
                                     if (x.k === "CardStoreData") {
                                         try {
                                             var cdsArr = JSON.parse(raw);
@@ -24130,6 +24243,86 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             }
                                             raw = JSON.stringify(filteredCds);
                                         } catch (eCdsF) {}
+                                    } else if (x.k === "StoreMenuData") {
+                                        try {
+                                            var smpArr = JSON.parse(raw);
+                                            for (var smi = 0; smi < smpArr.length; smi++) {
+                                                var smRow = smpArr[smi];
+                                                if (!smRow) continue;
+                                                if (smRow.code === 3000) {
+                                                    smRow.unLock = true; // Unlock Diamonds tab (converted to RP -> Dia exchange)
+                                                } else if (smRow.code === 101 || smRow.code === 102 || smRow.code === 103) {
+                                                    smRow.displayStartAt = 1609426800000;
+                                                    smRow.displayEndAt = OFFLINE_FUTURE_END_MS; // Reactivate Recommended (Limited / Normal / Power Up)
+                                                }
+                                                // Special (4000..4003) & My Store (6000) remain untouched/expired per design decision
+                                            }
+                                            raw = JSON.stringify(smpArr);
+                                        } catch (eSmpT) {}
+                                    } else if (x.k === "StoreHomeData") {
+                                        try {
+                                            var shArr = JSON.parse(raw);
+                                            for (var shi = 0; shi < shArr.length; shi++) {
+                                                if (shArr[shi]) {
+                                                    shArr[shi].displayStartAt = 1609426800000;
+                                                    shArr[shi].displayEndAt = OFFLINE_FUTURE_END_MS;
+                                                }
+                                            }
+                                            raw = JSON.stringify(shArr);
+                                        } catch (eShT) {}
+                                    } else if (x.k === "DiamondStoreData") {
+                                        try {
+                                            var disArr = JSON.parse(raw);
+                                            for (var di = 0; di < disArr.length; di++) {
+                                                var dRow = disArr[di];
+                                                if (dRow && dRow.targetDevice === 2) {
+                                                    dRow.paymentIcon = 609; // Official RP icon for offline RP -> Diamond exchange
+                                                }
+                                            }
+                                            raw = JSON.stringify(disArr);
+                                        } catch (eDisT) {}
+                                    } else if (x.k === "LobbyBgStoreData") {
+                                        try {
+                                            var lbsArr = JSON.parse(raw);
+                                            for (var li = 0; li < lbsArr.length; li++) {
+                                                var lRow = lbsArr[li];
+                                                if (lRow && lRow.storeMenuID === 7001) {
+                                                    lRow.sellType = 0;          // Normal purchasable
+                                                    lRow.paymentCategory = 4;   // DIAMOND
+                                                    lRow.bgPrice = 250.0;       // 250 Diamonds
+                                                    lRow.bgSku = null;
+                                                    lRow.isLink = false;
+                                                    lRow.sellStartAt = null;
+                                                    lRow.sellEndAt = null;
+                                                    lRow.isNonPurchasable = false;
+                                                }
+                                            }
+                                            raw = JSON.stringify(lbsArr);
+                                        } catch (eLbsT) {}
+                                    } else if (x.k === "RecommendStoreData") {
+                                        try {
+                                            var rcsArr = JSON.parse(raw);
+                                            var filteredRcs = [];
+                                            offlineRecommendMetaByCode = {};
+                                            for (var ri = 0; ri < rcsArr.length; ri++) {
+                                                var rRow = rcsArr[ri];
+                                                if (!rRow) continue;
+                                                var td = rRow.targetDevice;
+                                                if (rRow.sellEndAt === 1725418800000 && (td === null || td === undefined || td === 2 || td === 3)) {
+                                                    rRow.sellStartAt = 1609426800000;
+                                                    rRow.sellEndAt = OFFLINE_FUTURE_END_MS;
+                                                    offlineRecommendMetaByCode[rRow.code] = {
+                                                        code: rRow.code,
+                                                        menuId: rRow.storeMenuID,
+                                                        price: Math.round(rRow.price || 0),
+                                                        analyticsData: rRow.analyticsData || ""
+                                                    };
+                                                    filteredRcs.push(rRow);
+                                                }
+                                            }
+                                            raw = JSON.stringify(filteredRcs);
+                                            log("[🛒 SHOP RCS] Activated " + filteredRcs.length + " final-wave Diamond Recommended packages!");
+                                        } catch (eRcsT) {}
                                     }
                                     var jt = jParse(createIl2CppString(raw), NULL);
                                     if (!jt || jt.isNull()) continue;
@@ -24157,7 +24350,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 "StoreControl", "StoreMenuControl", "StoreNewsControl", "PointRewardControl",
                                 "CardStoreControl", "RhythmPointStoreControl", "HeadphoneStoreControl",
                                 "CardInvenExpandStoreControl", "DiamondStoreControl", "FreeDiamondStoreControl",
-                                "SpecialStoreControl", "RecommendStoreControl", "ArtistStoreDataControl",
+                                "SpecialStoreControl", "RecommendStoreControl", "ArtistPackDataControl", "ArtistStoreDataControl",
                                 "MyStoreControl", "MyStoreInfoControl", "LobbyBgStoreDataControl",
                                 "MyLobbyControl", "PopupListStoreControl", "StarPassStoreControl"
                             ];
@@ -24187,6 +24380,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 0xD36E7C, // FreeDiamondStoreControl.Open
                                 0xD0B2BC, // SpecialStoreControl.Open
                                 0xF87DDC, // RecommendStoreControl.Open
+                                0xAD32C8, // ArtistPackDataControl.Open (must precede ArtistStoreDataControl.Open!)
                                 0xAD64D8, // ArtistStoreDataControl.Open
                                 0x1001BC0, // MyStoreControl.Open
                                 0x1002358, // MyStoreInfoControl.Open
@@ -24201,6 +24395,29 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     log("[-] [SHOP] Controller Open(0x" + voidOpens[vo].toString(16) + ") warn: " + eVo.message);
                                 }
                             }
+                            try {
+                                new NativeFunction(baseAddr.add(0x1251E10), "void", ["pointer"])(NULL); // DiamondStoreControl.UpdateDisplayList()
+                            } catch (eDud) {}
+                            try {
+                                new NativeFunction(baseAddr.add(0xF8830C), "void", ["pointer"])(NULL); // RecommendStoreControl.UpdateDisplayList()
+                            } catch (eRud) {
+                                log("[-] [SHOP] RecommendStoreControl.UpdateDisplayList warn: " + eRud.message);
+                            }
+                            try {
+                                // Enable ArtistPackDataControl.IsOnArtistPack (+0x10) so StoreMenuControl.HasParentsStoreItem shows Artist Pack (8000)
+                                var apdcCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "ArtistPackDataControl");
+                                if (apdcCls && !apdcCls.isNull()) {
+                                    ensureIl2CppClassInit(apdcCls);
+                                    var apdcSf = apdcCls.add(0xB8).readPointer();
+                                    if (apdcSf && !apdcSf.isNull()) {
+                                        apdcSf.add(0x10).writeU8(1);
+                                        log("[🎤 SHOP ARTIST] Enabled ArtistPackDataControl.IsOnArtistPack = true!");
+                                    }
+                                }
+                            } catch (eApFlag) {}
+                            try {
+                                syncOwnedArtistPacksToNative();
+                            } catch (eSapInit) {}
                             try {
                                 new NativeFunction(baseAddr.add(0xE571E4), "void", ["bool", "pointer"])(1, NULL); // StoreMenuControl.Open(true)
                                 new NativeFunction(baseAddr.add(0xE57AA0), "void", ["pointer"])(NULL); // StoreMenuControl.UpdateDisplayListAll()
@@ -24277,7 +24494,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }
 
                     function ensureOfflineShopCardPools() {
-                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll) return;
+                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll && offlineShopCardPoolLimitedByGroup && offlineShopCardPoolNormalByGroup) return;
                         try {
                             getCardMetadata(1001); // warm cddCache
                             var tmdMap = {};
@@ -24294,6 +24511,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                             var normalPool = [];
                             var allPool = [];
+                            var leByGrp = {};
+                            var normByGrp = {};
                             var rawCdd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/cdd.json");
                             if (rawCdd) {
                                 if (rawCdd.charCodeAt(0) === 0xFEFF) rawCdd = rawCdd.slice(1);
@@ -24304,9 +24523,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (cm.code >= 30001 && cm.code <= 30099) continue;
                                     var tm = tmdMap[cm.theme];
                                     if (tm && tm.rehearsalTheme) continue;
+                                    var isLe = !!(tm && (parseInt(tm.limitedType, 10) || 0) !== 0);
+                                    var grpPrefix = Math.floor((parseInt(cm.groupID, 10) || 1001) / 1000);
                                     allPool.push(cm.code);
-                                    if (!tm || (parseInt(tm.limitedType, 10) || 0) === 0) {
+                                    if (isLe) {
+                                        if (!leByGrp[grpPrefix]) leByGrp[grpPrefix] = [];
+                                        leByGrp[grpPrefix].push(cm.code);
+                                    } else {
                                         normalPool.push(cm.code);
+                                        if (!normByGrp[grpPrefix]) normByGrp[grpPrefix] = [];
+                                        normByGrp[grpPrefix].push(cm.code);
                                     }
                                 }
                             }
@@ -24314,12 +24540,88 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (allPool.length === 0) allPool = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
                             offlineShopCardPoolNormal = normalPool;
                             offlineShopCardPoolAll = allPool;
-                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length);
+                            offlineShopCardPoolLimitedByGroup = leByGrp;
+                            offlineShopCardPoolNormalByGroup = normByGrp;
+                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length + ", leGroups=" + Object.keys(leByGrp).length + ", normGroups=" + Object.keys(normByGrp).length);
                         } catch (ePool) {
                             log("[-] [SHOP] ensureOfflineShopCardPools error: " + ePool.message);
                             offlineShopCardPoolNormal = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
                             offlineShopCardPoolAll = offlineShopCardPoolNormal;
+                            offlineShopCardPoolLimitedByGroup = {};
+                            offlineShopCardPoolNormalByGroup = {};
                         }
+                    }
+
+                    function generateOfflineRecommendCards(recCode, profile) {
+                        ensureOfflineShopCardPools();
+                        var existing = (profile && Array.isArray(profile.inventoryCards)) ? profile.inventoryCards : [];
+                        var maxObjId = 900000;
+                        for (var ei = 0; ei < existing.length; ei++) {
+                            var oid = parseInt(existing[ei].objectID, 10) || 0;
+                            if (oid > maxObjId) maxObjId = oid;
+                        }
+                        var cards = [];
+                        // Power Up Packages (menu 103: code 1906 / 1907) -> Material Power-Up cards 30001..30004
+                        if (recCode === 1906 || recCode === 1907) {
+                            var matCodes = (recCode === 1906)
+                                ? [30001, 30001, 30002, 30002, 30003, 30003]  // Package I (120 Dia): 100%x2, 70%x2, 50%x2
+                                : [30002, 30002, 30003, 30003, 30004, 30004]; // Package II (80 Dia): 70%x2, 50%x2, 30%x2
+                            for (var mi = 0; mi < matCodes.length; mi++) {
+                                cards.push({
+                                    objectID: maxObjId + 1 + mi,
+                                    energy: 0,
+                                    score: 0,
+                                    level: 1,
+                                    cardID: matCodes[mi],
+                                    grade: 0,
+                                    isEquip: false,
+                                    isLock: false,
+                                    isPrism: false
+                                });
+                            }
+                            return cards;
+                        }
+
+                        var isLimited = (recCode >= 1865 && recCode <= 1884);
+                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1);
+                        var pool = isLimited
+                            ? ((offlineShopCardPoolLimitedByGroup && offlineShopCardPoolLimitedByGroup[grpPrefix] && offlineShopCardPoolLimitedByGroup[grpPrefix].length > 0)
+                                ? offlineShopCardPoolLimitedByGroup[grpPrefix]
+                                : offlineShopCardPoolAll)
+                            : ((offlineShopCardPoolNormalByGroup && offlineShopCardPoolNormalByGroup[grpPrefix] && offlineShopCardPoolNormalByGroup[grpPrefix].length > 0)
+                                ? offlineShopCardPoolNormalByGroup[grpPrefix]
+                                : offlineShopCardPoolNormal);
+
+                        var count = 10; // Matches official artwork ("10 Card", "Chance for Prism 50%")
+                        var hasHigh = false;
+                        for (var i = 0; i < count; i++) {
+                            var r = Math.random() * 100.0;
+                            var grade = 1; // B..R
+                            if (r < 45.0) grade = 1;       // B: 45%
+                            else if (r < 75.0) grade = 2;  // A: 30%
+                            else if (r < 92.0) grade = 3;  // S: 17%
+                            else grade = 4;                // R: 8%
+                            // Limited Theme Package guarantees at least 1 S/R card
+                            if (isLimited && i === count - 1 && !hasHigh) {
+                                grade = (Math.random() < 0.30) ? 4 : 3;
+                            }
+                            if (grade >= 3) hasHigh = true;
+                            var isPrism = Math.random() < (isLimited ? 0.50 : 0.20);
+                            var cardID = pool[Math.floor(Math.random() * pool.length)];
+                            var stats = getCardBaseStats(grade, 1, isPrism);
+                            cards.push({
+                                objectID: maxObjId + 1 + i,
+                                energy: stats.energy,
+                                score: stats.score,
+                                level: 1,
+                                cardID: cardID,
+                                grade: grade,
+                                isEquip: false,
+                                isLock: false,
+                                isPrism: isPrism
+                            });
+                        }
+                        return cards;
                     }
 
                     function generateOfflinePackCards(count, isPremium, profile) {
@@ -24389,7 +24691,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         // Track active StoreAssist instance for live currency header refreshes
-                        // Null-safe guard on DiamondStoreControl.Data.IsEvent (0x10343A4) when Events array is null
+                        // Null-safe guard on DiamondStoreControl.Data.IsEvent (0x10343A4) & OnPurchase (0x1034434)
                         var origDiaIsEventFn = new NativeFunction(baseAddr.add(0x10343A4), "bool", ["pointer", "int64", "pointer"]);
                         Interceptor.replace(baseAddr.add(0x10343A4), keepCb(new NativeCallback(function (thisPtr, dtVal, methodInfo) {
                             if (!thisPtr || thisPtr.isNull()) return 0;
@@ -24397,6 +24699,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (!evArr || evArr.isNull()) return 0;
                             return origDiaIsEventFn(thisPtr, dtVal, methodInfo);
                         }, "bool", ["pointer", "int64", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0x1034434), keepCb(new NativeCallback(function (thisPtr, eventCodesArr, methodInfo) {
+                            // DiamondStoreControl.Data.OnPurchase -> no-op offline (no CashPurchaseEvent tracking)
+                        }, "void", ["pointer", "pointer", "pointer"])));
                         Interceptor.attach(baseAddr.add(0xB6F108), { // StoreAssist.Start
                             onEnter: function (args) {
                                 activeStoreAssistInstance = args[0];
@@ -24550,15 +24855,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.replace(baseAddr.add(0xB83628), giftOfflineCb);
                         Interceptor.replace(baseAddr.add(0xB83708), giftOfflineCb);
 
-                        // Phase 3 IAP placeholders (prevent Google Play Billing calls until converted to Diamonds/RP in Phase 3)
+                        // Remaining real-money IAP guards (never hit Google Play Billing offline; BuyDiamond is converted below!)
                         var iapPhase3Guard = function (label) {
                             return keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
-                                log("[🛒 SHOP IAP GUARD] " + label + " blocked cleanly until Phase 3 conversion");
+                                log("[🛒 SHOP IAP GUARD] " + label + " real-money billing disabled offline");
                                 try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLc) {} // LoadingIndicator.Complete
-                                openOfflineNoticePopup("Offline Store (Phase 3)", "Real-money billing is disabled. This section will be converted to RP / Diamonds in Phase 3.");
+                                openOfflineNoticePopup("Offline Store", "Real-money billing is disabled in offline standalone mode.");
                             }, "void", ["pointer", "pointer", "pointer"]));
                         };
-                        Interceptor.replace(baseAddr.add(0xB81C98), iapPhase3Guard("BuyDiamond"));
                         Interceptor.replace(baseAddr.add(0xB828D8), iapPhase3Guard("BuyRecommendIAP"));
                         Interceptor.replace(baseAddr.add(0xB8324C), iapPhase3Guard("BuyArtistPackIAP"));
                         Interceptor.replace(baseAddr.add(0xB83E40), iapPhase3Guard("BuyMyLobbyBgIAP"));
@@ -24716,7 +25020,295 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "void", ["pointer", "pointer", "pointer"])));
 
-                        log("[+] Offline Shop Phase 1 & Phase 2 hooks installed!");
+                        // --- Phase 3: Diamonds (RP Exchange), Event Wallpapers, Artist Pack, Recommended, Locked Profiles ---
+                        // 3a. StoreControl.GetLocalizedPriceString (0xB70CB4) -> Display RP exchange price instead of USD/KRW
+                        var origGetLocalizedPriceFn = new NativeFunction(baseAddr.add(0xB70CB4), "void", ["pointer", "double", "pointer", "pointer", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xB70CB4), keepCb(new NativeCallback(function (skuPtr, priceVal, outSymbolPtr, outPricePtr, methodInfo) {
+                            try {
+                                var skuStr = (skuPtr && !skuPtr.isNull()) ? readIl2CppString(skuPtr) : "";
+                                var rpCost = OFFLINE_DIA_RP_BY_SKU[skuStr];
+                                if (rpCost !== undefined) {
+                                    if (outSymbolPtr && !outSymbolPtr.isNull()) outSymbolPtr.writePointer(createIl2CppString("RP "));
+                                    if (outPricePtr && !outPricePtr.isNull()) outPricePtr.writePointer(createIl2CppString(formatCommaInt(rpCost)));
+                                    return;
+                                }
+                            } catch (eGlp) {}
+                            origGetLocalizedPriceFn(skuPtr, priceVal, outSymbolPtr, outPricePtr, methodInfo);
+                        }, "void", ["pointer", "double", "pointer", "pointer", "pointer"])));
+
+                        // 3b. StoreControl.BuyDiamond (0xB81C98) -> Offline RP -> Diamonds Exchange (zero Google Play Billing!)
+                        var invokePurchaseResCbFn = new NativeFunction(baseAddr.add(0xC7ECB0), "void", [
+                            "pointer", "int", "int", "pointer", "pointer", "pointer", "pointer", "pointer", "pointer", "pointer"
+                        ]);
+                        Interceptor.replace(baseAddr.add(0xB81C98), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var code = new NativeFunction(baseAddr.add(0x1033A9C), "int16", ["pointer", "pointer"])(dataPtr, NULL);
+                                var qty = new NativeFunction(baseAddr.add(0x1033AE8), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var bonus = new NativeFunction(baseAddr.add(0x1033B04), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var totalDia = Math.max(1, qty + bonus);
+                                var rpCost = OFFLINE_DIA_RP_BY_CODE[code] || Math.round(totalDia * 800);
+
+                                var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                ensureProfileUserFields(profile);
+                                var curRp = parseInt(profile.rhythmPoint, 10) || 0;
+                                if (curRp < rpCost) {
+                                    log("[-] [SHOP BUY DIA] Insufficient RP: need=" + rpCost + " have=" + curRp + " (code=" + code + ")");
+                                    try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLcD) {}
+                                    if (cbPtr && !cbPtr.isNull()) {
+                                        invokePurchaseResCbFn(cbPtr, -21001, -6004, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+                                    }
+                                    openOfflineNoticePopup("Insufficient Rhythm Points", "You need " + formatCommaInt(rpCost) + " RP to exchange for " + totalDia + " Diamonds.\nCurrent RP: " + formatCommaInt(curRp));
+                                    return;
+                                }
+
+                                profile.rhythmPoint = curRp - rpCost;
+                                profile.diamond = (parseInt(profile.diamond, 10) || 0) + totalDia;
+                                savePlayerProfile(profile);
+                                refreshStorePopupCurrencies();
+                                var pList = createShopProvideList([{ tag: "diamond", item: 4, quantity: totalDia, providableItemCode: 2 }]);
+                                log("[💎 SHOP BUY DIA] -" + rpCost + " RP -> +" + totalDia + " Dia (code=" + code + ", newRP=" + profile.rhythmPoint + ", newDia=" + profile.diamond + ")");
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    invokePurchaseResCbFn(cbPtr, 0, 1000, pList, NULL, createIl2CppString("offline_dia_" + Date.now()), NULL, NULL, NULL, NULL);
+                                }
+                            } catch (eBuyDia) {
+                                log("[-] [SHOP BUY DIA] Error: " + eBuyDia.message);
+                                try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLcD2) {}
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    try { invokePurchaseResCbFn(cbPtr, -21001, -6001, NULL, NULL, NULL, NULL, NULL, NULL, NULL); } catch (eCbD2) {}
+                                }
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 3c. MyLobbyControl.IsHaveBgState (0xFF4880) -> Own all 11 Free Wallpapers + persisted Event Wallpapers
+                        Interceptor.replace(baseAddr.add(0xFF4880), keepCb(new NativeCallback(function (code, methodInfo) {
+                            var bgCode = (code & 0xFFFF);
+                            if (bgCode <= 1011) return 1;
+                            try {
+                                var p = loadPlayerProfile();
+                                if (p && Array.isArray(p.ownedLobbyBgs) && p.ownedLobbyBgs.indexOf(bgCode) !== -1) {
+                                    return 1;
+                                }
+                            } catch (eBgOwn) {}
+                            return 0;
+                        }, "bool", ["int16", "pointer"])));
+
+                        // 3d. Artist Pack (8000): ArtistStoreDataControl.IsBuyProduct (0xAD6D64), UserControl.get_ArtistPackCode (0xAB5CAC),
+                        //     GetMyArtistPack (0xAD3BAC), InstallArtistPackAssist.Open (0xF16DB8), EquipArtistPack (0xAD3AB0),
+                        //     BuyArtistPack (0xB82FD4), OnPreviewListen (0xB76710)
+                        Interceptor.replace(baseAddr.add(0xAD6D64), keepCb(new NativeCallback(function (methodInfo) {
+                            return 1; // ArtistStoreDataControl.IsBuyProduct -> all 11 LOONA Artist Packs available offline
+                        }, "bool", ["pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xAB5CAC), keepCb(new NativeCallback(function (methodInfo) {
+                            try {
+                                var p = loadPlayerProfile();
+                                if (p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null) {
+                                    return parseInt(p.equippedArtistPack, 10);
+                                }
+                            } catch (eApc) {}
+                            return -1;
+                        }, "int16", ["pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xAD3BAC), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            syncOwnedArtistPacksToNative();
+                            safeInvokeActionInt(cbPtr, 1000);
+                        }, "void", ["pointer", "pointer"])));
+
+                        var invokeInstallApCbFn = new NativeFunction(baseAddr.add(0xEE10DC), "void", ["pointer", "bool", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xF16DB8), keepCb(new NativeCallback(function (code, cbPtr, methodInfo) {
+                            log("[🎤 SHOP ARTIST] InstallArtistPackAssist.Open(code=" + code + ") -> instant offline complete");
+                            if (cbPtr && !cbPtr.isNull()) {
+                                try { invokeInstallApCbFn(cbPtr, 1, NULL); } catch (eIap) {}
+                            }
+                        }, "void", ["int16", "pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xAD3AB0), keepCb(new NativeCallback(function (code, isEquip, skipToast, cbPtr, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                ensureProfileUserFields(p);
+                                p.equippedArtistPack = isEquip ? code : -1;
+                                savePlayerProfile(p);
+                                log("[🎤 SHOP ARTIST] EquipArtistPack(code=" + code + ", isEquip=" + isEquip + ") -> equippedArtistPack=" + p.equippedArtistPack);
+                            } catch (eEqAp) {
+                                log("[-] [SHOP ARTIST] EquipArtistPack error: " + eEqAp.message);
+                            }
+                            safeInvokeDelegate1(cbPtr, "bool", 1);
+                        }, "void", ["int16", "bool", "bool", "pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xB82FD4), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var code = new NativeFunction(baseAddr.add(0xEBD1EC), "int16", ["pointer", "pointer"])(dataPtr, NULL);
+                                var packId = new NativeFunction(baseAddr.add(0xEC3B44), "int16", ["pointer", "pointer"])(dataPtr, NULL);
+                                var price = Math.round(new NativeFunction(baseAddr.add(0xEBCB1C), "double", ["pointer", "pointer"])(dataPtr, NULL)) || 500;
+
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                ensureProfileUserFields(p);
+                                if (p.ownedArtistPacks.indexOf(packId) !== -1) {
+                                    log("[🎤 SHOP ARTIST] Already owned packId=" + packId);
+                                    safeInvokeActionIntList(cbPtr, 1000, NULL);
+                                    return;
+                                }
+                                var curDia = parseInt(p.diamond, 10) || 0;
+                                if (curDia < price) {
+                                    log("[-] [SHOP ARTIST] Insufficient Diamonds: need=" + price + " have=" + curDia);
+                                    safeInvokeActionIntList(cbPtr, -6004, NULL);
+                                    return;
+                                }
+                                p.diamond = curDia - price;
+                                p.ownedArtistPacks.push(packId);
+                                savePlayerProfile(p);
+                                try { new NativeFunction(baseAddr.add(0xAD3904), "void", ["int16", "bool", "pointer"])(packId, 1, NULL); } catch (eCps) {}
+                                try { new NativeFunction(baseAddr.add(0xAD3818), "void", ["int16", "bool", "pointer"])(packId, 1, NULL); } catch (eCp2) {}
+                                refreshStorePopupCurrencies();
+                                var pList = createShopProvideList([{ tag: "artistPack", item: 83, quantity: 1, providableItemCode: packId }]);
+                                log("[🎤 SHOP ARTIST] -" + price + " Dia -> unlocked ArtistPack code=" + code + " packId=" + packId + " (newDia=" + p.diamond + ", owned=" + p.ownedArtistPacks.length + ")");
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eBuyAp) {
+                                log("[-] [SHOP ARTIST] BuyArtistPack error: " + eBuyAp.message);
+                                safeInvokeActionIntList(cbPtr, -6001, NULL);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xB76710), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
+                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> offline archive has no bundled voice .ogg");
+                            showOfflineToast("Artist Pack voice audio previews are not bundled in this offline archive.", 2.2);
+                        }, "void", ["pointer", "int", "pointer"])));
+
+                        // 3e. Store.checkDuplicateItem (0xB6E0C4) & StoreControl.BuyRecommend (0xB826F0)
+                        //     -> Unblocks Recommended Limited Theme (101), Normal Theme (102), Power Up (103)
+                        Interceptor.replace(baseAddr.add(0xB6E0C4), keepCb(new NativeCallback(function (cbPtr, storeType, storeCode, methodInfo) {
+                            log("[🛒 SHOP RPC] Store.checkDuplicateItem(storeType=" + storeType + ", storeCode=" + storeCode + ") -> available offline");
+                            var nhObj = NULL;
+                            var dupObj = NULL;
+                            try {
+                                var dupCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "DuplicateItemCheck") ||
+                                             getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "DuplicateItemCheck");
+                                if (dupCls && !dupCls.isNull()) {
+                                    dupObj = il2cpp_object_new(dupCls);
+                                    new NativeFunction(baseAddr.add(0x1257F24), "void", ["pointer", "pointer"])(dupObj, NULL);
+                                    dupObj.add(0x10).writeU8(1); // isAvailableToPurchase = true
+                                }
+                                var nhCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client/NetworkHandler") ||
+                                            getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client/NetworkHandler");
+                                if (!nhCls || nhCls.isNull()) {
+                                    var cliCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client") ||
+                                                 getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client");
+                                    if (cliCls && !cliCls.isNull() && il2cpp_class_get_nested_types) {
+                                        var it = Memory.alloc(Process.pointerSize);
+                                        it.writePointer(NULL);
+                                        var nt;
+                                        while (!(nt = il2cpp_class_get_nested_types(cliCls, it)).isNull()) {
+                                            if (il2cpp_class_get_name(nt).readUtf8String() === "NetworkHandler") { nhCls = nt; break; }
+                                        }
+                                    }
+                                }
+                                if (nhCls && !nhCls.isNull()) {
+                                    nhObj = il2cpp_object_new(nhCls);
+                                    nhObj.add(0x18).writeU32(1); // status = 1 (success)
+                                    nhObj.add(0x20).writePointer(dupObj && !dupObj.isNull() ? dupObj : createIl2CppString("{}"));
+                                }
+                            } catch (eCdi) {
+                                log("[-] [SHOP RPC] checkDuplicateItem alloc warn: " + eCdi.message);
+                            }
+                            if (cbPtr && !cbPtr.isNull()) {
+                                safeInvokeDelegate2(cbPtr, "pointer", nhObj, "pointer", dupObj);
+                            }
+                            return nhObj;
+                        }, "pointer", ["pointer", "int16", "int", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xB826F0), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            try {
+                                var code = new NativeFunction(baseAddr.add(0xBE0A50), "int16", ["pointer", "pointer"])(dataPtr, NULL);
+                                var price = Math.round(new NativeFunction(baseAddr.add(0xBE0CBC), "double", ["pointer", "pointer"])(dataPtr, NULL));
+                                if (price <= 0 && offlineRecommendMetaByCode[code]) price = offlineRecommendMetaByCode[code].price;
+
+                                var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                ensureProfileUserFields(profile);
+                                if (!Array.isArray(profile.inventoryCards)) profile.inventoryCards = [];
+                                var maxSlots = parseInt(profile.cardInvenMax, 10) || 200;
+                                var expectedCnt = (code === 1906 || code === 1907) ? 6 : 10;
+                                if (profile.inventoryCards.length + expectedCnt > maxSlots) {
+                                    log("[-] [SHOP BUY REC] Inventory full: " + profile.inventoryCards.length + "+" + expectedCnt + " > " + maxSlots);
+                                    safeInvokeActionIntList(cbPtr, -6007, NULL);
+                                    return;
+                                }
+                                var curDia = parseInt(profile.diamond, 10) || 0;
+                                if (curDia < price) {
+                                    log("[-] [SHOP BUY REC] Insufficient Diamonds: need=" + price + " have=" + curDia);
+                                    safeInvokeActionIntList(cbPtr, -6004, NULL);
+                                    return;
+                                }
+
+                                profile.diamond = curDia - price;
+                                var generated = generateOfflineRecommendCards(code, profile);
+                                for (var gi = 0; gi < generated.length; gi++) {
+                                    profile.inventoryCards.push(generated[gi]);
+                                }
+                                savePlayerProfile(profile);
+                                refreshStorePopupCurrencies();
+
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                var jArr = jParse(createIl2CppString(JSON.stringify(generated)), NULL);
+                                var pList = createShopProvideList([{
+                                    tag: "recommend",
+                                    item: 1, // CARD_PACK_PREMIUM -> launches native CardGetPopup reveal!
+                                    quantity: generated.length,
+                                    contextPtr: jArr,
+                                    providableItemCode: 1
+                                }]);
+                                log("[🎁 SHOP BUY REC] code=" + code + " -" + price + " Dia -> +" + generated.length + " cards (inv=" + profile.inventoryCards.length + "/" + maxSlots + ", newDia=" + profile.diamond + ")");
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eBuyRec) {
+                                log("[-] [SHOP BUY REC] Error: " + eBuyRec.message);
+                                safeInvokeActionIntList(cbPtr, -6001, NULL);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 3f. ProfilePurchaseAssist -> Unlock all disk-backed Event Profiles with 100 Diamonds
+                        // (Note: ProfileControl.Data.get_WithinPeriod 0xBD96F0 is already hooked at ProfileControl init)
+                        var origProfPayTypeFn = new NativeFunction(baseAddr.add(0xBD9444), "int16", ["pointer", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xBD9444), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            var orig = 0;
+                            try { orig = origProfPayTypeFn(thisPtr, methodInfo); } catch (ePt) {}
+                            return orig !== 0 ? orig : 1; // 1 = Diamond in ProfilePurchaseAssist
+                        }, "int16", ["pointer", "pointer"])));
+
+                        var origProfPriceFn = new NativeFunction(baseAddr.add(0xBD94C0), "int", ["pointer", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xBD94C0), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            var orig = 0;
+                            try { orig = origProfPriceFn(thisPtr, methodInfo); } catch (ePp) {}
+                            return orig > 0 ? orig : 100; // 100 Diamonds for locked event profiles
+                        }, "int", ["pointer", "pointer"])));
+
+                        var openProfCompleteFn = new NativeFunction(baseAddr.add(0xDEF9E4), "void", ["pointer", "pointer", "pointer", "pointer"]);
+                        var openProfResultFn = new NativeFunction(baseAddr.add(0xDEF6E8), "void", ["pointer", "pointer", "int", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xDEF4A0), keepCb(new NativeCallback(function (thisPtr, popPtr, dataPtr, methodInfo) {
+                            try {
+                                var code = new NativeFunction(baseAddr.add(0xBD939C), "int", ["pointer", "pointer"])(dataPtr, NULL);
+                                var price = new NativeFunction(baseAddr.add(0xBD94C0), "int", ["pointer", "pointer"])(dataPtr, NULL) || 100;
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                ensureProfileUserFields(p);
+                                var curDia = parseInt(p.diamond, 10) || 0;
+                                if (curDia < price) {
+                                    log("[-] [SHOP BUY PROFILE] Insufficient Diamonds: need=" + price + " have=" + curDia + " (code=" + code + ")");
+                                    openProfResultFn(thisPtr, popPtr, -6004, NULL);
+                                    return 0;
+                                }
+                                p.diamond = curDia - price;
+                                if (p.ownedProfiles.indexOf(code) === -1) p.ownedProfiles.push(code);
+                                savePlayerProfile(p);
+                                refreshStorePopupCurrencies();
+                                log("[🖼️ SHOP BUY PROFILE] -" + price + " Dia -> unlocked Event Profile code=" + code + " (newDia=" + p.diamond + ", owned=" + p.ownedProfiles.length + ")");
+                                openProfCompleteFn(thisPtr, popPtr, dataPtr, NULL);
+                                return 1;
+                            } catch (eBuyProf) {
+                                log("[-] [SHOP BUY PROFILE] Error: " + eBuyProf.message);
+                                try { openProfResultFn(thisPtr, popPtr, -6001, NULL); } catch (ePrErr) {}
+                                return 0;
+                            }
+                        }, "bool", ["pointer", "pointer", "pointer", "pointer"])));
+
+                        log("[+] Offline Shop Phase 1, Phase 2 & Phase 3 hooks installed!");
                     } catch (eShopHooks) {
                         log("[-] Error installing Offline Shop hooks: " + eShopHooks.message);
                     }

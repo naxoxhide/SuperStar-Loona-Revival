@@ -6,6 +6,29 @@ Este documento es la **fuente de verdad técnica acumulativa** del proyecto de r
 
 ## 📌 Estado de la Ejecución y Avances Recientes (Revival Standalone Offline)
 
+### ✅ CHECKPOINT 49 — Shop Nativo Offline Fase 3 Completa sin Dinero Real (`emulator-5554`) (2026-12-02)
+
+* **Alcance acordado con Ignacio:** implementación integral de las 5 secciones ampliadas de la tienda en modo 100% offline (sin IAP / Google Play Billing / Ads) en [libscript.js](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js) (sincronizado con `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`), **excluyendo `My Store (6000)` y `Special (4000..4003)`** por no haberse utilizado en SuperStar LOONA.
+* **Reloj Offline (`TimeControl`) y Banner `Home > New`:**
+  * Hookeados `TimeControl.get_CurrentTime` (`0xB1712C` → `DateTime.get_UtcNow` `0x1B4F8F4`) y `TimeControl.get_CurrentTimeUnixMs` (`0xB1D398` → `Date.now()`) cuando `TimeControl.get_IsSynced` (`0xB1D00C`) es `false`, corrigiendo el retorno por defecto `DateTime.MinValue` (año 0001) que ocultaba pestañas y banners con `displayStartAt`.
+  * Reactivado `shomep.json` (`StoreHomeData`) con vigencia hasta 2099 (`4081114800000`), mostrando el banner oficial **"Collect all themes at last!"** vinculado a `Recommended (101)`.
+* **1. `Currency > Diamonds (3000)` — Intercambio Offline `RP → Diamonds`:**
+  * Desbloqueada pestaña `3000` en `smp.json` (`unLock = true`) y asignado `paymentIcon = 609` (ícono RP) a los 6 paquetes Android de `dis.json` (`code 12..17`, `39..1,200 Dia`) con tasas balanceadas sin arbitraje (`35k / 55k / 100k / 280k / 450k / 750k RP`).
+  * Hookeados `StoreControl.GetLocalizedPriceString` (`0xB70CB4` → escribe `RP ` y precio formateado en los punteros `out`), `StoreControl.BuyDiamond` (`0xB81C98` → valida/descuenta RP, suma Diamonds, despacha `OnPurchaseResultCallback.Invoke` `0xC7ECB0` con `IAP_RESULT.Ok = 0` y `ProvideControl.Data` tipo `DIAMOND = 4`) y neutralizado `DiamondStoreControl.Data.OnPurchase` (`0x1034434`) para evitar NREs de eventos cash online.
+* **2. `Lobby Wallpaper > Event Wallpaper (7001)` — 65 Fondos con 250 Diamonds:**
+  * Transformados en memoria los 65 registros `storeMenuID === 7001` de `lbs.json` (`sellType = 0`, `paymentCategory = 4`, `bgPrice = 250.0`, `isLink = false`, sin expiración).
+  * Reemplazados `MyLobbyControl.IsHaveBgState` (`0xFF4880`, 11 gratuitos `<= 1011` + `profile.ownedLobbyBgs`) y `LobbyBgStoreDataControl.buyLobbyBgItem` (`0xFF5760`, usa `Find` `0xB40810` + `get_Price` `0xE74E7C` (`double`) + `get_LobbyBgID` `0xE74B80`, persiste en `ownedLobbyBgs` y llama `MyLobbyControl.RefreshDisplay` `0xFF47A0`). Desbloqueado `EditAssist.OnEventBGEdit` (`0x12599A4`).
+* **3. `Artist Pack (8000)` — 11 Packs de Integrantes de LOONA (500 Diamonds + Equipamiento):**
+  * Añadida tabla `ArtistPackData` (`atp.json`) y `ArtistPackDataControl.Open` (`0xAD32C8`) antes de `ArtistStoreDataControl.Open` (`0xAD64D8`); habilitado flag estático **`ArtistPackDataControl.IsOnArtistPack = true` (`+0x10`)** y `ArtistStoreDataControl.IsBuyProduct` (`0xAD6D64` → `1`).
+  * Implementados `UserControl.get_ArtistPackCode` (`0xAB5CAC`), `ArtistPackDataControl.GetMyArtistPack` (`0xAD3BAC`), `InstallArtistPackAssist.Open` (`0xF16DB8` → `CompleteCallback.Invoke` `0xEE10DC`), `ArtistPackDataControl.EquipArtistPack` (`0xAD3AB0`), `StoreControl.BuyArtistPack` (`0xB82FD4`, `500 Dia`, `item = 83`, sincroniza `ChangePurchasedState` `0xAD3904` y `ChangePurchased` `0xAD3818`) y guarda limpia en `StoreAssist.OnPreviewListen` (`0xB76710`). Persistencia en `ownedArtistPacks` y `equippedArtistPack`, activando en vivo la firma manuscrita del botón `READY` en Lobby.
+* **4. `Recommended (101 / 102 / 103)` — 43 Paquetes Oficiales en Diamonds:**
+  * Activada la ola final de `rcs.json` (`43` paquetes Android con `sellEndAt === 1725418800000` extendidos a 2099) + llamada a `RecommendStoreControl.UpdateDisplayList` (`0xF8830C`): 20 paquetes **Group Limited Theme** (`1865..1884`, `250 Dia`, 10 cartas LE filtradas por `Math.floor(groupID / 1000)`, 50% Prism + garantía S/R), 21 **Group Normal Theme** (`1885..1905`, `90 Dia`, 10 cartas, 20% Prism) y 2 **Power Up Package** (`1906/1907`, `120/80 Dia`, 6 Material Power-Up Cards `30001..30004`).
+  * Implementados `Store.checkDuplicateItem` (`0xB6E0C4`, responde `NetworkHandler` con `status = 1` + `DuplicateItemCheck.isAvailableToPurchase = true`) y `StoreControl.BuyRecommend` (`0xB826F0`, dispara `CardGetPopup` y sincroniza inventario).
+* **5. `Event Profiles (ProfilePurchaseAssist)` — 100 Diamonds:**
+  * En `ensureOfflineProfileAndBgControl`, los perfiles de evento en disco (`eventType > 0`) escriben en su modelo nativo `eventType = 0`, `saleItem = 1`, `paymentType = 1 (Diamond)` y `price = 100` (manteniendo `profileMetaMap[code].eventType > 0` para que `isProfileOwnedOffline` muestre el candado hasta ser comprados), enrutando el toque en `ChangeProfileNewAssist.CallbackClickedProfile` (`0xC4514C`) hacia `ProfilePurchaseAssist.Open` (`0xDEEFE8`).
+  * Hookeados `ProfileControl.Data.get_PaymentType` (`0xBD9444`), `get_Price` (`0xBD94C0`) y `ProfilePurchaseAssist.RequestProfilePurchase` (`0xDEF4A0` → deduce 100 Diamonds, persiste en `ownedProfiles`, invoca `OpenCompletePopup` `0xDEF9E4` o `OpenResultPopup` `0xDEF6E8` con `-6004`).
+* **QA Visual y Persistencia en `emulator-5554` (`PASS ✅`):** validados visualmente y con reinicio en frío (`am force-stop`) los 5 pilares + `Home > New` + no-regresión en Lobby (`RP=180,000`, `Dia=898`, `cards=720`, `ownedLobbyBgs=[1076]`, `ownedArtistPacks=[0]`, `equippedArtistPack=0`, `ownedProfiles=[7007]`), con 0 crashes y 0 NREs. Walkthrough visual en `walkthrough_shop_phase3.md`.
+
 ### ✅ CHECKPOINT 48 — Migración a Android Studio AVD (`emulator-5554`) + Shop Nativo Offline Fase 1 y Fase 2 (2026-12-02)
 
 * **Migración a Android Studio AVD (`emulator-5554`, `sdk_gphone64_arm64`, Android 17 / API 37, `2400×1080`):**
