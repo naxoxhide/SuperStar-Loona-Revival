@@ -9521,59 +9521,193 @@ function initIl2Cpp(module) {
                     } catch (eBs) {}
                 }
 
-                // Shared helper for CardLargeView visual rendering (photo + grade/tier frame + level badge)
+                // Shared unified helper for CardView level display (C/B/A/S stars 0..19, R numeric 1..50, Material hidden)
+                // Replicates official CardView.SetLevel (0x1394858): starIdx = (grade * 5 + level) - 1
+                function applyCardLevelDisplay(cardView, cId, gr, lvlOpt) {
+                    try {
+                        if (!cardView || cardView.isNull()) return;
+                        var isMat = isPowerUpMaterialCard(cId);
+                        var grade = parseInt(gr, 10) || 0;
+                        var lvl = (lvlOpt !== undefined && lvlOpt !== null) ? (parseInt(lvlOpt, 10) || 1) : 1;
+
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
+                        var setEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
+                        var setStarVisFn = new NativeFunction(baseAddr.add(0x1388C58), "void", ["pointer", "int", "pointer"]);
+                        var setNumVisFn = new NativeFunction(baseAddr.add(0x1393D68), "void", ["pointer", "int", "pointer"]);
+                        var setValFn = new NativeFunction(baseAddr.add(0xC10448), "void", ["pointer", "uint32", "pointer"]);
+                        var getSpriteFn = new NativeFunction(baseAddr.add(0xD0CAB8), "pointer", ["pointer", "int", "pointer"]);
+                        var setSpriteFn = new NativeFunction(baseAddr.add(0x1ECB61C), "void", ["pointer", "pointer", "pointer"]);
+
+                        var starSprites = cardView.add(0x70).readPointer();
+                        var starLevel = cardView.add(0x78).readPointer();
+                        var numLevel = cardView.add(0x80).readPointer();
+
+                        if (isMat) {
+                            setStarVisFn(cardView, 0, NULL);
+                            setNumVisFn(cardView, 0, NULL);
+                            if (!starLevel.isNull()) {
+                                var slGoM = getGoFn(starLevel, NULL);
+                                if (!slGoM.isNull()) setActiveFn(slGoM, 0, NULL);
+                            }
+                            if (!numLevel.isNull()) {
+                                var nlGoM = getGoFn(numLevel, NULL);
+                                if (!nlGoM.isNull()) setActiveFn(nlGoM, 0, NULL);
+                            }
+                        } else if (grade === 4) {
+                            var safeRLvl = Math.max(1, Math.min(50, lvl));
+                            setStarVisFn(cardView, 0, NULL);
+                            if (!starLevel.isNull()) {
+                                var slGoR = getGoFn(starLevel, NULL);
+                                if (!slGoR.isNull()) setActiveFn(slGoR, 0, NULL);
+                            }
+                            if (!numLevel.isNull()) {
+                                setValFn(numLevel, safeRLvl, NULL);
+                                var nlGoR = getGoFn(numLevel, NULL);
+                                if (!nlGoR.isNull()) setActiveFn(nlGoR, 1, NULL);
+                            }
+                            setNumVisFn(cardView, 1, NULL);
+                        } else {
+                            var safeStarLvl = Math.max(1, Math.min(5, lvl));
+                            var starIdx = (grade * 5 + safeStarLvl) - 1;
+                            if (starIdx < 0) starIdx = 0;
+                            if (starIdx > 19) starIdx = 19;
+                            setNumVisFn(cardView, 0, NULL);
+                            if (!numLevel.isNull()) {
+                                var nlGoS = getGoFn(numLevel, NULL);
+                                if (!nlGoS.isNull()) setActiveFn(nlGoS, 0, NULL);
+                            }
+                            if (!starLevel.isNull()) {
+                                if (!starSprites.isNull()) {
+                                    var sp = getSpriteFn(starSprites, starIdx, NULL);
+                                    if (sp && !sp.isNull()) {
+                                        setSpriteFn(starLevel, sp, NULL);
+                                    }
+                                }
+                                setEnabledFn(starLevel, 1, NULL);
+                                var slGoS = getGoFn(starLevel, NULL);
+                                if (!slGoS.isNull()) setActiveFn(slGoS, 1, NULL);
+                            }
+                            setStarVisFn(cardView, 1, NULL);
+                        }
+                    } catch (eLvlDisp) {
+                        log("[-] Error in applyCardLevelDisplay: " + eLvlDisp.message);
+                    }
+                }
+
+                // Shared helper to cleanly sync/suppress Prism, Reflection, Limited & Light effects on CardSmallView / InvenCardCellView
+                function syncCardSmallEffects(cell, cardSmall, cId, isPrism) {
+                    try {
+                        var isMat = isPowerUpMaterialCard(cId);
+                        var showPrism = (!isMat && !!isPrism);
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
+                        var setEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
+                        var hideReflFn = new NativeFunction(baseAddr.add(0x1394500), "void", ["pointer", "pointer"]);
+                        var hideLimFn = new NativeFunction(baseAddr.add(0x1394690), "void", ["pointer", "pointer"]);
+                        var showPrismEffFn = new NativeFunction(baseAddr.add(0x1394720), "void", ["pointer", "pointer"]);
+                        var hidePrismEffFn = new NativeFunction(baseAddr.add(0x13947C8), "void", ["pointer", "pointer"]);
+
+                        if (cell && !cell.isNull()) {
+                            try {
+                                var setLightVisFn = new NativeFunction(baseAddr.add(0xF21424), "void", ["pointer", "bool", "pointer"]);
+                                setLightVisFn(cell, 0, NULL);
+                            } catch (eLv) {}
+                        }
+                        if (!cardSmall || cardSmall.isNull()) return;
+
+                        try {
+                            var imgPrism = cardSmall.add(0x38).readPointer();
+                            if (!imgPrism.isNull()) {
+                                setEnabledFn(imgPrism, showPrism ? 1 : 0, NULL);
+                                var ipGo = getGoFn(imgPrism, NULL);
+                                if (!ipGo.isNull()) setActiveFn(ipGo, showPrism ? 1 : 0, NULL);
+                            }
+                        } catch (eIp) {}
+                        try {
+                            var objPrism = cardSmall.add(0x40).readPointer();
+                            if (!objPrism.isNull()) setActiveFn(objPrism, showPrism ? 1 : 0, NULL);
+                        } catch (eOp) {}
+                        try {
+                            var prismEff = cardSmall.add(0xB0).readPointer();
+                            if (!prismEff.isNull()) setActiveFn(prismEff, showPrism ? 1 : 0, NULL);
+                            if (showPrism) {
+                                showPrismEffFn(cardSmall, NULL);
+                            } else {
+                                hidePrismEffFn(cardSmall, NULL);
+                            }
+                        } catch (ePe) {}
+                        if (isMat) {
+                            try { hideReflFn(cardSmall, NULL); } catch (eHr) {}
+                            try { hideLimFn(cardSmall, NULL); } catch (eHl) {}
+                            try {
+                                var limEff = cardSmall.add(0xA8).readPointer();
+                                if (!limEff.isNull()) setActiveFn(limEff, 0, NULL);
+                            } catch (eLe) {}
+                            try {
+                                var effObj = cardSmall.add(0x88).readPointer();
+                                if (!effObj.isNull()) {
+                                    var efGo = getGoFn(effObj, NULL);
+                                    if (!efGo.isNull()) setActiveFn(efGo, 0, NULL);
+                                }
+                            } catch (eEfM) {}
+                        }
+                    } catch (eSyncEff) {}
+                }
+
+                // Shared helper for CardLargeView visual rendering (photo + grade/tier frame + emblem/theme/artist overlays + level badge)
                 function applyCardLargeVisuals(card, cId, gr, isPrism, lvlOpt) {
                     try {
                         if (!card || card.isNull()) return;
                         var lvl = (lvlOpt !== undefined) ? lvlOpt : 1;
                         var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
                         var getTrFn = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer", "pointer"]);
+                        var getRectTrFn = new NativeFunction(baseAddr.add(0x1614EF0), "pointer", ["pointer", "pointer"]);
+                        var getAnchoredPosFn = new NativeFunction(baseAddr.add(0x180DA24), ["float", "float"], ["pointer", "pointer"]);
+                        var setAnchoredPosFn = new NativeFunction(baseAddr.add(0x180DACC), "void", ["pointer", "float", "float", "pointer"]);
                         var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
                         var setEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
                         var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
                         var setPhotoVisFn = new NativeFunction(baseAddr.add(0x138F3A0), "void", ["pointer", "int", "pointer"]);
                         var setTierVisFn = new NativeFunction(baseAddr.add(0x1393AAC), "void", ["pointer", "int", "pointer"]);
-                        var setStarVisFn = new NativeFunction(baseAddr.add(0x1388C58), "void", ["pointer", "int", "pointer"]);
                         var setAsFirstSiblingFn = new NativeFunction(baseAddr.add(0x181ED30), "void", ["pointer", "pointer"]);
                         var setAsLastSiblingFn = new NativeFunction(baseAddr.add(0x181ED70), "void", ["pointer", "pointer"]);
                         var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
 
-                        // 1. Deactivate obscuring overlays (background 0xF8, themeName 0xE8, emblem 0xE0, artistName 0xF0, backgroundAnim 0x100)
+                        var isMatLarge = isPowerUpMaterialCard(cId);
+
+                        // 1. Always deactivate Live-only background overlays (background 0xF8, backgroundAnim 0x100) so non-live cards stay clean
                         try {
                             var bg = card.add(0xF8).readPointer();
                             if (!bg.isNull()) { var bgGo = getGoFn(bg, NULL); if (!bgGo.isNull()) setActiveFn(bgGo, 0, NULL); }
-                            var tn = card.add(0xE8).readPointer();
-                            if (!tn.isNull()) { var tnGo = getGoFn(tn, NULL); if (!tnGo.isNull()) setActiveFn(tnGo, 0, NULL); }
-                            var emb = card.add(0xE0).readPointer();
-                            if (!emb.isNull()) { var embGo = getGoFn(emb, NULL); if (!embGo.isNull()) setActiveFn(embGo, 0, NULL); }
-                            var an = card.add(0xF0).readPointer();
-                            if (!an.isNull()) { var anGo = getGoFn(an, NULL); if (!anGo.isNull()) setActiveFn(anGo, 0, NULL); }
                             var bgAnim = card.add(0x100).readPointer();
                             if (!bgAnim.isNull()) { var bgaGo = getGoFn(bgAnim, NULL); if (!bgaGo.isNull()) setActiveFn(bgaGo, 0, NULL); }
-                        } catch (eOverlays) {}
+                        } catch (eBgOff) {}
 
-                        var isMatLarge = isPowerUpMaterialCard(cId);
-
-                        // 2. Deactivate prism / limited effects if not prism or material card
+                        // 2. Sync Prism / Reflection / Limited effects (strictly OFF for Material cards)
                         try {
-                            var showPrism = (!isMatLarge && isPrism);
+                            var showPrism = (!isMatLarge && !!isPrism);
+                            var imgPrismL = card.add(0x38).readPointer();
+                            if (!imgPrismL.isNull()) {
+                                setEnabledFn(imgPrismL, showPrism ? 1 : 0, NULL);
+                                var ipLGo = getGoFn(imgPrismL, NULL);
+                                if (!ipLGo.isNull()) setActiveFn(ipLGo, showPrism ? 1 : 0, NULL);
+                            }
                             var objPrism = card.add(0x40).readPointer();
                             if (!objPrism.isNull()) setActiveFn(objPrism, showPrism ? 1 : 0, NULL);
                             var prismEffect = card.add(0xB0).readPointer();
                             if (!prismEffect.isNull()) setActiveFn(prismEffect, showPrism ? 1 : 0, NULL);
+                            if (isMatLarge) {
+                                var hideReflLFn = new NativeFunction(baseAddr.add(0x1394500), "void", ["pointer", "pointer"]);
+                                var hideLimLFn = new NativeFunction(baseAddr.add(0x1394690), "void", ["pointer", "pointer"]);
+                                var hidePrLFn = new NativeFunction(baseAddr.add(0x13947C8), "void", ["pointer", "pointer"]);
+                                try { hideReflLFn(card, NULL); } catch (e1) {}
+                                try { hideLimLFn(card, NULL); } catch (e2) {}
+                                try { hidePrLFn(card, NULL); } catch (e3) {}
+                            }
                         } catch (ePrism) {}
 
-                        // 3. Configure starLevel (0x78) - hidden for Grade R (4) and Material Power Up cards
-                        try {
-                            var starLevel = card.add(0x78).readPointer();
-                            if (!starLevel.isNull()) {
-                                var slGo = getGoFn(starLevel, NULL);
-                                if (!slGo.isNull()) setActiveFn(slGo, (isMatLarge || gr === 4) ? 0 : 1, NULL);
-                            }
-                            setStarVisFn(card, (isMatLarge || gr === 4) ? 0 : 1, NULL);
-                        } catch (eStar) {}
-
-                        // 4. Photo (card + 0x58) -> load high-res member portrait (or Power Up card art)
+                        // 3. Photo (card + 0x58) -> load high-res member portrait (or Power Up card art)
                         var photo = card.add(0x58).readPointer();
                         if (!photo.isNull()) {
                             var photoTex = loadLocalTexture2D("asiudgasg/asodhsg/wadceg/" + cId + "_l.i.bytes") ||
@@ -9582,7 +9716,6 @@ function initIl2Cpp(module) {
                                 setTextureFn(photo, photoTex, NULL);
                                 card.add(0x50).writePointer(photoTex);
                                 setEnabledFn(photo, 1, NULL);
-                                // Ensure opaque white color (1, 1, 1, 1)
                                 try {
                                     photo.add(0x20).writeFloat(1.0);
                                     photo.add(0x24).writeFloat(1.0);
@@ -9601,7 +9734,7 @@ function initIl2Cpp(module) {
                             setPhotoVisFn(card, 1, NULL);
                         }
 
-                        // 5. Tier Frame (card + 0x68) -> load authentic Limited Edition or normal R / S / A / B / C frame (hidden for Material cards)
+                        // 4. Tier Frame (card + 0x68) -> load authentic Limited Edition or normal R / S / A / B / C frame (hidden for Material cards)
                         var tier = card.add(0x68).readPointer();
                         if (!tier.isNull()) {
                             if (isMatLarge) {
@@ -9616,7 +9749,6 @@ function initIl2Cpp(module) {
                                     setTextureFn(tier, tierTex, NULL);
                                     card.add(0x60).writePointer(tierTex);
                                     setEnabledFn(tier, 1, NULL);
-                                    // Ensure opaque white color (1, 1, 1, 1)
                                     try {
                                         tier.add(0x20).writeFloat(1.0);
                                         tier.add(0x24).writeFloat(1.0);
@@ -9628,7 +9760,6 @@ function initIl2Cpp(module) {
                                     if (!tierGo.isNull()) setActiveFn(tierGo, 1, NULL);
                                     setTierVisFn(card, 1, NULL);
 
-                                    // Bring tier to front of photo
                                     try {
                                         var tierTr = getTrFn(tier, NULL);
                                         if (!tierTr.isNull()) setAsLastSiblingFn(tierTr, NULL);
@@ -9641,7 +9772,94 @@ function initIl2Cpp(module) {
                             }
                         }
 
-                        // 6. Ensure Level container (index 5 of CardLargeView) and numberLevel/starLevel stay in front of tier frame
+                        // 5. Authentic Group Emblem (0xE0), Theme Name Logo (0xE8) & Member Name Image (0xF0) with official ttd.json positions
+                        try {
+                            var embImg = card.add(0xE0).readPointer();
+                            var thmImg = card.add(0xE8).readPointer();
+                            var artImg = card.add(0xF0).readPointer();
+
+                            function hideOverlayRawImg(rawImg) {
+                                if (!rawImg || rawImg.isNull()) return;
+                                setEnabledFn(rawImg, 0, NULL);
+                                var gO = getGoFn(rawImg, NULL);
+                                if (!gO.isNull()) setActiveFn(gO, 0, NULL);
+                            }
+
+                            function applyOverlayRawImg(rawImg, relPath, defOffX, offVec) {
+                                if (!rawImg || rawImg.isNull()) return;
+                                var tex = relPath ? loadLocalTexture2D(relPath) : NULL;
+                                if (!tex || tex.isNull()) {
+                                    hideOverlayRawImg(rawImg);
+                                    return;
+                                }
+                                setTextureFn(rawImg, tex, NULL);
+                                setEnabledFn(rawImg, 1, NULL);
+                                try {
+                                    rawImg.add(0x20).writeFloat(1.0);
+                                    rawImg.add(0x24).writeFloat(1.0);
+                                    rawImg.add(0x28).writeFloat(1.0);
+                                    rawImg.add(0x2C).writeFloat(1.0);
+                                } catch (eOCol) {}
+                                try { setNativeSizeFn(rawImg, NULL); } catch (eONs) {}
+                                var gO = getGoFn(rawImg, NULL);
+                                if (!gO.isNull()) setActiveFn(gO, 1, NULL);
+
+                                // Replicate CardLargeView.OnRefresh (0x1388714..0x138889c): lazy-init defaultPos then apply defaultPos + ttMeta offset
+                                try {
+                                    var rt = getRectTrFn(rawImg, NULL);
+                                    if (!rt.isNull()) {
+                                        var dX = card.add(defOffX).readFloat();
+                                        var dY = card.add(defOffX + 4).readFloat();
+                                        if (Math.abs(dX) < 0.0001 && Math.abs(dY) < 0.0001) {
+                                            var curPos = getAnchoredPosFn(rt, NULL);
+                                            dX = curPos[0];
+                                            dY = curPos[1];
+                                            card.add(defOffX).writeFloat(dX);
+                                            card.add(defOffX + 4).writeFloat(dY);
+                                        }
+                                        var ox = (offVec && offVec.x) ? parseFloat(offVec.x) : 0.0;
+                                        var oy = (offVec && offVec.y) ? parseFloat(offVec.y) : 0.0;
+                                        setAnchoredPosFn(rt, dX + ox, dY + oy, NULL);
+                                    }
+                                } catch (eOPos) {}
+
+                                // Keep overlays in front of tier frame
+                                try {
+                                    var oTr = getTrFn(rawImg, NULL);
+                                    if (!oTr.isNull()) setAsLastSiblingFn(oTr, NULL);
+                                } catch (eOSib) {}
+                            }
+
+                            if (isMatLarge) {
+                                hideOverlayRawImg(embImg);
+                                hideOverlayRawImg(thmImg);
+                                hideOverlayRawImg(artImg);
+                            } else {
+                                var cMetaO = getCardMetadata(cId);
+                                var gCodeO = (cMetaO && (cMetaO.groupID || cMetaO.group)) ? (cMetaO.groupID || cMetaO.group) : 1001;
+                                var aCodeO = (cMetaO && cMetaO.artistID) ? cMetaO.artistID : 0;
+                                var tCodeO = (cMetaO && (cMetaO.themeID || cMetaO.theme)) ? (cMetaO.themeID || cMetaO.theme) : 0;
+                                var tMetaO = (tCodeO > 0) ? getThemeMetadata(tCodeO) : null;
+                                var metaAllO = getGlobalMetadata();
+                                var gMetaO = (metaAllO && metaAllO.groups) ? (metaAllO.groups[gCodeO] || metaAllO.groups[String(gCodeO)]) : null;
+                                var aMetaO = (metaAllO && metaAllO.artists && aCodeO > 0) ? (metaAllO.artists[aCodeO] || metaAllO.artists[String(aCodeO)]) : null;
+                                var ttCodeO = (tMetaO && (tMetaO.themeTypeCode || tMetaO.themeType)) ? (parseInt(tMetaO.themeTypeCode || tMetaO.themeType, 10) || 0) : 0;
+                                var ttMetaO = (metaAllO && metaAllO.themeTypes) ? (metaAllO.themeTypes[ttCodeO] || metaAllO.themeTypes[String(ttCodeO)]) : null;
+
+                                var embRelO = (gMetaO && gMetaO.emblemPath) ? gMetaO.emblemPath : ("asiudgasg/asodhsg/aweoijs/" + gCodeO + ".i.bytes");
+                                var thmRelO = (tCodeO > 0) ? ((tMetaO && tMetaO.smallImagePath) ? tMetaO.smallImagePath : ("asiudgasg/asodhsg/agewfcbxhaa/" + tCodeO + "_s.i.bytes")) : null;
+                                var artRelO = (aMetaO && aMetaO.nameImagePath) ? aMetaO.nameImagePath : ((aCodeO > 0) ? ("asiudgasg/asodhsg/vhydigygvd/" + aCodeO + ".i.bytes") : null);
+
+                                applyOverlayRawImg(embImg, embRelO, 0x10C, ttMetaO ? ttMetaO.emblemPosition : null);
+                                applyOverlayRawImg(thmImg, thmRelO, 0x11C, ttMetaO ? ttMetaO.themePosition : null);
+                                applyOverlayRawImg(artImg, artRelO, 0x114, ttMetaO ? ttMetaO.namePosition : null);
+                            }
+                        } catch (eOvApply) {
+                            log("[-] Error applying CardLargeView overlays: " + eOvApply.message);
+                        }
+
+                        // 6. Apply unified level display (stars / R number) and keep Level container in front of tier & overlays
+                        applyCardLevelDisplay(card, cId, gr, lvl);
                         try {
                             var dChildCount = new NativeFunction(baseAddr.add(0x181ECF0), "int", ["pointer", "pointer"]);
                             var dGetChild = new NativeFunction(baseAddr.add(0x181F128), "pointer", ["pointer", "int", "pointer"]);
@@ -9661,38 +9879,17 @@ function initIl2Cpp(module) {
                                     }
                                 }
                             }
-                            var numLevel = card.add(0x80).readPointer();
-                            if (!numLevel.isNull()) {
-                                var nlGo = getGoFn(numLevel, NULL);
-                                if (!nlGo.isNull()) {
-                                    var showNumLvl = (!isMatLarge && gr === 4);
-                                    setActiveFn(nlGo, showNumLvl ? 1 : 0, NULL);
-                                    if (showNumLvl) {
-                                        var nlTr = getTrFn(numLevel, NULL);
-                                        if (!nlTr.isNull()) setAsLastSiblingFn(nlTr, NULL);
-                                    }
+                            if (!isMatLarge && gr === 4) {
+                                var numLevel = card.add(0x80).readPointer();
+                                if (!numLevel.isNull()) {
+                                    var nlTr = getTrFn(numLevel, NULL);
+                                    if (!nlTr.isNull()) setAsLastSiblingFn(nlTr, NULL);
                                 }
-                            }
-                            var starLevel = card.add(0x78).readPointer();
-                            var starSprites = card.add(0x70).readPointer();
-                            if (!starLevel.isNull()) {
-                                var slGo = getGoFn(starLevel, NULL);
-                                if (!slGo.isNull()) {
-                                    var showStarLvl = (!isMatLarge && gr < 4);
-                                    setActiveFn(slGo, showStarLvl ? 1 : 0, NULL);
-                                    if (showStarLvl) {
-                                        var slTr = getTrFn(starLevel, NULL);
-                                        if (!slTr.isNull()) setAsLastSiblingFn(slTr, NULL);
-                                        if (!starSprites.isNull()) {
-                                            var starIdx = (gr * 5 + lvl) - 1;
-                                            if (starIdx < 0) starIdx = 0;
-                                            if (starIdx > 24) starIdx = 24;
-                                            var getSpriteFn = new NativeFunction(baseAddr.add(0xD0CAB8), "pointer", ["pointer", "int", "pointer"]);
-                                            var setSpriteFn = new NativeFunction(baseAddr.add(0x1ECB61C), "void", ["pointer", "pointer", "pointer"]);
-                                            var sp = getSpriteFn(starSprites, starIdx, NULL);
-                                            if (!sp.isNull()) setSpriteFn(starLevel, sp, NULL);
-                                        }
-                                    }
+                            } else if (!isMatLarge && gr < 4) {
+                                var starLevel = card.add(0x78).readPointer();
+                                if (!starLevel.isNull()) {
+                                    var slTr = getTrFn(starLevel, NULL);
+                                    if (!slTr.isNull()) setAsLastSiblingFn(slTr, NULL);
                                 }
                             }
                         } catch (eNl) {}
@@ -10181,6 +10378,16 @@ function initIl2Cpp(module) {
                                 return;
                             }
 
+                            // Native InventoryScene.OnCardItem (0x105d080): Material Power Up Cards (30001..30005) CANNOT be selected/equipped/powered-up outside STATE.Intensify (8)
+                            if (isPowerUpMaterialCard(cId)) {
+                                log("[🛡️ MATERIAL CARD] Ignored non-intensify tap on Power Up Material Card cId=" + cId + " (state=" + curState + ")");
+                                try {
+                                    var playSeMatFn = new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"]);
+                                    playSeMatFn(createIl2CppString("cardselect"), NULL);
+                                } catch (eSeM) {}
+                                return;
+                            }
+
                             // Step 2: Store as selectedCardItem in scene (0x88) & preSelectedCardItem (0x98) & selectedArtistData (0x80)
                             sceneThis.add(0x88).writePointer(clickedCardItem);
                             sceneThis.add(0x98).writePointer(clickedCardItem);
@@ -10431,28 +10638,12 @@ function initIl2Cpp(module) {
                                 }
                             }
 
-                            // 3c. Level Display: Stars vs Number
-                            try {
-                                var setStarVisFn = new NativeFunction(baseAddr.add(0x1388C58), "void", ["pointer", "int", "pointer"]);
-                                var setNumVisFn = new NativeFunction(baseAddr.add(0x1393D68), "void", ["pointer", "int", "pointer"]);
-                                if (isMaterialCell) {
-                                    setStarVisFn(item, 0, NULL);
-                                    setNumVisFn(item, 0, NULL);
-                                } else if (gr === 4) {
-                                    setStarVisFn(item, 0, NULL);
-                                    setNumVisFn(item, 1, NULL);
-                                    var numBox = item.add(0x80).readPointer();
-                                    if (!numBox.isNull()) {
-                                        var setValFn = new NativeFunction(baseAddr.add(0xC10448), "void", ["pointer", "uint32", "pointer"]);
-                                        setValFn(numBox, lvl, NULL);
-                                    }
-                                } else {
-                                    setStarVisFn(item, 1, NULL);
-                                    setNumVisFn(item, 0, NULL);
-                                }
-                            } catch (eLvl) {}
+                            // 3c. Unified Level Display: C/B/A/S stars (sprite 0..19) vs R numeric (1..50) vs Material hidden
+                            applyCardLevelDisplay(item, cId, gr, lvl);
 
-                            // 3d. Hide ImageEfftect (item + 0xC8) and Effect (item + 0x88)
+                            // 3d. Sync Prism / Reflection / Limited / Light effects cleanly (suppresses Prism/R glow on Material cards & recycled cells)
+                            var isPrismCell = (rawC.add(0x2A).readU8() === 1);
+                            syncCardSmallEffects(cell, item, cId, isPrismCell);
                             try {
                                 var imgEff = item.add(0xC8).readPointer();
                                 if (!imgEff.isNull()) {
@@ -11526,19 +11717,9 @@ function initIl2Cpp(module) {
                                     setPhotoVisFn(cardSmall, 1, NULL);
                                     setTierVisFn(cardSmall, isMatCard ? 0 : 1, NULL);
 
-                                    // Level Stars vs Number
-                                    if (isMatCard) {
-                                        setStarVisFn(cardSmall, 0, NULL);
-                                        setNumVisFn(cardSmall, 0, NULL);
-                                    } else if (gr === 4) {
-                                        setStarVisFn(cardSmall, 0, NULL);
-                                        setNumVisFn(cardSmall, 1, NULL);
-                                        var numBox = cardSmall.add(0x80).readPointer();
-                                        if (!numBox.isNull()) setValFn(numBox, lvl, NULL);
-                                    } else {
-                                        setStarVisFn(cardSmall, 1, NULL);
-                                        setNumVisFn(cardSmall, 0, NULL);
-                                    }
+                                    // Level Stars vs Number (unified) & clean Prism/Material effect sync
+                                    applyCardLevelDisplay(cardSmall, cId, gr, lvl);
+                                    syncCardSmallEffects(NULL, cardSmall, cId, isMatPrism);
 
                                     // Hide ImageEfftect (0xC8) and mark (0xC0) on pedestal card
                                     var imgEff = cardSmall.add(0xC8).readPointer();
@@ -12870,19 +13051,9 @@ function initIl2Cpp(module) {
                                         }
                                     }
 
-                                    // 3. Set Star vs Number level display
-                                    var setStarVisFn = new NativeFunction(baseAddr.add(0x1388C58), "void", ["pointer", "int", "pointer"]);
-                                    var setNumVisFn = new NativeFunction(baseAddr.add(0x1393D68), "void", ["pointer", "int", "pointer"]);
-                                    if (isMatB63) {
-                                        setStarVisFn(view, 0, NULL);
-                                        setNumVisFn(view, 0, NULL);
-                                    } else if (gr === 4) {
-                                        setStarVisFn(view, 0, NULL);
-                                        setNumVisFn(view, 1, NULL);
-                                    } else {
-                                        setStarVisFn(view, 1, NULL);
-                                        setNumVisFn(view, 0, NULL);
-                                    }
+                                    // 3. Unified Level Display (stars / R number / Material hidden) & clean Prism/Material effect sync
+                                    applyCardLevelDisplay(view, cId, gr, lvl);
+                                    syncCardSmallEffects(NULL, view, cId, isPrismB63);
                                 } catch (eVs) {}
                             }
 
@@ -12895,6 +13066,26 @@ function initIl2Cpp(module) {
                     log("[+] Interceptor.replace installed on InventoryScene.<UpdateDisplayCardList>b__63_0 (0x105F448)!");
                 } catch (eB63Hook) {
                     log("[-] Error replacing <UpdateDisplayCardList>b__63_0: " + eB63Hook.message);
+                }
+
+                // Suppress InvenCardCellView.lightImage highlight on Material Cards after RefreshCellView (0xF2136C)
+                try {
+                    var setLightVisRefFn = new NativeFunction(baseAddr.add(0xF21424), "void", ["pointer", "bool", "pointer"]);
+                    Interceptor.attach(baseAddr.add(0xF2136C), {
+                        onEnter: function (args) {
+                            this.cell = args[0];
+                        },
+                        onLeave: function () {
+                            try {
+                                if (this.cell && !this.cell.isNull()) {
+                                    setLightVisRefFn(this.cell, 0, NULL);
+                                }
+                            } catch (eRefLv) {}
+                        }
+                    });
+                    log("[+] Interceptor.attach installed on InvenCardCellView.RefreshCellView (0xF2136C) [Suppress Material lightImage]!");
+                } catch (eRefLvHook) {
+                    log("[-] Error attaching InvenCardCellView.RefreshCellView: " + eRefLvHook.message);
                 }
 
                 // InvenCardCellView.SetData (0xF21510) -> Ensure listener at offset 0x50 is preserved across cell reuse
@@ -18201,6 +18392,12 @@ function initIl2Cpp(module) {
                                                     log("[📊 GROUP COUNT] Force set text to: " + (gIdx + 1) + " / " + gPlay.length);
                                                 }
                                             }
+                                            // Refresh top equipped group slots so level stars / R levels / upgrades from Power Up appear immediately
+                                            try {
+                                                if (typeof refreshInventoryHeaderView === "function") {
+                                                    refreshInventoryHeaderView();
+                                                }
+                                            } catch (eRgh) {}
                                         }
                                     }
                                 }
@@ -18270,9 +18467,44 @@ function initIl2Cpp(module) {
                             if (!sceneView.isNull()) {
                                 var groupView = sceneView.add(0x70).readPointer();
                                 if (!groupView.isNull()) {
-                                    var refreshGroupViewFn = new NativeFunction(baseAddr.add(0xF25124), "void", ["pointer"]);
-                                    refreshGroupViewFn(groupView);
-                                    log("[🔄 INVENTORY] InvenGroupView.Refresh() triggered successfully!");
+                                    // Ensure DisplayGroupList is populated & directly refresh each active InvenGroupCellView
+                                    // without risking Il2CppExceptionWrapper inside native <Refresh>b__115_0 (0x106032C).
+                                    try { ensureDisplayGroupList(); } catch (eDglR) {}
+                                    var scroller = groupView.add(0x40).readPointer();
+                                    if (!scroller.isNull()) {
+                                        var activeList = scroller.add(0x120).readPointer();
+                                        if (!activeList.isNull()) {
+                                            var activeArr = activeList.add(0x10).readPointer();
+                                            var activeCount = activeList.add(0x18).readS32();
+                                            if (!activeArr.isNull() && activeCount > 0 && activeCount < 64) {
+                                                var arrLen = activeArr.add(0x18).readS32();
+                                                var metaPlay = getGlobalMetadata();
+                                                var playables = (metaPlay && metaPlay.playableGroups) ? metaPlay.playableGroups : PLAYABLE_GROUP_CODES;
+                                                var getParamFn = new NativeFunction(baseAddr.add(0xF23F84), "pointer", ["pointer", "pointer"]);
+                                                var getGvdFn = new NativeFunction(baseAddr.add(0x105E8E4), "pointer", ["pointer", "pointer", "pointer", "pointer"]);
+                                                var itemRefFn = new NativeFunction(baseAddr.add(0xF23954), "void", ["pointer", "pointer", "pointer"]);
+                                                var refreshed = 0;
+                                                for (var ai = 0; ai < activeCount && ai < arrLen; ai++) {
+                                                    var cellView = activeArr.add(0x20 + ai * 8).readPointer();
+                                                    if (!cellView || cellView.isNull()) continue;
+                                                    var itemView = cellView.add(0x30).readPointer();
+                                                    var dataIdx = cellView.add(0x24).readS32();
+                                                    if (!itemView || itemView.isNull() || dataIdx < 0 || dataIdx >= playables.length) continue;
+                                                    var gCode = playables[dataIdx];
+                                                    var gItemObj = allInvenGroupItems[gCode] || (gCode === 1001 ? loonaGroupItemObj : NULL);
+                                                    if (!gItemObj || gItemObj.isNull()) continue;
+                                                    var sharedParam = getParamFn(itemView, NULL);
+                                                    var builtParam = getGvdFn(activeInventorySceneInstance, gItemObj, sharedParam, NULL);
+                                                    if (builtParam && !builtParam.isNull()) {
+                                                        itemRefFn(itemView, builtParam, NULL);
+                                                        refreshed++;
+                                                    }
+                                                }
+                                                log("[🔄 INVENTORY] InvenGroupView active cells refreshed safely: " + refreshed + "/" + activeCount);
+                                                return;
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -21893,47 +22125,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             setLockFn(cardView, 0, NULL);
                         } catch (eLk) {}
 
-                        // Configure R-rank numeric level (0x80) vs C/B/A/S stars (0x78) & effect (0x88)
-                        var starLevel = cardView.add(0x78).readPointer();
-                        var starSprites = cardView.add(0x70).readPointer();
-                        var numBox = cardView.add(0x80).readPointer();
+                        // Configure R-rank numeric level (0x80) vs C/B/A/S stars (0x78) vs Material hidden, plus R-card effect (0x88)
+                        applyCardLevelDisplay(cardView, cId, gr, lvl);
+                        var isMatPop = isPowerUpMaterialCard(cId);
                         var effect = cardView.add(0x88).readPointer();
-
-                        if (gr === 4) {
-                            if (!numBox.isNull()) {
-                                var setValFn = new NativeFunction(baseAddr.add(0xC10448), "void", ["pointer", "uint32", "pointer"]);
-                                setValFn(numBox, lvl, NULL);
-                                var nbGo = getGoFn(numBox, NULL);
-                                if (!nbGo.isNull()) setActiveFn(nbGo, 1, NULL);
-                            }
-                            if (!starLevel.isNull()) {
-                                var starGo = getGoFn(starLevel, NULL);
-                                if (!starGo.isNull()) setActiveFn(starGo, 0, NULL);
-                            }
-                            if (!effect.isNull()) {
-                                var effGo = getGoFn(effect, NULL);
-                                if (!effGo.isNull()) setActiveFn(effGo, 1, NULL);
-                            }
-                        } else {
-                            var starIdx = (gr * 5 + lvl) - 1;
-                            if (starIdx < 0) starIdx = 0;
-                            if (starIdx > 24) starIdx = 24;
-                            if (!starLevel.isNull() && !starSprites.isNull()) {
-                                var getSpriteFn = new NativeFunction(baseAddr.add(0xD0CAB8), "pointer", ["pointer", "int", "pointer"]);
-                                var setSpriteFn = new NativeFunction(baseAddr.add(0x1ECB61C), "void", ["pointer", "pointer", "pointer"]);
-                                var sp = getSpriteFn(starSprites, starIdx, NULL);
-                                if (!sp.isNull()) setSpriteFn(starLevel, sp, NULL);
-                                var starGo = getGoFn(starLevel, NULL);
-                                if (!starGo.isNull()) setActiveFn(starGo, 1, NULL);
-                            }
-                            if (!numBox.isNull()) {
-                                var nbGo = getGoFn(numBox, NULL);
-                                if (!nbGo.isNull()) setActiveFn(nbGo, 0, NULL);
-                            }
-                            if (!effect.isNull()) {
-                                var effGo = getGoFn(effect, NULL);
-                                if (!effGo.isNull()) setActiveFn(effGo, 0, NULL);
-                            }
+                        if (!effect.isNull()) {
+                            var effGo = getGoFn(effect, NULL);
+                            if (!effGo.isNull()) setActiveFn(effGo, (!isMatPop && gr === 4) ? 1 : 0, NULL);
                         }
                         if (labelOpt) {
                             log("[🃏 POPUP CARD] " + labelOpt + ": cId=" + cId + ", grade=" + gr + ", lvl=" + lvl + ", isPrism=" + isP);
@@ -22491,15 +22689,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
                                     var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
 
-                                    // Deactivate obscuring card overlays: background (0xF8), themeName (0xE8), emblem (0xE0), artistName (0xF0)
+                                    // Deactivate Live-only background overlay (0xF8); emblem/themeName/artistName are rendered by applyCardLargeVisuals
                                     var bg = card.add(0xF8).readPointer();
                                     if (!bg.isNull()) { var bgGo = getGoFn(bg, NULL); if (!bgGo.isNull()) setActiveFn(bgGo, 0, NULL); }
-                                    var tn = card.add(0xE8).readPointer();
-                                    if (!tn.isNull()) { var tnGo = getGoFn(tn, NULL); if (!tnGo.isNull()) setActiveFn(tnGo, 0, NULL); }
-                                    var emb = card.add(0xE0).readPointer();
-                                    if (!emb.isNull()) { var embGo = getGoFn(emb, NULL); if (!embGo.isNull()) setActiveFn(embGo, 0, NULL); }
-                                    var an = card.add(0xF0).readPointer();
-                                    if (!an.isNull()) { var anGo = getGoFn(an, NULL); if (!anGo.isNull()) setActiveFn(anGo, 0, NULL); }
 
                                     // Ensure photo and tier frame are properly loaded & active via applyCardLargeVisuals
                                     var p = this.pop.add(0x38).readPointer();
