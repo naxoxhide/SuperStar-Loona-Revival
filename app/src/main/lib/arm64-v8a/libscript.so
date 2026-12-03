@@ -5854,6 +5854,79 @@ function initIl2Cpp(module) {
                     return createDownloadPath("asiudgasg/asodhsg/aoeiwhslc/uhex/" + fname);
                 }
 
+                // Resolve authentic Limited Edition theme frame relative path for CardSmallView (_s)
+                var smallTierExistsCache = {};
+                function getSmallCardThemeTypeCode(cardId) {
+                    try {
+                        var cid = parseInt(cardId, 10) || 0;
+                        if (cid <= 0 || cid >= 30000) return 0; // Material cards have no grade frame
+                        var cMeta = (typeof getCardMetadata === "function") ? getCardMetadata(cid) : null;
+                        var themeId = cMeta ? (cMeta.themeID || cMeta.theme || 0) : 0;
+                        if (!themeId) return 0;
+                        var tMeta = (typeof getThemeMetadata === "function") ? getThemeMetadata(themeId) : null;
+                        var tt = tMeta ? (parseInt(tMeta.themeTypeCode, 10) || parseInt(tMeta.themeType, 10) || 0) : 0;
+                        return tt > 0 ? tt : 0;
+                    } catch (eTt) {
+                        return 0;
+                    }
+                }
+
+                function resolveSmallCardTierRelPath(cardId, grade) {
+                    var cid = parseInt(cardId, 10) || 0;
+                    if (cid >= 30000) return null; // Power Up Material card
+                    var gr = parseInt(grade, 10);
+                    var g = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
+                    var ttCode = getSmallCardThemeTypeCode(cid);
+                    var baseDir = "asiudgasg/asodhsg/aoeiwhslc/uhex/";
+                    var candidates = [];
+                    if (ttCode > 0) {
+                        if (g === "b") {
+                            candidates.push(baseDir + ttCode + "b_s.i.bytes");
+                            candidates.push(baseDir + ttCode + "_b_s.i.bytes");
+                        } else {
+                            candidates.push(baseDir + ttCode + "_" + g + "_s.i.bytes");
+                        }
+                    }
+                    candidates.push(baseDir + ((g === "b") ? "0b_s.i.bytes" : ("0_" + g + "_s.i.bytes")));
+                    if (g === "b") candidates.push(baseDir + "0_b_s.i.bytes");
+
+                    for (var ci = 0; ci < candidates.length; ci++) {
+                        var rel = candidates[ci];
+                        if (smallTierExistsCache[rel] === true) return rel;
+                        if (smallTierExistsCache[rel] === false) continue;
+                        var exists = false;
+                        try {
+                            var f1 = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/" + rel;
+                            var f2 = "/data/user/0/com.dalcomsoft.sslo/files/" + rel;
+                            if ((typeof fileExists === "function" && (fileExists(f1) || fileExists(f2))) ||
+                                (typeof checkPathExists === "function" && (checkPathExists(f1) || checkPathExists(f2)))) {
+                                exists = true;
+                            } else {
+                                // Fallback: try fopen via libc if helpers aren't in scope yet
+                                var fp = new File(f1, "rb");
+                                fp.close();
+                                exists = true;
+                            }
+                        } catch (eEx) {
+                            exists = false;
+                        }
+                        smallTierExistsCache[rel] = exists;
+                        if (exists) return rel;
+                    }
+                    return baseDir + ((g === "b") ? "0b_s.i.bytes" : ("0_" + g + "_s.i.bytes"));
+                }
+
+                function loadSmallCardTierTexture(cardId, grade) {
+                    var rel = resolveSmallCardTierRelPath(cardId, grade);
+                    if (!rel) return NULL;
+                    var tex = loadLocalTexture2D(rel);
+                    if (tex && !tex.isNull()) return tex;
+                    var gr = parseInt(grade, 10);
+                    var g = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
+                    var fb = "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ((g === "b") ? "0b_s.i.bytes" : ("0_" + g + "_s.i.bytes"));
+                    return loadLocalTexture2D(fb) || NULL;
+                }
+
                 // =========================================================================
                 // 📊 CARD STATS (cbd.json) & METADATA (cdd.json, tmd.json) ENGINE
                 // =========================================================================
@@ -8406,7 +8479,7 @@ function initIl2Cpp(module) {
                     log("[-] Error replacing set_SelectedGroupCode: " + eSetSgc.message);
                 }
 
-                function createMockSmallCardParams(cardId, grade, level, isEquip, isPrism) {
+                function createMockSmallCardParams(cardId, grade, level, isEquip, isPrism, isLock, isNew) {
                     try {
                         var baseItem = NULL;
                         if (loonaCardItems && loonaCardItems.length > 0) {
@@ -8440,30 +8513,32 @@ function initIl2Cpp(module) {
                         if (!p || p.isNull()) return NULL;
                         if (il2cpp_gchandle_new) il2cpp_gchandle_new(p, 2);
 
+                        var isMaterial = (cardId >= 30000);
                         var cFolder = "wadceg";
                         var photoDp = createDownloadPath("asiudgasg/asodhsg/" + cFolder + "/" + cardId + "_s.i.bytes");
-                        var tierDp = getGradeFrameDownloadPath(grade, 1);
+                        var tierRel = resolveSmallCardTierRelPath(cardId, grade);
+                        var tierDp = tierRel ? createDownloadPath(tierRel) : NULL;
                         var maxLvl = (grade === 4) ? 50 : 5;
                         var safeLvl = (grade === 4) ? level : Math.min(Math.max(level, 1), 5);
-                        var prismDp = isPrism ? createDownloadPath("asiudgasg/asodhsg/uhg/1_s.i.bytes") : NULL;
+                        var prismDp = (!isMaterial && isPrism) ? createDownloadPath("asiudgasg/asodhsg/uhg/1_s.i.bytes") : NULL;
 
                         p.add(0x10).writePointer(photoDp || NULL);
                         p.add(0x18).writePointer(tierDp || NULL);
-                        p.add(0x20).writeU8(isPrism ? 1 : 0);
+                        p.add(0x20).writeU8((!isMaterial && isPrism) ? 1 : 0);
                         p.add(0x28).writePointer(NULL);
                         p.add(0x30).writePointer(prismDp || NULL);
                         p.add(0x38).writeU8(0);
                         p.add(0x3C).writeS32(grade);
-                        p.add(0x40).writeU8(grade === 4 ? 1 : 0);
+                        p.add(0x40).writeU8((!isMaterial && grade === 4) ? 1 : 0);
                         p.add(0x41).writeU8(0);
                         p.add(0x44).writeS32(maxLvl);
                         p.add(0x48).writeS32(safeLvl);
-                        p.add(0x4C).writeU8(0);
+                        p.add(0x4C).writeU8(isMaterial ? 1 : 0);
                         p.add(0x4E).writeS16(0);
                         p.add(0x50).writeU8(isEquip ? 1 : 0); // isEquip dynamic (controls blue checkmark)
-                        p.add(0x51).writeU8(0);
-                        p.add(0x52).writeU8(0);
-                        p.add(0x53).writeU8(0);
+                        p.add(0x51).writeU8(isMaterial ? 1 : 0);
+                        p.add(0x52).writeU8(isNew ? 1 : 0);
+                        p.add(0x53).writeU8(isLock ? 1 : 0);
                         p.add(0x54).writeU8(0); // isLeader = 0
                         p.add(0x55).writeU8(0);
                         p.add(0x56).writeU8(0);
@@ -10210,24 +10285,28 @@ function initIl2Cpp(module) {
                                 }
                             }
 
-                            // 3b. Tier Frame (item + 0x68)
+                            // 3b. Tier Frame (item + 0x68) — supports Limited Edition theme frames & material cards
+                            var isMaterialCell = (cId >= 30000);
                             var tierRawImg = item.add(0x68).readPointer();
                             if (!tierRawImg.isNull()) {
-                                var gLetter = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
-                                var tierRelPath = (gr === 1) ? "0b_s.i.bytes" : ("0_" + gLetter + "_s.i.bytes");
-                                var tierTex = loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/" + tierRelPath) ||
-                                              loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/0_" + gLetter + "_s.i.bytes");
-                                if (tierTex && !tierTex.isNull()) {
-                                    setTextureFn(tierRawImg, tierTex, NULL);
-                                    setEnabledFn(tierRawImg, 1, NULL);
-                                    var tGo = getGoFnBase(tierRawImg, NULL);
-                                    if (!tGo.isNull()) setActFnBase(tGo, 1, NULL);
+                                if (isMaterialCell) {
+                                    setEnabledFn(tierRawImg, 0, NULL);
+                                    var tGoM = getGoFnBase(tierRawImg, NULL);
+                                    if (!tGoM.isNull()) setActFnBase(tGoM, 0, NULL);
+                                } else {
+                                    var tierTex = loadSmallCardTierTexture(cId, gr);
+                                    if (tierTex && !tierTex.isNull()) {
+                                        setTextureFn(tierRawImg, tierTex, NULL);
+                                        setEnabledFn(tierRawImg, 1, NULL);
+                                        var tGo = getGoFnBase(tierRawImg, NULL);
+                                        if (!tGo.isNull()) setActFnBase(tGo, 1, NULL);
 
-                                    // Set native size (116x156) for tier frame
-                                    try {
-                                        var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
-                                        setNativeSizeFn(tierRawImg, NULL);
-                                    } catch (eSns) {}
+                                        // Set native size (116x156) for tier frame
+                                        try {
+                                            var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
+                                            setNativeSizeFn(tierRawImg, NULL);
+                                        } catch (eSns) {}
+                                    }
                                 }
                             }
 
@@ -10235,7 +10314,10 @@ function initIl2Cpp(module) {
                             try {
                                 var setStarVisFn = new NativeFunction(baseAddr.add(0x1388C58), "void", ["pointer", "int", "pointer"]);
                                 var setNumVisFn = new NativeFunction(baseAddr.add(0x1393D68), "void", ["pointer", "int", "pointer"]);
-                                if (gr === 4) {
+                                if (isMaterialCell) {
+                                    setStarVisFn(item, 0, NULL);
+                                    setNumVisFn(item, 0, NULL);
+                                } else if (gr === 4) {
                                     setStarVisFn(item, 0, NULL);
                                     setNumVisFn(item, 1, NULL);
                                     var numBox = item.add(0x80).readPointer();
@@ -10747,6 +10829,12 @@ function initIl2Cpp(module) {
                             var isEqA = (rawA.add(0x28).readU8() === 1);
                             var isEqB = (rawB.add(0x28).readU8() === 1);
 
+                            if (offlineFilterMaterial) {
+                                var isMatA = (cIdA >= 30000);
+                                var isMatB = (cIdB >= 30000);
+                                if (isMatA !== isMatB) return isMatA ? -1 : 1;
+                            }
+
                             if (offlineSortType === 2) {
                                 // NEWEST: Newest objId first
                                 if (objIdA.compare(objIdB) !== 0) return objIdB.compare(objIdA);
@@ -10877,14 +10965,15 @@ function initIl2Cpp(module) {
                                     }
                                     log("[✅ OFFLINE SORT] InvenCardView updated with count=" + filtered.length);
 
-                                    // Update cardCountText & groupCountText using dynamic limits
+                                    // Update cardCountText & groupCountText using dynamic limits (always show TOTAL owned / max slots)
                                     try {
                                         var profCnt = loadPlayerProfile();
                                         var maxInven = (profCnt && profCnt.cardInvenMax) ? profCnt.cardInvenMax : 200;
+                                        var totalOwned = (profCnt && Array.isArray(profCnt.inventoryCards)) ? profCnt.inventoryCards.length : loonaCardItems.length;
                                         var cardCountText = cardView.add(0x38).readPointer();
                                         if (!cardCountText.isNull()) {
                                             var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
-                                            setTextFn(cardCountText, createIl2CppString(filtered.length + " / " + maxInven), NULL);
+                                            setTextFn(cardCountText, createIl2CppString(totalOwned + " / " + maxInven), NULL);
                                         }
                                         var groupViewCnt = sceneView.add(0x70).readPointer();
                                         if (!groupViewCnt.isNull()) {
@@ -10907,8 +10996,9 @@ function initIl2Cpp(module) {
                                 if (!sortView.isNull()) {
                                     var sortText = sortView.add(0x40).readPointer();
                                     if (!sortText.isNull()) {
-                                        var sortNames = ["Low", "High", "Newest"];
-                                        var label = sortNames[offlineSortType] || "High";
+                                        var label = (typeof getOfflineSortLabel === "function")
+                                            ? getOfflineSortLabel(offlineSortType)
+                                            : (["Low", "High", "New"][offlineSortType] || "High");
                                         var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
                                         setTextFn(sortText, createIl2CppString(label), NULL);
                                         log("[DEBUG SORT] Step 5a: sortText set to " + label);
@@ -11256,7 +11346,7 @@ function initIl2Cpp(module) {
 
                                 // Refresh CardSmallView via createMockSmallCardParams with real isPrism flag
                                 try {
-                                    var cardParam = createMockSmallCardParams(cId, gr, lvl, isMatPrism);
+                                    var cardParam = createMockSmallCardParams(cId, gr, lvl, false, isMatPrism, false, false);
                                     if (cardParam && !cardParam.isNull()) {
                                         cardRefreshFn(cardSmall, cardParam, NULL);
                                     }
@@ -11282,26 +11372,33 @@ function initIl2Cpp(module) {
                                             }
                                         }
                                     }
+                                    var isMatCard = (cId >= 30000);
                                     var tierRawImg = cardSmall.add(0x68).readPointer();
                                     if (!tierRawImg.isNull()) {
-                                        var gLetter = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
-                                        var tierRelPath = (gr === 1) ? "0b_s.i.bytes" : ("0_" + gLetter + "_s.i.bytes");
-                                        var tierTex = loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/" + tierRelPath) ||
-                                                      loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/0_" + gLetter + "_s.i.bytes");
-                                        if (tierTex && !tierTex.isNull()) {
-                                            setTextureFn(tierRawImg, tierTex, NULL);
-                                            cardSmall.add(0x60).writePointer(tierTex);
-                                            setEnabledFn(tierRawImg, 1, NULL);
-                                            var tGo = getGameObjectFn(tierRawImg, NULL);
-                                            if (!tGo.isNull()) setActiveFn(tGo, 1, NULL);
-                                            setNativeSizeFn(tierRawImg, NULL);
+                                        if (isMatCard) {
+                                            setEnabledFn(tierRawImg, 0, NULL);
+                                            var tGoM = getGameObjectFn(tierRawImg, NULL);
+                                            if (!tGoM.isNull()) setActiveFn(tGoM, 0, NULL);
+                                        } else {
+                                            var tierTex = loadSmallCardTierTexture(cId, gr);
+                                            if (tierTex && !tierTex.isNull()) {
+                                                setTextureFn(tierRawImg, tierTex, NULL);
+                                                cardSmall.add(0x60).writePointer(tierTex);
+                                                setEnabledFn(tierRawImg, 1, NULL);
+                                                var tGo = getGameObjectFn(tierRawImg, NULL);
+                                                if (!tGo.isNull()) setActiveFn(tGo, 1, NULL);
+                                                setNativeSizeFn(tierRawImg, NULL);
+                                            }
                                         }
                                     }
                                     setPhotoVisFn(cardSmall, 1, NULL);
-                                    setTierVisFn(cardSmall, 1, NULL);
+                                    setTierVisFn(cardSmall, isMatCard ? 0 : 1, NULL);
 
                                     // Level Stars vs Number
-                                    if (gr === 4) {
+                                    if (isMatCard) {
+                                        setStarVisFn(cardSmall, 0, NULL);
+                                        setNumVisFn(cardSmall, 0, NULL);
+                                    } else if (gr === 4) {
                                         setStarVisFn(cardSmall, 0, NULL);
                                         setNumVisFn(cardSmall, 1, NULL);
                                         var numBox = cardSmall.add(0x80).readPointer();
@@ -12539,6 +12636,10 @@ function initIl2Cpp(module) {
                             var cId = (!cardRaw.isNull()) ? cardRaw.add(0x20).readS32() : 1001;
                             var gr = (!cardRaw.isNull()) ? cardRaw.add(0x24).readS32() : 4;
                             var lvl = (!cardRaw.isNull()) ? cardRaw.add(0x1C).readS16() : 50;
+                            var isLockB63 = (!cardRaw.isNull()) ? (cardRaw.add(0x29).readU8() === 1) : false;
+                            var isPrismB63 = (!cardRaw.isNull()) ? (cardRaw.add(0x2A).readU8() === 1) : false;
+                            var isNewB63 = (!cardRaw.isNull()) ? (cardRaw.add(0x2B).readU8() === 1) : false;
+                            var isMatB63 = (cId >= 30000);
 
                             // Equipped check
                             var isCardEquipped = 0;
@@ -12554,8 +12655,8 @@ function initIl2Cpp(module) {
                                 isCardEquipped = (cardRaw.add(0x28).readU8() === 1) ? 1 : 0;
                             }
 
-                            // Clean CardSmallView.Params with isStencil=0, isGray=0
-                            var viewData = createMockSmallCardParams(cId, gr, lvl, isCardEquipped);
+                            // Clean CardSmallView.Params with authentic Limited Edition frame, Prism, Lock, New & Material flags
+                            var viewData = createMockSmallCardParams(cId, gr, lvl, isCardEquipped, isPrismB63, isLockB63, isNewB63);
                             if (!viewData || viewData.isNull()) {
                                 viewData = getSmallCardViewDataFn(cardItem, NULL, 0, NULL);
                             }
@@ -12578,7 +12679,7 @@ function initIl2Cpp(module) {
                                     var setPhotoVisFn = new NativeFunction(baseAddr.add(0x138F3A0), "void", ["pointer", "int", "pointer"]);
                                     setPhotoVisFn(view, 1, NULL);
                                     var setTierVisFn = new NativeFunction(baseAddr.add(0x1393AAC), "void", ["pointer", "int", "pointer"]);
-                                    setTierVisFn(view, 1, NULL);
+                                    setTierVisFn(view, isMatB63 ? 0 : 1, NULL);
 
                                     var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
                                     var setEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
@@ -12609,28 +12710,34 @@ function initIl2Cpp(module) {
 
                                     var tierRawImg = view.add(0x68).readPointer();
                                     if (!tierRawImg.isNull()) {
-                                        var gLetter = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
-                                        var tierRelPath = (gr === 1) ? "0b_s.i.bytes" : ("0_" + gLetter + "_s.i.bytes");
-                                        var tierTex = loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/" + tierRelPath) ||
-                                                      loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/0_" + gLetter + "_s.i.bytes");
-                                        if (tierTex && !tierTex.isNull()) {
-                                            setTextureFn(tierRawImg, tierTex, NULL);
-                                            setEnabledFn(tierRawImg, 1, NULL);
-                                            var tGo = getGoFn2(tierRawImg, NULL);
-                                            if (!tGo.isNull()) setActFn2(tGo, 1, NULL);
+                                        if (isMatB63) {
+                                            setEnabledFn(tierRawImg, 0, NULL);
+                                            var tGoM2 = getGoFn2(tierRawImg, NULL);
+                                            if (!tGoM2.isNull()) setActFn2(tGoM2, 0, NULL);
+                                        } else {
+                                            var tierTex = loadSmallCardTierTexture(cId, gr);
+                                            if (tierTex && !tierTex.isNull()) {
+                                                setTextureFn(tierRawImg, tierTex, NULL);
+                                                setEnabledFn(tierRawImg, 1, NULL);
+                                                var tGo = getGoFn2(tierRawImg, NULL);
+                                                if (!tGo.isNull()) setActFn2(tGo, 1, NULL);
 
-                                            // Set native size (116x156) for tier frame
-                                            try {
-                                                var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
-                                                setNativeSizeFn(tierRawImg, NULL);
-                                            } catch (eSns) {}
+                                                // Set native size (116x156) for tier frame
+                                                try {
+                                                    var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
+                                                    setNativeSizeFn(tierRawImg, NULL);
+                                                } catch (eSns) {}
+                                            }
                                         }
                                     }
 
                                     // 3. Set Star vs Number level display
                                     var setStarVisFn = new NativeFunction(baseAddr.add(0x1388C58), "void", ["pointer", "int", "pointer"]);
                                     var setNumVisFn = new NativeFunction(baseAddr.add(0x1393D68), "void", ["pointer", "int", "pointer"]);
-                                    if (gr === 4) {
+                                    if (isMatB63) {
+                                        setStarVisFn(view, 0, NULL);
+                                        setNumVisFn(view, 0, NULL);
+                                    } else if (gr === 4) {
                                         setStarVisFn(view, 0, NULL);
                                         setNumVisFn(view, 1, NULL);
                                     } else {
@@ -13620,6 +13727,9 @@ function initIl2Cpp(module) {
                         onEnter: function (args) {
                             this.smallTierImg = NULL;
                             this.smallFilePath = "";
+                            this.smallParamTierPath = "";
+                            this.smallParamCardId = 0;
+                            this.smallParamGrade = -1;
                             this.smallGradeLetter = "";
                             try {
                                 var dc3 = args[0];
@@ -13654,13 +13764,30 @@ function initIl2Cpp(module) {
                                         } catch (eKey) {}
                                     }
                                 }
-                                if (!this.smallGradeLetter) {
+                                try {
                                     var prm = tgtObj.add(0x48).readPointer();
                                     if (prm && !prm.isNull()) {
                                         var pGr = prm.add(0x3C).readS32();
-                                        this.smallGradeLetter = (pGr === 4) ? "r" : (pGr === 3) ? "s" : (pGr === 2) ? "a" : (pGr === 1) ? "b" : "c";
+                                        this.smallParamGrade = pGr;
+                                        if (!this.smallGradeLetter) {
+                                            this.smallGradeLetter = (pGr === 4) ? "r" : (pGr === 3) ? "s" : (pGr === 2) ? "a" : (pGr === 1) ? "b" : "c";
+                                        }
+                                        var tierDp = prm.add(0x18).readPointer();
+                                        if (tierDp && !tierDp.isNull()) {
+                                            var tFpPtr = tierDp.add(0x18).readPointer();
+                                            if (tFpPtr && !tFpPtr.isNull()) {
+                                                this.smallParamTierPath = readIl2CppString(tFpPtr) || "";
+                                            }
+                                        }
+                                        var photoDp = prm.add(0x10).readPointer();
+                                        if (photoDp && !photoDp.isNull()) {
+                                            var pFpPtr = photoDp.add(0x18).readPointer();
+                                            var pFpStr = (pFpPtr && !pFpPtr.isNull()) ? (readIl2CppString(pFpPtr) || "") : "";
+                                            var pm = pFpStr.match(/wadceg\/(\d+)_s\.i\.bytes/i);
+                                            if (pm) this.smallParamCardId = parseInt(pm[1], 10) || 0;
+                                        }
                                     }
-                                }
+                                } catch (ePrmSm) {}
                             } catch (eSmEnt) {}
                         },
                         onLeave: function () {
@@ -13673,11 +13800,30 @@ function initIl2Cpp(module) {
                                 if (tw !== 226 || th !== 318) return;
 
                                 var candidates = [];
+                                if (this.smallParamCardId > 0 && this.smallParamGrade >= 0) {
+                                    var resolvedRel = resolveSmallCardTierRelPath(this.smallParamCardId, this.smallParamGrade);
+                                    if (resolvedRel) candidates.push(resolvedRel);
+                                }
+                                if (this.smallParamTierPath) {
+                                    var ptm = this.smallParamTierPath.match(/(asiudgasg\/asodhsg\/aoeiwhslc\/uhex\/[^\/]+\.i\.bytes)$/i);
+                                    if (ptm) {
+                                        var pRel = ptm[1];
+                                        if (/_s\.i\.bytes$/i.test(pRel)) {
+                                            candidates.push(pRel);
+                                        } else if (/c_l\.i\.bytes$/i.test(pRel)) {
+                                            candidates.push(pRel.replace(/c_l\.i\.bytes$/i, "_c_s.i.bytes"));
+                                        } else if (/_l\.i\.bytes$/i.test(pRel)) {
+                                            candidates.push(pRel.replace(/_l\.i\.bytes$/i, "_s.i.bytes"));
+                                        }
+                                    }
+                                }
                                 if (this.smallFilePath) {
                                     var um = this.smallFilePath.match(/asiudgasg\/asodhsg\/aoeiwhslc\/uhex\/([^\/]+)\.i\.bytes$/i);
                                     if (um) {
                                         var bn = um[1];
-                                        if (/c_l$/i.test(bn)) {
+                                        if (/_s$/i.test(bn)) {
+                                            candidates.push("asiudgasg/asodhsg/aoeiwhslc/uhex/" + bn + ".i.bytes");
+                                        } else if (/c_l$/i.test(bn)) {
                                             candidates.push("asiudgasg/asodhsg/aoeiwhslc/uhex/" + bn.replace(/c_l$/i, "_c_s") + ".i.bytes");
                                         } else if (/_l$/i.test(bn)) {
                                             candidates.push("asiudgasg/asodhsg/aoeiwhslc/uhex/" + bn.replace(/_l$/i, "_s") + ".i.bytes");
@@ -14202,7 +14348,7 @@ function initIl2Cpp(module) {
                         };
                     }
 
-                    // CASE 1: Group has R cards
+                    // CASE 1: Group has enough R cards to reach R1+ (level >= 1)
                     if (rCardCount > 0) {
                         var isMaxLevel = (rCardCount === totalSlots && totalSlots > 0);
                         var level = 0;
@@ -14222,35 +14368,38 @@ function initIl2Cpp(module) {
                             level = themeCount;
                             nextLevelThreshold = totalSlots;
                         }
-                        var gauge = nextLevelThreshold > 0 ? Math.min(1.0, rCardCount / nextLevelThreshold) : 1.0;
-                        return {
-                            grade: 4, // R
-                            nextGrade: 4,
-                            isRGrade: true,
-                            isMaxLevel: isMaxLevel,
-                            level: level,
-                            maxLevel: Math.max(1, themeCount),
-                            gauge: gauge,
-                            currentPoint: rCardCount,
-                            nextPoint: nextLevelThreshold,
-                            themePoints: themePoints,
-                            maxThemePoints: maxThemePoints,
-                            points: themePoints * 100 + rCardCount * 10 + nonRPoints,
-                            totalSlots: totalSlots,
-                            obtainedCards: obtainedCards,
-                            rCardCount: rCardCount
-                        };
+                        if (level >= 1) {
+                            var gauge = nextLevelThreshold > 0 ? Math.min(1.0, rCardCount / nextLevelThreshold) : 1.0;
+                            return {
+                                grade: 4, // R
+                                nextGrade: 4,
+                                isRGrade: true,
+                                isMaxLevel: isMaxLevel,
+                                level: level,
+                                maxLevel: Math.max(1, themeCount),
+                                gauge: gauge,
+                                currentPoint: rCardCount,
+                                nextPoint: nextLevelThreshold,
+                                themePoints: themePoints,
+                                maxThemePoints: maxThemePoints,
+                                points: themePoints * 100 + rCardCount * 10 + nonRPoints,
+                                totalSlots: totalSlots,
+                                obtainedCards: obtainedCards,
+                                rCardCount: rCardCount
+                            };
+                        }
                     }
 
-                    // CASE 2: Group has non-R cards (C=1, B=2, A=3, S=4 per slot; avg = nonRPoints / totalSlots)
-                    var avg = nonRPoints / totalSlots;
+                    // CASE 2: Group is in C / B / A / S progression (including partial R cards below R1 threshold, weighted 5)
+                    var totalCardBookPts = nonRPoints + rCardCount * 5;
+                    var avg = totalCardBookPts / totalSlots;
                     var grade = 0;
                     var nextPoint = totalSlots;
                     var gauge = 0.0;
                     if (avg >= 3.0) {
-                        grade = 3; // S -> next is R (all cards upgraded)
+                        grade = 3; // S -> next is R
                         nextPoint = 4 * totalSlots;
-                        gauge = Math.min(1.0, nonRPoints / nextPoint);
+                        gauge = Math.min(1.0, totalCardBookPts / nextPoint);
                     } else if (avg >= 2.0) {
                         grade = 2; // A
                         nextPoint = 3 * totalSlots;
@@ -14273,14 +14422,14 @@ function initIl2Cpp(module) {
                         level: 0,
                         maxLevel: Math.max(1, themeCount),
                         gauge: gauge,
-                        currentPoint: nonRPoints,
+                        currentPoint: totalCardBookPts,
                         nextPoint: Math.max(1, nextPoint),
                         themePoints: themePoints,
                         maxThemePoints: maxThemePoints,
-                        points: themePoints * 100 + nonRPoints,
+                        points: themePoints * 100 + rCardCount * 10 + totalCardBookPts,
                         totalSlots: totalSlots,
                         obtainedCards: obtainedCards,
-                        rCardCount: 0
+                        rCardCount: rCardCount
                     };
                 };
 
@@ -14948,7 +15097,7 @@ function initIl2Cpp(module) {
                                                     var lbGo = getGoFn(lvlBox, NULL);
                                                     if (!lbGo.isNull()) setActFn(lbGo, 0, NULL);
                                                 }
-                                            } else if (gMetrics.isRGrade && !gMetrics.isMaxLevel) {
+                                            } else if (gMetrics.isRGrade && !gMetrics.isMaxLevel && gMetrics.level >= 1) {
                                                 if (!maxLvl.isNull()) {
                                                     var mlGo = getGoFn(maxLvl, NULL);
                                                     if (!mlGo.isNull()) setActFn(mlGo, 0, NULL);
@@ -15409,7 +15558,7 @@ function initIl2Cpp(module) {
                                     var lbGo = getGoFn(lvlBox, NULL);
                                     if (!lbGo.isNull()) setActFn(lbGo, 0, NULL);
                                 }
-                            } else if (isR && !isMax) {
+                            } else if (isR && !isMax && lvl >= 1) {
                                 if (!maxLvl.isNull()) {
                                     var mlGo = getGoFn(maxLvl, NULL);
                                     if (!mlGo.isNull()) setActFn(mlGo, 0, NULL);
@@ -15523,24 +15672,58 @@ function initIl2Cpp(module) {
                     var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
                     var getTextFn = new NativeFunction(baseAddr.add(0x21A5FBC), "pointer", ["pointer", "pointer"]);
 
-                    // 1. Fix White Box Glitch: Deactivate Image GameObject when grade is EMPTY / negative
+                    // 1. Fix Empty Circle / White Box Glitch on CardBookDetailPopup.SetGrade (0x11CBB50):
+                    // Native signature is SetGrade(GradeInfo info, bool isRGrade, CardGrade grade, int level, bool isMax)
+                    // args[2] is isRGrade (false for C/B/A/S, true for R) — NOT isShow!
                     Interceptor.attach(baseAddr.add(0x11CBB50), {
                         onEnter: function (args) {
                             var info = args[1];
-                            var isShow = args[2].toInt32() !== 0;
                             var grade = args[3].toInt32();
                             if (!info.isNull()) {
                                 var img = info.add(0x10).readPointer();
                                 if (!img.isNull()) {
                                     var go = getGoFn(img, NULL);
                                     if (go && !go.isNull()) {
-                                        setActFn(go, (isShow && grade >= 0) ? 1 : 0, NULL);
+                                        setActFn(go, (grade >= 0 && grade <= 4) ? 1 : 0, NULL);
                                     }
                                 }
                             }
                         }
                     });
-                    log("[+] Attached to CardBookDetailPopup.SetGrade (0x11CBB50) [White Box fix]");
+                    log("[+] Attached to CardBookDetailPopup.SetGrade (0x11CBB50) [Restore C/B/A/S/R badges in circles]");
+
+                    // 1b. Offline CardControl.IsEnableCardbookTheme (0x11D6F84) & GroupItem.GetThemePoint(bool getTotal) (0xB985DC)
+                    // Ensures real Theme Point earned & max denominators across CardBookDetailPopup & CardBookScene
+                    try {
+                        Interceptor.replace(baseAddr.add(0x11D6F84), keepCb(new NativeCallback(function (themeCode, methodInfo) {
+                            return 1;
+                        }, "bool", ["int", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xB985DC), keepCb(new NativeCallback(function (groupItemPtr, getTotal, methodInfo) {
+                            try {
+                                var gCode = 0;
+                                if (groupItemPtr && !groupItemPtr.isNull()) {
+                                    if (typeof allCbGroupItemToCodeMap !== "undefined" && allCbGroupItemToCodeMap[groupItemPtr.toString()]) {
+                                        gCode = allCbGroupItemToCodeMap[groupItemPtr.toString()];
+                                    }
+                                    if (!gCode) {
+                                        var gd = groupItemPtr.add(0x10).readPointer();
+                                        if (gd && !gd.isNull()) {
+                                            var rawGd = gd.add(0x10).readPointer();
+                                            if (rawGd && !rawGd.isNull()) gCode = rawGd.add(0x10).readS32();
+                                        }
+                                    }
+                                }
+                                var gm = calculateOfflineGroupCardBookMetrics(gCode || 1001);
+                                return getTotal ? (gm.maxThemePoints || 0) : (gm.themePoints || 0);
+                            } catch (eGtp) {
+                                return 0;
+                            }
+                        }, "int", ["pointer", "bool", "pointer"])));
+                        log("[+] Replaced CardControl.IsEnableCardbookTheme (0x11D6F84) & GroupItem.GetThemePoint(bool) (0xB985DC)!");
+                    } catch (eTpHook) {
+                        log("[-] Error replacing GetThemePoint hooks: " + eTpHook.message);
+                    }
 
                     // 2. Fix Stale / Extra Badges in CardBookDetailCellView (Hi High & normal themes)
                     Interceptor.attach(baseAddr.add(0x11C9E44), {
@@ -15622,11 +15805,11 @@ function initIl2Cpp(module) {
                                 var tpGo = getGoFn(themePtTxt, NULL);
                                 if (tpGo && !tpGo.isNull()) setActFn(tpGo, 1, NULL);
                                 var curTpStr = readIl2CppString(getTextFn(themePtTxt, NULL));
-                                if (!curTpStr || curTpStr.length === 0 || curTpStr === "0 / 0") {
+                                if (!curTpStr || curTpStr.length === 0 || /\/\s*0\s*$/.test(curTpStr)) {
                                     var pObj = popup.add(0x38).readPointer();
                                     var gCode = (!pObj.isNull()) ? pObj.add(0x8C).readS32() : 1001;
                                     var gm = calculateOfflineGroupCardBookMetrics(gCode);
-                                    setTextFn(themePtTxt, createIl2CppString("Theme Point : " + gm.themePoints + " / " + gm.maxThemePoints), NULL);
+                                    setTextFn(themePtTxt, createIl2CppString(gm.themePoints + " / " + gm.maxThemePoints), NULL);
                                 }
                             }
                         }
@@ -17289,13 +17472,6 @@ function initIl2Cpp(module) {
                         0x1D94064: "Card Book",
                         0x3072969: "{0} / {1}",
                         0x3072D51: "{0} / {1}",
-                        0x14B1DA9: "High",
-                        0x2FE0979: "New",
-                        0x2FE097D: "Low",
-                        0x2FE097C: "Prism",
-                        0x2FE097B: "Group",
-                        0x2FE097A: "Material Card",
-                        0x2FE097E: "Lock",
                         0x3029D59: "Material Card",
                         0x302A141: "RECOMMEND",
                         0x302A142: "TRY",
@@ -17332,49 +17508,369 @@ function initIl2Cpp(module) {
                         0x6CB9086: "Close"
                     };
 
-                    var lcdLocaleMap = null;
+                    // Dynamic multi-language LocaleControl engine (backed by all 9 columns of lcd.json + player_profile.json)
+                    var LANGUAGE_CODE_TO_COL = {
+                        0: "koKR",
+                        1: "enUS",
+                        2: "esES",
+                        3: "ptPT",
+                        6: "idID",
+                        7: "zhCN",
+                        8: "zhTW",
+                        9: "jpJP",
+                        10: "thTH"
+                    };
+                    var activeOfflineLanguageCode = 1; // default enUS
+                    try {
+                        var bootLangProf = loadPlayerProfile();
+                        if (bootLangProf && bootLangProf.language !== undefined && LANGUAGE_CODE_TO_COL[bootLangProf.language]) {
+                            activeOfflineLanguageCode = parseInt(bootLangProf.language, 10);
+                        }
+                    } catch (eBootLang) {}
+
+                    var lcdLocaleTable = null;
                     var lcdLocaleLoaded = false;
-                    function getLcdFallbackString(codeInt) {
-                        if (!lcdLocaleLoaded) {
-                            lcdLocaleLoaded = true;
-                            lcdLocaleMap = {};
-                            try {
-                                var lcdRaw = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/lcd.json");
-                                if (lcdRaw) {
-                                    var lcdArr = JSON.parse(lcdRaw);
-                                    for (var li = 0; li < lcdArr.length; li++) {
-                                        var lr = lcdArr[li];
-                                        if (lr && lr.code !== undefined && lr.enUS !== undefined) {
-                                            lcdLocaleMap[(parseInt(lr.code, 10) >>> 0)] = String(lr.enUS);
+                    function ensureLcdLocaleLoaded() {
+                        if (lcdLocaleLoaded) return;
+                        lcdLocaleLoaded = true;
+                        lcdLocaleTable = {};
+                        try {
+                            var lcdRaw = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/lcd.json");
+                            if (lcdRaw) {
+                                var lcdArr = JSON.parse(lcdRaw);
+                                var langKeys = ["koKR", "enUS", "esES", "ptPT", "idID", "zhCN", "zhTW", "jpJP", "thTH"];
+                                for (var li = 0; li < lcdArr.length; li++) {
+                                    var lr = lcdArr[li];
+                                    if (!lr || lr.code === undefined) continue;
+                                    var rec = {};
+                                    for (var lk = 0; lk < langKeys.length; lk++) {
+                                        var k = langKeys[lk];
+                                        if (lr[k] !== undefined && lr[k] !== null && String(lr[k]).length > 0) {
+                                            rec[k] = String(lr[k]);
                                         }
                                     }
-                                    log("[🌐 LOCALE] Cached " + Object.keys(lcdLocaleMap).length + " strings from lcd.json!");
+                                    lcdLocaleTable[(parseInt(lr.code, 10) >>> 0)] = rec;
                                 }
-                            } catch (eLcd) {
-                                log("[-] Error loading lcd.json: " + eLcd.message);
+                                log("[🌐 LOCALE] Cached " + Object.keys(lcdLocaleTable).length + " multi-language entries from lcd.json (active lang=" + activeOfflineLanguageCode + ":" + (LANGUAGE_CODE_TO_COL[activeOfflineLanguageCode] || "enUS") + ")!");
                             }
+                        } catch (eLcd) {
+                            log("[-] Error loading lcd.json: " + eLcd.message);
                         }
-                        return lcdLocaleMap ? lcdLocaleMap[codeInt] : undefined;
                     }
 
-                    Interceptor.attach(baseAddr.add(0xCF1064), {
+                    function getLcdFallbackString(codeInt, overrideLang) {
+                        ensureLcdLocaleLoaded();
+                        if (!lcdLocaleTable) return undefined;
+                        var rec = lcdLocaleTable[codeInt];
+                        if (!rec) return undefined;
+                        var langCode = (overrideLang !== undefined && overrideLang !== null) ? parseInt(overrideLang, 10) : activeOfflineLanguageCode;
+                        var col = LANGUAGE_CODE_TO_COL[langCode] || "enUS";
+                        if (rec[col] !== undefined && rec[col].length > 0) return rec[col];
+                        if (rec.enUS !== undefined && rec.enUS.length > 0) return rec.enUS;
+                        if (rec.koKR !== undefined && rec.koKR.length > 0) return rec.koKR;
+                        return undefined;
+                    }
+
+                    // Expose localized sort button label helper for InvenSortView (0=Low, 1=High, 2=New)
+                    globalThis.getOfflineSortLabel = function (sortType) {
+                        var code = (sortType === 0) ? 0x2FE097C : (sortType === 2) ? 0x2FE097A : 0x2FE097B;
+                        var s = getLcdFallbackString(code);
+                        if (s !== undefined && s.length > 0) return s;
+                        return (sortType === 0) ? "Low" : (sortType === 2) ? "New" : "High";
+                    };
+
+                    Interceptor.attach(baseAddr.add(0xCF1064), { // LocaleControl.GetString(int code32)
                         onEnter: function (args) {
                             this.code32 = args[0].toInt32() >>> 0;
                         },
                         onLeave: function (retval) {
-                            if (offlineLocaleStrings[this.code32] !== undefined) {
+                            var lcdStr = getLcdFallbackString(this.code32);
+                            if (lcdStr !== undefined) {
+                                retval.replace(createIl2CppString(lcdStr));
+                            } else if (offlineLocaleStrings[this.code32] !== undefined) {
                                 retval.replace(createIl2CppString(offlineLocaleStrings[this.code32]));
                             } else {
-                                var lcdStr = getLcdFallbackString(this.code32);
-                                if (lcdStr !== undefined) {
-                                    retval.replace(createIl2CppString(lcdStr));
-                                } else {
-                                    log("[🌐 LOCALE MISS] Code 0x" + this.code32.toString(16).toUpperCase());
-                                }
+                                log("[🌐 LOCALE MISS] Code 0x" + this.code32.toString(16).toUpperCase());
                             }
                         }
                     });
-                    log("[+] Hooked LanguageControl.GetString (0xCF1064) with offline fallbacks!");
+
+                    Interceptor.attach(baseAddr.add(0xCF2288), { // LocaleControl.GetStringWantlang(int code32, short language)
+                        onEnter: function (args) {
+                            this.code32 = args[0].toInt32() >>> 0;
+                            this.wantLang = args[1].toInt32();
+                        },
+                        onLeave: function (retval) {
+                            var lcdStr = getLcdFallbackString(this.code32, this.wantLang);
+                            if (lcdStr !== undefined) {
+                                retval.replace(createIl2CppString(lcdStr));
+                            } else if (offlineLocaleStrings[this.code32] !== undefined) {
+                                retval.replace(createIl2CppString(offlineLocaleStrings[this.code32]));
+                            }
+                        }
+                    });
+
+                    // Sync LocaleControl.get_LanguageCode (0xCF1FC4) with activeOfflineLanguageCode
+                    try {
+                        Interceptor.replace(baseAddr.add(0xCF1FC4), keepCb(new NativeCallback(function (methodInfo) {
+                            return activeOfflineLanguageCode;
+                        }, "int16", ["pointer"])));
+                    } catch (eGlc) {}
+
+                    // Offline UserControl.ChangeLanguage (0xAAC51C) -> persist language & reload scene cleanly on Unity main thread
+                    try {
+                        // Stub FirebaseControl.SendFCMToken (0xD3315C) & guard DateTime.AddHours(-1.0) on DateTime.MinValue at 0xBFAFE0 inside SettingAssist.<RequestChangeLanguage>b__0!
+                        try {
+                            Interceptor.replace(baseAddr.add(0xD3315C), keepCb(new NativeCallback(function (isForced, methodInfo) {
+                                log("[🛡️ FIREBASE] SendFCMToken(0xD3315C) stubbed offline.");
+                            }, "void", ["bool", "pointer"])));
+                        } catch (eFcm) {}
+                        try {
+                            // 0xBFAFE0: bl DateTime.AddHours(-1.0) on NoticeControl.lastRefreshTime (MinValue=0) throws ArgumentOutOfRangeException!
+                            // Patch to: mov x0, xzr (0xaa1f03e0) -> cleanly writes 0 ticks without throwing!
+                            Memory.protect(baseAddr.add(0xBFAFE0), 4, "rwx");
+                            baseAddr.add(0xBFAFE0).writeByteArray([0xe0, 0x03, 0x1f, 0xaa]);
+                            log("[🛡️ LANG SWITCH] Patched 0xBFAFE0 (DateTime.AddHours(-1.0) -> mov x0, xzr) to prevent ArgumentOutOfRangeException!");
+                        } catch (eDtPatch) {}
+
+                        var closeLoadingIndLangFn = new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"]);
+                        var invokeLangCbFn = new NativeFunction(baseAddr.add(0x18DDF3C), "void", ["pointer", "int", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xAAC51C), keepCb(new NativeCallback(function (language, cbPtr, methodInfo) {
+                            var langVal = (typeof language === "number") ? language : parseInt(language, 10);
+                            if (!LANGUAGE_CODE_TO_COL[langVal]) langVal = 1;
+                            // If called with null callback during boot auto-login, preserve saved profile.language instead of overwriting to English!
+                            if (!cbPtr || cbPtr.isNull()) {
+                                try {
+                                    var bootProf = loadPlayerProfile();
+                                    if (bootProf && bootProf.language !== undefined && LANGUAGE_CODE_TO_COL[bootProf.language]) {
+                                        activeOfflineLanguageCode = parseInt(bootProf.language, 10);
+                                        log("[🌐 LANG BOOT] Preserved saved offline language=" + activeOfflineLanguageCode + " (" + LANGUAGE_CODE_TO_COL[activeOfflineLanguageCode] + ")");
+                                        return;
+                                    }
+                                } catch (eBp) {}
+                                activeOfflineLanguageCode = langVal;
+                                return;
+                            }
+                            activeOfflineLanguageCode = langVal;
+                            try {
+                                var profL = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                profL.language = langVal;
+                                savePlayerProfile(profL);
+                            } catch (eSaveLang) {}
+                            log("[🌐 LANG SWITCH] Changed offline language to " + langVal + " (" + LANGUAGE_CODE_TO_COL[langVal] + ")");
+                            try {
+                                // SettingAssist.<RequestChangeLanguage>b__0 (0xBFAEC8) calls LocaleControl.set_LanguageCode(lang) + SceneControl.OpenScene cleanly!
+                                invokeLangCbFn(cbPtr, 1000, NULL);
+                            } catch (eCbL) {
+                                log("[-] [LANG SWITCH] Callback error: " + eCbL.message);
+                                try { closeLoadingIndLangFn(NULL); } catch (eClL) {}
+                            }
+                        }, "void", ["int16", "pointer", "pointer"])));
+                        log("[+] Installed multi-language LocaleControl & UserControl.ChangeLanguage (0xAAC51C) offline engine!");
+                    } catch (eLangEng) {
+                        log("[-] Error installing ChangeLanguage engine: " + eLangEng.message);
+                    }
+
+                    // --- Item 6: SettingPopup Scroll Fix, Dalcom ID Disable & Destructive/Online Guards ---
+                    try {
+                        var activeSettingPopup = NULL;
+                        var settingPopupNeedsTopReset = false;
+
+                        function disableDalcomAccountButtons(settingPopup) {
+                            try {
+                                if (!settingPopup || settingPopup.isNull()) return;
+                                var accView = settingPopup.add(0x128).readPointer(); // SettingPopup.settingAccount (InfoAccountView)
+                                if (!accView || accView.isNull()) return;
+                                var setInteractableAccFn = new NativeFunction(baseAddr.add(0x19549D4), "void", ["pointer", "bool", "pointer"]);
+                                // Member fields on InfoAccountView: guest(0x48), regularDalcomAccount(0x50), regularGoogle(0x58), regularFacebook(0x60), regularApple(0x68)
+                                var memberOffsets = [0x48, 0x50, 0x58, 0x60, 0x68];
+                                var disabledCount = 0;
+                                for (var mi = 0; mi < memberOffsets.length; mi++) {
+                                    var mem = accView.add(memberOffsets[mi]).readPointer();
+                                    if (!mem || mem.isNull()) continue;
+                                    var btnList = mem.add(0x18).readPointer(); // List<ButtonCache> buttons
+                                    if (!btnList || btnList.isNull()) continue;
+                                    var cnt = btnList.add(0x18).readS32();
+                                    var itemsArr = btnList.add(0x10).readPointer();
+                                    if (!itemsArr || itemsArr.isNull() || cnt <= 0 || cnt > 32) continue;
+                                    for (var bi = 0; bi < cnt; bi++) {
+                                        var btnCache = itemsArr.add(0x20 + bi * 8).readPointer();
+                                        if (!btnCache || btnCache.isNull()) continue;
+                                        var uBtn = btnCache.add(0x48).readPointer(); // ButtonCache.button
+                                        if (uBtn && !uBtn.isNull()) {
+                                            setInteractableAccFn(uBtn, 0, NULL);
+                                            disabledCount++;
+                                        }
+                                    }
+                                }
+                                log("[⚙️ SETTINGS] Disabled " + disabledCount + " Dalcom ID / Account buttons on InfoAccountView");
+                            } catch (eDisAcc) {
+                                log("[-] [SETTINGS] disableDalcomAccountButtons error: " + eDisAcc.message);
+                            }
+                        }
+
+                        function fixSettingPopupScroll(settingPopup, resetToTop) {
+                            try {
+                                if (!settingPopup || settingPopup.isNull()) return;
+                                var objNeqSetFn = new NativeFunction(baseAddr.add(0x1DB38F0), "bool", ["pointer", "pointer", "pointer"]);
+                                if (objNeqSetFn(settingPopup, NULL, NULL) === 0) return;
+                                var scroller = settingPopup.add(0xE0).readPointer(); // Popup.scroller (ScrollRect)
+                                if (!scroller || scroller.isNull() || objNeqSetFn(scroller, NULL, NULL) === 0) return;
+
+                                var getContentFn = new NativeFunction(baseAddr.add(0x194EC2C), "pointer", ["pointer", "pointer"]);
+                                var setVerticalFn = new NativeFunction(baseAddr.add(0x194EC58), "void", ["pointer", "bool", "pointer"]);
+                                var setVertNormFn = new NativeFunction(baseAddr.add(0x1951484), "void", ["pointer", "float", "pointer"]);
+                                var setBehEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "bool", "pointer"]);
+                                var forceRebuildFn = new NativeFunction(baseAddr.add(0x1EDC5A8), "void", ["pointer", "pointer"]);
+
+                                // Prevent Popup.<ResizeBackground> from locking scroller off
+                                settingPopup.add(0x100).writeFloat(0.0); // fixedHeight = 0
+
+                                var contentRt = getContentFn(scroller, NULL);
+                                if (contentRt && !contentRt.isNull() && objNeqSetFn(contentRt, NULL, NULL) !== 0) {
+                                    try { forceRebuildFn(contentRt, NULL); } catch (eFr1) {}
+                                }
+
+                                setBehEnabledFn(scroller, 1, NULL);
+                                setVerticalFn(scroller, 1, NULL);
+                                if (resetToTop) {
+                                    try { setVertNormFn(scroller, 1.0, NULL); } catch (eNorm) {}
+                                }
+                                log("[⚙️ SETTINGS SCROLL] Enabled & rebuilt cleanly (scroller=" + scroller + ", content=" + contentRt + ")");
+                            } catch (eScrFix) {
+                                log("[-] [SETTINGS SCROLL] Error: " + eScrFix.message);
+                            }
+                        }
+
+                        Interceptor.attach(baseAddr.add(0xFE3D0C), { // SettingPopup.OnBuild
+                            onEnter: function (args) {
+                                this.popup = args[0];
+                                activeSettingPopup = args[0];
+                                settingPopupNeedsTopReset = true;
+                            },
+                            onLeave: function () {
+                                disableDalcomAccountButtons(this.popup);
+                                fixSettingPopupScroll(this.popup, true);
+                            }
+                        });
+
+                        Interceptor.attach(baseAddr.add(0xFE47E8), { // SettingPopup.OnRefresh
+                            onEnter: function (args) {
+                                this.popup = args[0];
+                                activeSettingPopup = args[0];
+                            },
+                            onLeave: function () {
+                                disableDalcomAccountButtons(this.popup);
+                                fixSettingPopupScroll(this.popup, settingPopupNeedsTopReset);
+                                settingPopupNeedsTopReset = false;
+                            }
+                        });
+
+                        Interceptor.attach(baseAddr.add(0xFE5170), { // SettingPopup.Show
+                            onEnter: function (args) {
+                                this.popup = args[0];
+                                activeSettingPopup = args[0];
+                            },
+                            onLeave: function () {
+                                disableDalcomAccountButtons(this.popup);
+                                fixSettingPopupScroll(this.popup, false);
+                            }
+                        });
+
+                        Interceptor.attach(baseAddr.add(0xFE5200), { // SettingPopup.Hide
+                            onEnter: function (args) {
+                                if (activeSettingPopup && !activeSettingPopup.isNull() && args[0].equals(activeSettingPopup)) {
+                                    activeSettingPopup = NULL;
+                                }
+                            }
+                        });
+
+                        Interceptor.attach(baseAddr.add(0xBD4978), { // Popup.<ResizeBackground>d__147.MoveNext
+                            onEnter: function (args) {
+                                try {
+                                    var sm = args[0];
+                                    if (sm && !sm.isNull()) {
+                                        var ownerPop = sm.add(0x20).readPointer();
+                                        if (ownerPop && !ownerPop.isNull() && activeSettingPopup && !activeSettingPopup.isNull() && ownerPop.equals(activeSettingPopup)) {
+                                            this.isSettingPopup = true;
+                                            this.ownerPop = ownerPop;
+                                        }
+                                    }
+                                } catch (eRb) {}
+                            },
+                            onLeave: function () {
+                                if (this.isSettingPopup && this.ownerPop && !this.ownerPop.isNull()) {
+                                    fixSettingPopupScroll(this.ownerPop, false);
+                                }
+                            }
+                        });
+
+                        // Disable ALL Dalcom ID / Account handlers (SettingAssist + InfoAccountView) — intentionally non-functional offline
+                        var disabledAccountPopupRVAs = [
+                            0xFDC394, // SettingAssist.OnEventSignup
+                            0xFDC508, // SettingAssist.OnEventRegularSignup
+                            0xFDC604, // SettingAssist.OnEventRegularGoogleSignup
+                            0xFDC760, // SettingAssist.OnEventRegularFacebookSignup
+                            0xFDC8C0, // SettingAssist.OnEventRegularAppleSignup
+                            0xFDD21C, // SettingAssist.OnEventLogout
+                            0xFDD380, // SettingAssist.OnEventLeave
+                            0xFDD8E8, // SettingAssist.OnEventDalcomAccountMyGame
+                            0xFDDAC0, // SettingAssist.OnEventDalcomAccountInfo
+                            0xFDDC24, // SettingAssist.OnEventDalcomAccountJoin
+                            0xFDDEB0  // SettingAssist.OnEventDalcomAccountSignout
+                        ];
+                        for (var dai = 0; dai < disabledAccountPopupRVAs.length; dai++) {
+                            (function (rva) {
+                                try {
+                                    Interceptor.replace(baseAddr.add(rva), keepCb(new NativeCallback(function (self, popup, methodInfo) {
+                                        log("[🚫 SETTINGS] Account/Dalcom ID handler 0x" + rva.toString(16) + " disabled offline.");
+                                    }, "void", ["pointer", "pointer", "pointer"])));
+                                } catch (eDa) {}
+                            })(disabledAccountPopupRVAs[dai]);
+                        }
+
+                        var disabledInfoAccountViewRVAs = [
+                            0xBAF880, // InfoAccountView.OnLogin
+                            0xBAF8D4, // InfoAccountView.OnDalcomAccountJoin
+                            0xBAF928, // InfoAccountView.OnDalcomAccountMyGame
+                            0xBAF97C, // InfoAccountView.OnDalcomAccountSignout
+                            0xBAF9D0, // InfoAccountView.OnLeaveAccount
+                            0xBAFA24, // InfoAccountView.OnChangeDalcomAccountInfo
+                            0xBAFA78, // InfoAccountView.OnLogout
+                            0xBAFACC, // InfoAccountView.OnGoogleSignout
+                            0xBAFB20, // InfoAccountView.OnFacebookSignout
+                            0xBAFB74  // InfoAccountView.OnAppleSignout
+                        ];
+                        for (var iai = 0; iai < disabledInfoAccountViewRVAs.length; iai++) {
+                            (function (rva) {
+                                try {
+                                    Interceptor.replace(baseAddr.add(rva), keepCb(new NativeCallback(function (self, methodInfo) {
+                                        log("[🚫 SETTINGS] InfoAccountView handler 0x" + rva.toString(16) + " disabled offline.");
+                                    }, "void", ["pointer", "pointer"])));
+                                } catch (eIa) {}
+                            })(disabledInfoAccountViewRVAs[iai]);
+                        }
+
+                        // Safe offline guards for Clear Data, Support, and Terms & Conditions
+                        Interceptor.replace(baseAddr.add(0xFE0D9C), keepCb(new NativeCallback(function (self, popup, methodInfo) {
+                            log("[🛡️ SETTINGS] Blocked OnEventClearData offline to protect local assets!");
+                            openOfflineNoticePopup("Clear Data", "Clear Data is disabled in offline mode to protect your local game assets.");
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xFE127C), keepCb(new NativeCallback(function (self, popup, methodInfo) {
+                            log("[🛡️ SETTINGS] OnEventSupport offline notice");
+                            openOfflineNoticePopup("Support", "Online Customer Support is unavailable in offline standalone mode.");
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xFE1720), keepCb(new NativeCallback(function (self, popup, methodInfo) {
+                            log("[🛡️ SETTINGS] OnEventTermAndCondition offline notice");
+                            openOfflineNoticePopup("Terms & Conditions", "Online Terms & Conditions are unavailable in offline standalone mode.");
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        log("[+] Installed SettingPopup scroll fix, Dalcom ID disables, and offline safety guards!");
+                    } catch (eSetHooks) {
+                        log("[-] Error installing SettingPopup hooks: " + eSetHooks.message);
+                    }
 
                     // InvenMaterialView.Refresh (0xF22504) -> style empty slot box container
                     Interceptor.attach(baseAddr.add(0xF22504), {
@@ -17415,19 +17911,19 @@ function initIl2Cpp(module) {
 
                 // --- Protect UserData.get_CardInvenMaxCount (0xAB1C1C) & InventoryControl.get_CardMapCount (0xF275E8) ---
                 try {
-                    Interceptor.replace(baseAddr.add(0xAB1C1C), new NativeCallback(function () {
+                    Interceptor.replace(baseAddr.add(0xAB1C1C), keepCb(new NativeCallback(function () {
                         var profile = loadPlayerProfile();
                         return (profile && profile.cardInvenMax) ? profile.cardInvenMax : 200;
-                    }, "int", []));
-                    log("[🛡️ USERDATA] UserData.get_CardInvenMaxCount safely protected!");
+                    }, "int", [])));
+                    log("[🛡️ USERDATA] UserData.get_CardInvenMaxCount safely protected (keepCb)!");
                 } catch (eMax) {}
 
                 try {
-                    Interceptor.replace(baseAddr.add(0xF275E8), new NativeCallback(function () {
+                    Interceptor.replace(baseAddr.add(0xF275E8), keepCb(new NativeCallback(function () {
                         var profile = loadPlayerProfile();
                         return (profile && profile.inventoryCards) ? profile.inventoryCards.length : 0;
-                    }, "int", []));
-                    log("[🛡️ INVENTORY] InventoryControl.get_CardMapCount safely protected!");
+                    }, "int", [])));
+                    log("[🛡️ INVENTORY] InventoryControl.get_CardMapCount safely protected (keepCb)!");
                 } catch (eCmc) {}
 
                 // --- Hook InventoryView.ShowDefaultLayout (0x1055ED0) for safe post-layout UI updates ---
@@ -17437,7 +17933,7 @@ function initIl2Cpp(module) {
                             log("[🗃️ INVENTORY VIEW] ShowDefaultLayout completed! Updating UI texts and card count...");
                             try {
                                 if (activeInventorySceneInstance && !activeInventorySceneInstance.isNull()) {
-                                        // 1. Sort text "High" on InvenSortView
+                                        // 1. Sort text on InvenSortView (localized)
                                         var sceneView = activeInventorySceneInstance.add(0x48).readPointer();
                                         if (!sceneView.isNull()) {
                                             var sortView = sceneView.add(0x80).readPointer();
@@ -17445,8 +17941,10 @@ function initIl2Cpp(module) {
                                                 var sortText = sortView.add(0x40).readPointer();
                                                 if (!sortText.isNull()) {
                                                     var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
-                                                    var sortNames = ["Low", "High", "New"];
-                                                    setTextFn(sortText, createIl2CppString(sortNames[offlineSortType] || "High"), NULL);
+                                                    var sLbl = (typeof getOfflineSortLabel === "function")
+                                                        ? getOfflineSortLabel(offlineSortType)
+                                                        : (["Low", "High", "New"][offlineSortType] || "High");
+                                                    setTextFn(sortText, createIl2CppString(sLbl), NULL);
                                                 }
                                             }
 
@@ -17524,14 +18022,12 @@ function initIl2Cpp(module) {
                                                         setActiveFn(cGo, 1, NULL);
                                                     }
                                                 } catch (eCgo) {}
-                                                // Always sync card count with dynamic cardInvenMax
-                                                if (!cTxt || cTxt.length === 0) {
-                                                    var prof = loadPlayerProfile();
-                                                    var cardCount = (prof && prof.inventoryCards) ? prof.inventoryCards.length : 14;
-                                                    var maxCount = (prof && prof.cardInvenMax) ? prof.cardInvenMax : 200;
-                                                    setTextFn(cardCountText, createIl2CppString(cardCount + " / " + maxCount), NULL);
-                                                    log("[📊 CARD COUNT] Force set text to: " + cardCount + " / " + maxCount);
-                                                }
+                                                // Always sync card count with live inventoryCards.length & dynamic cardInvenMax
+                                                var prof = loadPlayerProfile();
+                                                var cardCount = (prof && Array.isArray(prof.inventoryCards)) ? prof.inventoryCards.length : loonaCardItems.length;
+                                                var maxCount = (prof && prof.cardInvenMax) ? prof.cardInvenMax : 200;
+                                                setTextFn(cardCountText, createIl2CppString(cardCount + " / " + maxCount), NULL);
+                                                log("[📊 CARD COUNT] Synced text to: " + cardCount + " / " + maxCount);
                                             }
                                         }
 
@@ -20598,7 +21094,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 // Install Phase 5 Native Hooks (Dynamic Sorting, Filtering, InvenSortView & Gameplay Integration)
                 try {
                     // InventoryScene.OnSortOpen (0x105D5EC)
-                    Interceptor.replace(baseAddr.add(0x105D5EC), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105D5EC), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         log("[📂 NATIVE OnSortOpen] Intercepted on scene=" + sceneThis);
                         try {
                             if (!sceneThis || sceneThis.isNull()) return;
@@ -20621,10 +21117,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         } catch (eSo) {
                             log("[-] Error in OnSortOpen: " + eSo.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // InventoryScene.OnSortClose (0x105D768)
-                    Interceptor.replace(baseAddr.add(0x105D768), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105D768), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         log("[📁 NATIVE OnSortClose] Intercepted on scene=" + sceneThis);
                         try {
                             if (!sceneThis || sceneThis.isNull()) return;
@@ -20641,7 +21137,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         } catch (eSc) {
                             log("[-] Error in OnSortClose: " + eSc.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     var refreshAfterSortOrFilter = function(sceneThis, isSortChange) {
                         if (!sceneThis || sceneThis.isNull()) return;
@@ -20654,11 +21150,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     var sortView = sv.add(0x80).readPointer();
                                     if (!sortView.isNull()) {
                                         var sortText = sortView.add(0x40).readPointer();
-                                        var sortNames = ["Low", "High", "Newest"];
                                         var matMode = offlineMaterialSortActive ? offlineSortType : 0;
+                                        var matLabel = (typeof getOfflineSortLabel === "function")
+                                            ? getOfflineSortLabel(matMode)
+                                            : (["Low", "High", "New"][matMode] || "Low");
                                         if (!sortText.isNull()) {
                                             var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
-                                            setTextFn(sortText, createIl2CppString(sortNames[matMode] || "Low"), NULL);
+                                            setTextFn(sortText, createIl2CppString(matLabel), NULL);
                                         }
                                         var setButtonStateFn = new NativeFunction(baseAddr.add(0xF25BF0), "void", ["pointer", "int", "int", "bool", "pointer"]);
                                         setButtonStateFn(sortView, 0, matMode, 0, NULL);
@@ -20676,7 +21174,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     };
 
                     // InventoryScene.OnSortSelect (0x105D830)
-                    Interceptor.replace(baseAddr.add(0x105D830), new NativeCallback(function(sceneThis, type, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105D830), keepCb(new NativeCallback(function(sceneThis, type, methodInfo) {
                         var sortTypeVal = (typeof type === 'number') ? type : (type && type.toInt32 ? type.toInt32() : 0);
                         log("[🔄 NATIVE OnSortSelect] Intercepted on scene=" + sceneThis + " with type=" + sortTypeVal);
                         offlineSortType = sortTypeVal;
@@ -20696,39 +21194,39 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         } catch (eCls) {}
                         refreshAfterSortOrFilter(sceneThis, true);
-                    }, "void", ["pointer", "int", "pointer"]));
+                    }, "void", ["pointer", "int", "pointer"])));
 
                     // InventoryScene.OnSortGroup (0x105D960)
-                    Interceptor.replace(baseAddr.add(0x105D960), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105D960), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         offlineFilterGroup = !offlineFilterGroup;
                         log("[👥 NATIVE OnSortGroup] Intercepted! Toggled offlineFilterGroup=" + offlineFilterGroup);
                         refreshAfterSortOrFilter(sceneThis, false);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // InventoryScene.OnSortMaterial (0x105DA78)
-                    Interceptor.replace(baseAddr.add(0x105DA78), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105DA78), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         offlineFilterMaterial = !offlineFilterMaterial;
                         log("[⚡ NATIVE OnSortMaterial] Intercepted! Toggled offlineFilterMaterial=" + offlineFilterMaterial);
                         refreshAfterSortOrFilter(sceneThis, false);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // InventoryScene.OnSortLock (0x105DB5C)
-                    Interceptor.replace(baseAddr.add(0x105DB5C), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105DB5C), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         offlineFilterLock = !offlineFilterLock;
                         log("[🔒 NATIVE OnSortLock] Intercepted! Toggled offlineFilterLock=" + offlineFilterLock);
                         refreshAfterSortOrFilter(sceneThis, false);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // InventoryScene.OnSortPrism (0x105DC40)
-                    Interceptor.replace(baseAddr.add(0x105DC40), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105DC40), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         offlineFilterPrism = !offlineFilterPrism;
                         log("[🌈 NATIVE OnSortPrism] Intercepted! Toggled offlineFilterPrism=" + offlineFilterPrism);
                         refreshAfterSortOrFilter(sceneThis, false);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // InvenSortView UI Click Handlers:
                     // InvenSortView.OnLowGrade (0xF26218)
-                    Interceptor.replace(baseAddr.add(0xF26218), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF26218), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         log("[🔽 UI OnLowGrade] Clicked!");
                         offlineSortType = 0;
                         if (activeInventorySceneInstance) {
@@ -20746,10 +21244,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                             refreshAfterSortOrFilter(activeInventorySceneInstance, true);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // InvenSortView.OnHighGrade (0xF26284)
-                    Interceptor.replace(baseAddr.add(0xF26284), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF26284), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         log("[🔼 UI OnHighGrade] Clicked!");
                         offlineSortType = 1;
                         if (activeInventorySceneInstance) {
@@ -20767,10 +21265,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                             refreshAfterSortOrFilter(activeInventorySceneInstance, true);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // InvenSortView.OnNewest (0xF262F0)
-                    Interceptor.replace(baseAddr.add(0xF262F0), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF262F0), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         log("[🆕 UI OnNewest] Clicked!");
                         offlineSortType = 2;
                         if (activeInventorySceneInstance) {
@@ -20788,35 +21286,35 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                             refreshAfterSortOrFilter(activeInventorySceneInstance, true);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // InvenSortView.OnLock (0xF2635C)
-                    Interceptor.replace(baseAddr.add(0xF2635C), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2635C), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         offlineFilterLock = !offlineFilterLock;
                         log("[🔒 UI OnLock] Toggled offlineFilterLock=" + offlineFilterLock);
                         if (activeInventorySceneInstance) refreshAfterSortOrFilter(activeInventorySceneInstance, false);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // InvenSortView.OnMaterial (0xF263BC)
-                    Interceptor.replace(baseAddr.add(0xF263BC), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF263BC), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         offlineFilterMaterial = !offlineFilterMaterial;
                         log("[⚡ UI OnMaterial] Toggled offlineFilterMaterial=" + offlineFilterMaterial);
                         if (activeInventorySceneInstance) refreshAfterSortOrFilter(activeInventorySceneInstance, false);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // InvenSortView.OnGroup (0xF2641C)
-                    Interceptor.replace(baseAddr.add(0xF2641C), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2641C), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         offlineFilterGroup = !offlineFilterGroup;
                         log("[👥 UI OnGroup] Toggled offlineFilterGroup=" + offlineFilterGroup);
                         if (activeInventorySceneInstance) refreshAfterSortOrFilter(activeInventorySceneInstance, false);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // InvenSortView.OnPrism (0xF2647C)
-                    Interceptor.replace(baseAddr.add(0xF2647C), new NativeCallback(function(viewThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2647C), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
                         offlineFilterPrism = !offlineFilterPrism;
                         log("[🌈 UI OnPrism] Toggled offlineFilterPrism=" + offlineFilterPrism);
                         if (activeInventorySceneInstance) refreshAfterSortOrFilter(activeInventorySceneInstance, false);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
 
                     // Gameplay & Stage Network Bypasses for GameControl (delegated to full offline Song Gameplay Engine)
                     // GameControl.StageStart (0xD42B80)
@@ -25294,6 +25792,119 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.replace(baseAddr.add(0x1034434), keepCb(new NativeCallback(function (thisPtr, eventCodesArr, methodInfo) {
                             // DiamondStoreControl.Data.OnPurchase -> no-op offline (no CashPurchaseEvent tracking)
                         }, "void", ["pointer", "pointer", "pointer"])));
+                        // Helper: refresh active InventoryScene (count + carousel) immediately after Shop purchases/expansions
+                        var shopInventoryDirty = false;
+                        function refreshActiveInventoryAfterShopChange() {
+                            try {
+                                if (!activeInventorySceneInstance || activeInventorySceneInstance.isNull()) return;
+                                // Note: InventoryScene is a pure C# Scene (NOT UnityEngine.Object); validate its sceneView (+0x48, MonoBehaviour) instead!
+                                var sViewSync = activeInventorySceneInstance.add(0x48).readPointer();
+                                if (!sViewSync || sViewSync.isNull()) return;
+                                var isAlive = false;
+                                try {
+                                    var objNeqFn = new NativeFunction(baseAddr.add(0x1DB38F0), "bool", ["pointer", "pointer", "pointer"]);
+                                    isAlive = (objNeqFn(sViewSync, NULL, NULL) !== 0);
+                                } catch (eAlv) { isAlive = true; }
+                                if (!isAlive) {
+                                    activeInventorySceneInstance = NULL;
+                                    return;
+                                }
+                                // Sync live total count & carousel
+                                var profSync = loadPlayerProfile();
+                                var maxSlotsSync = (profSync && profSync.cardInvenMax) ? parseInt(profSync.cardInvenMax, 10) : 200;
+                                var totalCardsSync = (profSync && Array.isArray(profSync.inventoryCards)) ? profSync.inventoryCards.length : loonaCardItems.length;
+                                try {
+                                    if (typeof cachedPlayerObj !== "undefined" && cachedPlayerObj && !cachedPlayerObj.isNull()) {
+                                        cachedPlayerObj.add(0x48).writeInt(maxSlotsSync);
+                                    }
+                                } catch (ePmax) {}
+                                try {
+                                    var cViewSync = sViewSync.add(0x78).readPointer();
+                                    if (cViewSync && !cViewSync.isNull()) {
+                                        var cTxtSync = cViewSync.add(0x38).readPointer();
+                                        if (cTxtSync && !cTxtSync.isNull()) {
+                                            var setTxtSync = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
+                                            setTxtSync(cTxtSync, createIl2CppString(totalCardsSync + " / " + maxSlotsSync), NULL);
+                                        }
+                                    }
+                                } catch (eTxtSync) {}
+                                try {
+                                    applyOfflineSortAndFilter(activeInventorySceneInstance, true);
+                                } catch (eReSort) {}
+                                shopInventoryDirty = false;
+                                log("[🔄 SHOP->INVEN SYNC] Refreshed active InventoryScene: " + totalCardsSync + " / " + maxSlotsSync);
+                            } catch (eInvSync) {
+                                log("[-] [SHOP->INVEN SYNC] Error: " + eInvSync.message);
+                            }
+                        }
+
+                        // Also refresh active Inventory when StorePopup closes via Popup.Close (0x114247C)
+                        try {
+                            Interceptor.attach(baseAddr.add(0x114247C), {
+                                onLeave: function () {
+                                    if (shopInventoryDirty) {
+                                        refreshActiveInventoryAfterShopChange();
+                                    }
+                                }
+                            });
+                        } catch (ePcSync) {}
+
+                        // Item 2 Fix: Eliminate overlapping "Grade B ~ Grade R" text (rawImageBox / ImageDesc) behind pack art in StoreBuyPopup
+                        var activeStoreBuyCardPackItem = NULL;
+                        function hideStoreBuyPopupPackOverlay(cpItem) {
+                            try {
+                                if (!cpItem || cpItem.isNull()) return;
+                                var getGoSbp = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                                var setActSbp = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "bool", "pointer"]);
+                                var setEnSbp = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
+                                var rawBox = cpItem.add(0x40).readPointer(); // StoreItem.rawImageBox
+                                if (rawBox && !rawBox.isNull()) {
+                                    setEnSbp(rawBox, 0, NULL);
+                                    var rbGo = getGoSbp(rawBox, NULL);
+                                    if (rbGo && !rbGo.isNull()) setActSbp(rbGo, 0, NULL);
+                                }
+                                var imgDesc = cpItem.add(0xD0).readPointer(); // CardPackStoreItem.ImageDesc
+                                if (imgDesc && !imgDesc.isNull()) {
+                                    setEnSbp(imgDesc, 0, NULL);
+                                    var idGo = getGoSbp(imgDesc, NULL);
+                                    if (idGo && !idGo.isNull()) setActSbp(idGo, 0, NULL);
+                                }
+                            } catch (eHideSbp) {}
+                        }
+                        try {
+                            Interceptor.attach(baseAddr.add(0xB7D23C), { // StoreBuyPopup.OnBuild
+                                onEnter: function (args) {
+                                    this.buyPopup = args[0];
+                                },
+                                onLeave: function () {
+                                    try {
+                                        if (this.buyPopup && !this.buyPopup.isNull()) {
+                                            var cpItem = this.buyPopup.add(0x128).readPointer(); // StoreBuyPopup.cardPackStoreItem
+                                            activeStoreBuyCardPackItem = cpItem || NULL;
+                                            hideStoreBuyPopupPackOverlay(cpItem);
+                                        }
+                                    } catch (eSbpB) {}
+                                }
+                            });
+                            Interceptor.attach(baseAddr.add(0x138C4DC), { // CardPackStoreItem.OnRefresh
+                                onEnter: function (args) {
+                                    this.cpItem = args[0];
+                                },
+                                onLeave: function () {
+                                    try {
+                                        if (this.cpItem && !this.cpItem.isNull() &&
+                                            activeStoreBuyCardPackItem && !activeStoreBuyCardPackItem.isNull() &&
+                                            this.cpItem.equals(activeStoreBuyCardPackItem)) {
+                                            hideStoreBuyPopupPackOverlay(this.cpItem);
+                                        }
+                                    } catch (eCpRf) {}
+                                }
+                            });
+                            log("[+] Hooked StoreBuyPopup.OnBuild (0xB7D23C) & CardPackStoreItem.OnRefresh (0x138C4DC) [Blue square text overlap fix]");
+                        } catch (eSbpHook) {
+                            log("[-] Error hooking StoreBuyPopup overlay fix: " + eSbpHook.message);
+                        }
+
                         Interceptor.attach(baseAddr.add(0xB6F108), { // StoreAssist.Start
                             onEnter: function (args) {
                                 activeStoreAssistInstance = args[0];
@@ -25303,6 +25914,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.attach(baseAddr.add(0xB6FD74), { // StoreAssist.Close
                             onEnter: function () {
                                 activeStoreAssistInstance = NULL;
+                                activeStoreBuyCardPackItem = NULL;
+                            },
+                            onLeave: function () {
+                                if (shopInventoryDirty) {
+                                    refreshActiveInventoryAfterShopChange();
+                                } else {
+                                    // Always sync count text when returning from Shop to Inventory
+                                    try {
+                                        if (activeInventorySceneInstance && !activeInventorySceneInstance.isNull()) {
+                                            refreshActiveInventoryAfterShopChange();
+                                        }
+                                    } catch (eClSync) {}
+                                }
                             }
                         });
 
@@ -25342,6 +25966,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     sortLoonaCardItems();
                                     try { syncAccountOwnedCards(); } catch (eSyncOwned) {}
                                     try { isCardBookDataEnsured = false; } catch (eCbInv) {}
+                                    shopInventoryDirty = true;
+                                    try { refreshActiveInventoryAfterShopChange(); } catch (eSyncNow) {}
                                     log("[🃏 SHOP SYNC] AddCardList registered " + synced + " new pack CardItems into live Inventory!");
                                 }
                             } catch (eAcl) {
@@ -25542,7 +26168,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 profile.diamond = curDia - price;
                                 profile.cardInvenMax = curMax + addSlots;
                                 savePlayerProfile(profile);
+                                shopInventoryDirty = true;
                                 refreshStorePopupCurrencies();
+                                try { refreshActiveInventoryAfterShopChange(); } catch (eExpSync) {}
                                 log("[🛒 SHOP BUY INVEN] -" + price + " Dia -> +" + addSlots + " slots (newMax=" + profile.cardInvenMax + ", newDia=" + profile.diamond + ")");
                                 safeInvokeActionInt(cbPtr, 1000);
                             } catch (eBuyInv) {
