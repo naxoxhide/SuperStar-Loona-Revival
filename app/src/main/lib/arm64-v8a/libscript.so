@@ -5927,6 +5927,96 @@ function initIl2Cpp(module) {
                     return loadLocalTexture2D(fb) || NULL;
                 }
 
+                // Shared Power Up Material Card helpers (IDs 30001..30005: 100%, 70%, 50%, 30%, 10%)
+                var POWERUP_MATERIAL_RATES = {
+                    30001: 100.0,
+                    30002: 70.0,
+                    30003: 50.0,
+                    30004: 30.0,
+                    30005: 10.0
+                };
+                function isPowerUpMaterialCard(cardId) {
+                    var cid = parseInt(cardId, 10) || 0;
+                    if (cid >= 30001 && cid <= 30005) return true;
+                    if (cid >= 30000) return true;
+                    try {
+                        var meta = (typeof getCardMetadata === "function") ? getCardMetadata(cid) : null;
+                        if (meta && (meta.isMaterial || meta.material === 1)) return true;
+                    } catch (ePm) {}
+                    return false;
+                }
+                function getPowerUpMaterialRate(cardId) {
+                    var cid = parseInt(cardId, 10) || 0;
+                    try {
+                        var meta = (typeof getCardMetadata === "function") ? getCardMetadata(cid) : null;
+                        if (meta && meta.intensifyPercentage !== undefined && meta.intensifyPercentage > 0) {
+                            return parseFloat(meta.intensifyPercentage);
+                        }
+                    } catch (ePmr) {}
+                    return POWERUP_MATERIAL_RATES[cid] !== undefined ? POWERUP_MATERIAL_RATES[cid] : 100.0;
+                }
+
+                // Resolve authentic Limited Edition theme frame relative path for CardLargeView (_l)
+                var largeTierExistsCache = {};
+                function resolveLargeCardTierRelPath(cardId, grade) {
+                    var cid = parseInt(cardId, 10) || 0;
+                    if (isPowerUpMaterialCard(cid)) return null;
+                    var gr = parseInt(grade, 10);
+                    var g = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
+                    var ttCode = getSmallCardThemeTypeCode(cid);
+                    var baseDir = "asiudgasg/asodhsg/aoeiwhslc/uhex/";
+                    var candidates = [];
+                    if (ttCode > 0) {
+                        if (g === "c" || g === "b") {
+                            candidates.push(baseDir + ttCode + g + "_l.i.bytes");
+                            candidates.push(baseDir + ttCode + "_" + g + "_l.i.bytes");
+                        } else {
+                            candidates.push(baseDir + ttCode + "_" + g + "_l.i.bytes");
+                        }
+                    }
+                    if (g === "c" || g === "b") {
+                        candidates.push(baseDir + "0" + g + "_l.i.bytes");
+                        candidates.push(baseDir + "0_" + g + "_l.i.bytes");
+                    } else {
+                        candidates.push(baseDir + "0_" + g + "_l.i.bytes");
+                    }
+
+                    for (var ci = 0; ci < candidates.length; ci++) {
+                        var rel = candidates[ci];
+                        if (largeTierExistsCache[rel] === true) return rel;
+                        if (largeTierExistsCache[rel] === false) continue;
+                        var exists = false;
+                        try {
+                            var f1 = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/" + rel;
+                            var f2 = "/data/user/0/com.dalcomsoft.sslo/files/" + rel;
+                            if ((typeof fileExists === "function" && (fileExists(f1) || fileExists(f2))) ||
+                                (typeof checkPathExists === "function" && (checkPathExists(f1) || checkPathExists(f2)))) {
+                                exists = true;
+                            } else {
+                                var fp = new File(f1, "rb");
+                                fp.close();
+                                exists = true;
+                            }
+                        } catch (eExL) {
+                            exists = false;
+                        }
+                        largeTierExistsCache[rel] = exists;
+                        if (exists) return rel;
+                    }
+                    return baseDir + ((g === "c" || g === "b") ? ("0" + g + "_l.i.bytes") : ("0_" + g + "_l.i.bytes"));
+                }
+
+                function loadLargeCardTierTexture(cardId, grade) {
+                    var rel = resolveLargeCardTierRelPath(cardId, grade);
+                    if (!rel) return NULL;
+                    var tex = loadLocalTexture2D(rel);
+                    if (tex && !tex.isNull()) return tex;
+                    var gr = parseInt(grade, 10);
+                    var g = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
+                    var fb = "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ((g === "c" || g === "b") ? ("0" + g + "_l.i.bytes") : ("0_" + g + "_l.i.bytes"));
+                    return loadLocalTexture2D(fb) || NULL;
+                }
+
                 // =========================================================================
                 // 📊 CARD STATS (cbd.json) & METADATA (cdd.json, tmd.json) ENGINE
                 // =========================================================================
@@ -6367,7 +6457,7 @@ function initIl2Cpp(module) {
                     return { score: score, energy: energy };
                 }
 
-                function getIntensifyPriceAndRate(targetGrade, targetLevel, matGrade, matLevel) {
+                function getIntensifyPriceAndRate(targetGrade, targetLevel, matGrade, matLevel, matCardId) {
                     loadOfflineCardDataTables();
                     targetGrade = parseInt(targetGrade, 10) || 0;
                     targetLevel = Math.max(1, Math.min(getMaxCardLevel(targetGrade), parseInt(targetLevel, 10) || 1));
@@ -6377,6 +6467,20 @@ function initIl2Cpp(module) {
                     var isTargetUpgrade = (targetGrade < 4 && targetLevel >= 5);
                     if (targetGrade === 4 && targetLevel >= 50) {
                         return { rate: 0.0, price: 0, isUpgrade: false, disabled: true };
+                    }
+
+                    // Power Up Material Cards (30001..30005): ALWAYS cost 0 RP and use official cdd.json intensifyPercentage (100/70/50/30/10%)
+                    if (matCardId !== undefined && isPowerUpMaterialCard(matCardId)) {
+                        if (isTargetUpgrade) {
+                            return { rate: 0.0, price: 0, isUpgrade: false, disabled: true, isMaterial: true };
+                        }
+                        return {
+                            rate: getPowerUpMaterialRate(matCardId),
+                            price: 0,
+                            isUpgrade: false,
+                            disabled: false,
+                            isMaterial: true
+                        };
                     }
 
                     var targetCode = getIntensifyCode(targetGrade, targetLevel);
@@ -7661,9 +7765,17 @@ function initIl2Cpp(module) {
                     log("[-] Error replacing CardControl.Find: " + eCcf.message);
                 }
 
-                // Replace CardControl.Data.get_IsMaterial (0xE4340C) -> false
+                // Replace CardControl.Data.get_IsMaterial (0xE4340C) -> true for Power Up Cards (30001..30005)
                 try {
                     Interceptor.replace(baseAddr.add(0xE4340C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        if (!thisPtr || thisPtr.isNull()) return 0;
+                        try {
+                            var cd = thisPtr.add(0x10).readPointer();
+                            if (!cd.isNull()) {
+                                var cId = cd.add(0x10).readS32();
+                                return isPowerUpMaterialCard(cId) ? 1 : 0;
+                            }
+                        } catch (eImC) {}
                         return 0;
                     }, "int", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on CardControl.Data.get_IsMaterial (0xE4340C)!");
@@ -8620,22 +8732,22 @@ function initIl2Cpp(module) {
                         } catch (eCt) {}
 
                         var cMeta = getCardMetadata(cardId);
-                        var isMaterial = !!(cMeta && (cMeta.isMaterial || cMeta.material === 1)) || (cardId >= 30000);
+                        var isMaterial = isPowerUpMaterialCard(cardId);
                         var gCode = (cMeta && (cMeta.groupID || cMeta.group)) ? (cMeta.groupID || cMeta.group) : 1001;
                         var aCode = (cMeta && cMeta.artistID) ? cMeta.artistID : 0;
-                        var tCode = (cMeta && cMeta.theme) ? cMeta.theme : 0;
+                        var tCode = (cMeta && (cMeta.themeID || cMeta.theme)) ? (cMeta.themeID || cMeta.theme) : 0;
                         var tMeta = (!isMaterial && tCode > 0) ? getThemeMetadata(tCode) : null;
                         var metaAll = getGlobalMetadata();
                         var gMeta = (metaAll && metaAll.groups) ? (metaAll.groups[gCode] || metaAll.groups[String(gCode)]) : null;
                         var aMeta = (metaAll && metaAll.artists && aCode > 0) ? (metaAll.artists[aCode] || metaAll.artists[String(aCode)]) : null;
-                        var ttCode = (tMeta && tMeta.themeTypeCode) ? (parseInt(tMeta.themeTypeCode, 10) || 0) : 0;
+                        var ttCode = (tMeta && (tMeta.themeTypeCode || tMeta.themeType)) ? (parseInt(tMeta.themeTypeCode || tMeta.themeType, 10) || 0) : 0;
                         var ttMeta = (metaAll && metaAll.themeTypes) ? (metaAll.themeTypes[ttCode] || metaAll.themeTypes[String(ttCode)]) : null;
                         var isLimited = !!(tMeta && tMeta.limitedType && parseInt(tMeta.limitedType, 10) > 0);
                         var effectType = (tMeta && tMeta.effectType) ? (parseInt(tMeta.effectType, 10) || 0) : 0;
 
                         var photoRel = (cMeta && cMeta.largeImagePath) ? cMeta.largeImagePath : ("asiudgasg/asodhsg/wadceg/" + cardId + "_l.i.bytes");
                         var photoDp = createDownloadPath(photoRel);
-                        var tierDp = getGradeFrameDownloadPath(grade, 0, false, isMaterial ? 0 : ttCode);
+                        var tierDp = isMaterial ? NULL : getGradeFrameDownloadPath(grade, 0, false, ttCode);
 
                         var prismLargeDp = isPrism ? createDownloadPath("asiudgasg/asodhsg/uhg/1_l.i.bytes") : NULL;
                         var emblemDp = NULL;
@@ -9440,25 +9552,28 @@ function initIl2Cpp(module) {
                             if (!bgAnim.isNull()) { var bgaGo = getGoFn(bgAnim, NULL); if (!bgaGo.isNull()) setActiveFn(bgaGo, 0, NULL); }
                         } catch (eOverlays) {}
 
-                        // 2. Deactivate prism / limited effects if not prism
+                        var isMatLarge = isPowerUpMaterialCard(cId);
+
+                        // 2. Deactivate prism / limited effects if not prism or material card
                         try {
+                            var showPrism = (!isMatLarge && isPrism);
                             var objPrism = card.add(0x40).readPointer();
-                            if (!objPrism.isNull()) setActiveFn(objPrism, isPrism ? 1 : 0, NULL);
+                            if (!objPrism.isNull()) setActiveFn(objPrism, showPrism ? 1 : 0, NULL);
                             var prismEffect = card.add(0xB0).readPointer();
-                            if (!prismEffect.isNull()) setActiveFn(prismEffect, isPrism ? 1 : 0, NULL);
+                            if (!prismEffect.isNull()) setActiveFn(prismEffect, showPrism ? 1 : 0, NULL);
                         } catch (ePrism) {}
 
-                        // 3. Configure starLevel (0x78) - for Grade R (4), stars are hidden (badge replaces them)
+                        // 3. Configure starLevel (0x78) - hidden for Grade R (4) and Material Power Up cards
                         try {
                             var starLevel = card.add(0x78).readPointer();
                             if (!starLevel.isNull()) {
                                 var slGo = getGoFn(starLevel, NULL);
-                                if (!slGo.isNull()) setActiveFn(slGo, (gr === 4) ? 0 : 1, NULL);
+                                if (!slGo.isNull()) setActiveFn(slGo, (isMatLarge || gr === 4) ? 0 : 1, NULL);
                             }
-                            setStarVisFn(card, (gr === 4) ? 0 : 1, NULL);
+                            setStarVisFn(card, (isMatLarge || gr === 4) ? 0 : 1, NULL);
                         } catch (eStar) {}
 
-                        // 4. Photo (card + 0x58) -> load high-res member portrait
+                        // 4. Photo (card + 0x58) -> load high-res member portrait (or Power Up card art)
                         var photo = card.add(0x58).readPointer();
                         if (!photo.isNull()) {
                             var photoTex = loadLocalTexture2D("asiudgasg/asodhsg/wadceg/" + cId + "_l.i.bytes") ||
@@ -9486,39 +9601,43 @@ function initIl2Cpp(module) {
                             setPhotoVisFn(card, 1, NULL);
                         }
 
-                        // 5. Tier Frame (card + 0x68) -> load golden R / S / A / B / C frame
+                        // 5. Tier Frame (card + 0x68) -> load authentic Limited Edition or normal R / S / A / B / C frame (hidden for Material cards)
                         var tier = card.add(0x68).readPointer();
                         if (!tier.isNull()) {
-                            var gLetter = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
-                            var tierRelPath = (gr === 0) ? "0c_l.i.bytes" : (gr === 1) ? "0b_l.i.bytes" : ("0_" + gLetter + "_l.i.bytes");
-                            var tierTex = loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/" + tierRelPath) ||
-                                          loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/0_" + gLetter + "_l.i.bytes") ||
-                                          loadLocalTexture2D("asiudgasg/asodhsg/aoeiwhslc/uhex/0" + gLetter + "_l.i.bytes");
-                            if (tierTex && !tierTex.isNull()) {
-                                setTextureFn(tier, tierTex, NULL);
-                                card.add(0x60).writePointer(tierTex);
-                                setEnabledFn(tier, 1, NULL);
-                                // Ensure opaque white color (1, 1, 1, 1)
-                                try {
-                                    tier.add(0x20).writeFloat(1.0);
-                                    tier.add(0x24).writeFloat(1.0);
-                                    tier.add(0x28).writeFloat(1.0);
-                                    tier.add(0x2C).writeFloat(1.0);
-                                } catch (eCol) {}
-                                try { setNativeSizeFn(tier, NULL); } catch (eSnsT) {}
-                                var tierGo = getGoFn(tier, NULL);
-                                if (!tierGo.isNull()) setActiveFn(tierGo, 1, NULL);
-                                setTierVisFn(card, 1, NULL);
-
-                                // Bring tier to front of photo
-                                try {
-                                    var tierTr = getTrFn(tier, NULL);
-                                    if (!tierTr.isNull()) setAsLastSiblingFn(tierTr, NULL);
-                                } catch (eSib) {}
-
-                                log("[🖼️ CARD TIER] Successfully loaded and raised large tier frame " + tierRelPath + " for grade=" + gr + " on card " + card);
+                            if (isMatLarge) {
+                                setEnabledFn(tier, 0, NULL);
+                                var tierGoM = getGoFn(tier, NULL);
+                                if (!tierGoM.isNull()) setActiveFn(tierGoM, 0, NULL);
+                                setTierVisFn(card, 0, NULL);
                             } else {
-                                log("[⚠️ CARD TIER] Could not load large tier frame " + tierRelPath);
+                                var tierRelPath = resolveLargeCardTierRelPath(cId, gr);
+                                var tierTex = loadLargeCardTierTexture(cId, gr);
+                                if (tierTex && !tierTex.isNull()) {
+                                    setTextureFn(tier, tierTex, NULL);
+                                    card.add(0x60).writePointer(tierTex);
+                                    setEnabledFn(tier, 1, NULL);
+                                    // Ensure opaque white color (1, 1, 1, 1)
+                                    try {
+                                        tier.add(0x20).writeFloat(1.0);
+                                        tier.add(0x24).writeFloat(1.0);
+                                        tier.add(0x28).writeFloat(1.0);
+                                        tier.add(0x2C).writeFloat(1.0);
+                                    } catch (eCol) {}
+                                    try { setNativeSizeFn(tier, NULL); } catch (eSnsT) {}
+                                    var tierGo = getGoFn(tier, NULL);
+                                    if (!tierGo.isNull()) setActiveFn(tierGo, 1, NULL);
+                                    setTierVisFn(card, 1, NULL);
+
+                                    // Bring tier to front of photo
+                                    try {
+                                        var tierTr = getTrFn(tier, NULL);
+                                        if (!tierTr.isNull()) setAsLastSiblingFn(tierTr, NULL);
+                                    } catch (eSib) {}
+
+                                    log("[🖼️ CARD TIER] Loaded large tier frame " + tierRelPath + " for cId=" + cId + ", grade=" + gr + " on card " + card);
+                                } else {
+                                    log("[⚠️ CARD TIER] Could not load large tier frame " + tierRelPath);
+                                }
                             }
                         }
 
@@ -9546,8 +9665,9 @@ function initIl2Cpp(module) {
                             if (!numLevel.isNull()) {
                                 var nlGo = getGoFn(numLevel, NULL);
                                 if (!nlGo.isNull()) {
-                                    setActiveFn(nlGo, (gr === 4) ? 1 : 0, NULL);
-                                    if (gr === 4) {
+                                    var showNumLvl = (!isMatLarge && gr === 4);
+                                    setActiveFn(nlGo, showNumLvl ? 1 : 0, NULL);
+                                    if (showNumLvl) {
                                         var nlTr = getTrFn(numLevel, NULL);
                                         if (!nlTr.isNull()) setAsLastSiblingFn(nlTr, NULL);
                                     }
@@ -9558,8 +9678,9 @@ function initIl2Cpp(module) {
                             if (!starLevel.isNull()) {
                                 var slGo = getGoFn(starLevel, NULL);
                                 if (!slGo.isNull()) {
-                                    setActiveFn(slGo, (gr === 4) ? 0 : 1, NULL);
-                                    if (gr < 4) {
+                                    var showStarLvl = (!isMatLarge && gr < 4);
+                                    setActiveFn(slGo, showStarLvl ? 1 : 0, NULL);
+                                    if (showStarLvl) {
                                         var slTr = getTrFn(starLevel, NULL);
                                         if (!slTr.isNull()) setAsLastSiblingFn(slTr, NULL);
                                         if (!starSprites.isNull()) {
@@ -10629,15 +10750,16 @@ function initIl2Cpp(module) {
                             }
                         }
 
-                        // Step 5: Update cardCountText (cardView+0x38) to display "<count> / 200"
+                        // Step 5: Update cardCountText (cardView+0x38) to display "<totalOwned> / <maxInven>"
                         try {
                             var cardCountText = cardView.add(0x38).readPointer();
                             if (!cardCountText.isNull()) {
                                 var profCar = loadPlayerProfile();
                                 var maxInvenCar = (profCar && profCar.cardInvenMax) ? profCar.cardInvenMax : 200;
+                                var totalOwnedCar = (profCar && Array.isArray(profCar.inventoryCards)) ? profCar.inventoryCards.length : (loonaCardItems ? loonaCardItems.length : filteredItems.length);
                                 var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
-                                setTextFn(cardCountText, createIl2CppString(filteredItems.length + " / " + maxInvenCar), NULL);
-                                log("[✅ CAROUSEL] Updated cardCountText to: " + filteredItems.length + " / " + maxInvenCar);
+                                setTextFn(cardCountText, createIl2CppString(totalOwnedCar + " / " + maxInvenCar), NULL);
+                                log("[✅ CAROUSEL] Updated cardCountText to: " + totalOwnedCar + " / " + maxInvenCar);
                             }
                         } catch (eCct) {
                             log("[-] Error updating cardCountText: " + eCct.message);
@@ -11116,6 +11238,13 @@ function initIl2Cpp(module) {
                             var lA = rawA.add(0x1C).readS16();
                             var lB = rawB.add(0x1C).readS16();
 
+                            if (offlineFilterMaterial) {
+                                var isMatA = isPowerUpMaterialCard(cIdA);
+                                var isMatB = isPowerUpMaterialCard(cIdB);
+                                if (isMatA !== isMatB) return isMatA ? -1 : 1;
+                                if (isMatA && isMatB) return cIdA - cIdB;
+                            }
+
                             if (matSortMode === 2) {
                                 if (objIdA.compare(objIdB) !== 0) return objIdB.compare(objIdA);
                                 return cIdA - cIdB;
@@ -11193,9 +11322,12 @@ function initIl2Cpp(module) {
                                 }
                                 var cardCountText = cardView.add(0x38).readPointer();
                                 if (!cardCountText.isNull()) {
+                                    var profMatCnt = loadPlayerProfile();
+                                    var maxInvenMat = (profMatCnt && profMatCnt.cardInvenMax) ? profMatCnt.cardInvenMax : 200;
+                                    var totalOwnedMat = (profMatCnt && Array.isArray(profMatCnt.inventoryCards)) ? profMatCnt.inventoryCards.length : loonaCardItems.length;
                                     var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
-                                    setTextFn(cardCountText, createIl2CppString(eligible.length + " / 200"), NULL);
-                                    log("[📊 CARD COUNT] Updated intensify count text to: " + eligible.length + " / 200");
+                                    setTextFn(cardCountText, createIl2CppString(totalOwnedMat + " / " + maxInvenMat), NULL);
+                                    log("[📊 CARD COUNT] Updated intensify count text to: " + totalOwnedMat + " / " + maxInvenMat + " (eligible materials=" + eligible.length + ")");
                                 }
                             }
                         }
@@ -11339,7 +11471,7 @@ function initIl2Cpp(module) {
                                 var lvl = raw.add(0x1C).readS16();
                                 var isMatPrism = (raw.add(0x2A).readU8() === 1);
 
-                                var info = getIntensifyPriceAndRate(tGrade, tLvl, gr, lvl);
+                                var info = getIntensifyPriceAndRate(tGrade, tLvl, gr, lvl, cId);
                                 totalPrice += info.price;
                                 var singleRate = Math.min(100.0, Math.max(0.0, info.rate)) / 100.0;
                                 failureProbProduct *= (1.0 - singleRate);
@@ -11430,12 +11562,17 @@ function initIl2Cpp(module) {
                                     try {
                                         var afGo = getGameObjectFn(artistFlowName, NULL);
                                         if (!afGo.isNull()) setActiveFn(afGo, 1, NULL);
-                                        var cMeta = getCardMetadata(cId);
-                                        var mAId = (cMeta && cMeta.artistID) ? cMeta.artistID : 0;
-                                        var mArtistMeta = (mAId > 0) ? getArtistMetadata(mAId) : null;
-                                        var mArtistName = (mArtistMeta && mArtistMeta.name && mArtistMeta.name !== ("Artist " + mAId))
-                                            ? mArtistMeta.name
-                                            : (artistNamesMap[mAId] || "LOONA");
+                                        var mArtistName = "";
+                                        if (isPowerUpMaterialCard(cId)) {
+                                            mArtistName = Math.round(getPowerUpMaterialRate(cId)) + "% Power Up";
+                                        } else {
+                                            var cMeta = getCardMetadata(cId);
+                                            var mAId = (cMeta && cMeta.artistID) ? cMeta.artistID : 0;
+                                            var mArtistMeta = (mAId > 0) ? getArtistMetadata(mAId) : null;
+                                            mArtistName = (mArtistMeta && mArtistMeta.name && mArtistMeta.name !== ("Artist " + mAId))
+                                                ? mArtistMeta.name
+                                                : (artistNamesMap[mAId] || "LOONA");
+                                        }
                                         setFlowTextFn(artistFlowName, createIl2CppString(mArtistName), NULL);
                                     } catch (eAf) {}
                                 }
@@ -11757,9 +11894,11 @@ function initIl2Cpp(module) {
                                 var gr = raw.add(0x24).readS32();
                                 var lvl = raw.add(0x1C).readS16();
                                 var cId = raw.add(0x20).readS32();
+                                // Never auto-burn Power Up Material Cards (30001..30005) via Recommended Material
+                                if (isPowerUpMaterialCard(cId)) continue;
                                 var cMeta = getCardMetadata(cId);
                                 var art = cMeta ? cMeta.artistID : 0;
-                                var rateInfo = getIntensifyPriceAndRate(targetGrade, targetLevel, gr, lvl);
+                                var rateInfo = getIntensifyPriceAndRate(targetGrade, targetLevel, gr, lvl, cId);
                                 if (rateInfo.disabled) continue;
 
                                 // Ensure valid IntensifyCode and Card backing field
@@ -12909,9 +13048,17 @@ function initIl2Cpp(module) {
                         } catch (e) { return 0; }
                     }, "bool", ["pointer"])));
 
-                    // get_IsMaterialCard (0xB55F08) -> false for regular idol cards
+                    // get_IsMaterialCard (0xB55F08) -> true for Power Up Cards (30001..30005), false for regular idol cards
                     try {
                         Interceptor.replace(baseAddr.add(0xB55F08), keepCb(new NativeCallback(function(thisPtr) {
+                            if (!thisPtr || thisPtr.isNull()) return 0;
+                            try {
+                                var raw = thisPtr.add(0x10).readPointer();
+                                if (raw && !raw.isNull()) {
+                                    var cId = raw.add(0x20).readS32();
+                                    return isPowerUpMaterialCard(cId) ? 1 : 0;
+                                }
+                            } catch (eImcR) {}
                             return 0;
                         }, "bool", ["pointer"])));
                         log("[+] Interceptor.replace installed on CardItem.get_IsMaterialCard (0xB55F08)!");
@@ -19550,7 +19697,7 @@ function initIl2Cpp(module) {
                     if (currentGrade < 4 && currentLvl >= 5 && materials.length > 0) {
                         var upMat = materials[0];
                         var upBeforeStats = getCardBaseStats(currentGrade, currentLvl, isPrism);
-                        var upInfo = getIntensifyPriceAndRate(currentGrade, currentLvl, upMat.grade, upMat.level);
+                        var upInfo = getIntensifyPriceAndRate(currentGrade, currentLvl, upMat.grade, upMat.level, upMat.cardId);
                         totalCost += upInfo.price;
                         var prevGrade = currentGrade;
                         var prevLvl = currentLvl;
@@ -19575,7 +19722,7 @@ function initIl2Cpp(module) {
                             var stepBeforeStats = getCardBaseStats(currentGrade, currentLvl, isPrism);
                             var stepGradeBefore = currentGrade;
                             var stepLvlBefore = currentLvl;
-                            var info = getIntensifyPriceAndRate(currentGrade, currentLvl, m.grade, m.level);
+                            var info = getIntensifyPriceAndRate(currentGrade, currentLvl, m.grade, m.level, m.cardId);
                             totalCost += info.price;
 
                             var isSuccess = false;
@@ -21407,7 +21554,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 if (stC && stC.material) {
                                     var bGrC = (stC.before && stC.before.grade !== undefined) ? stC.before.grade : 0;
                                     var bLvlC = (stC.before && stC.before.level !== undefined) ? stC.before.level : 1;
-                                    var cInfo = getIntensifyPriceAndRate(bGrC, bLvlC, stC.material.grade, stC.material.level);
+                                    var cInfo = getIntensifyPriceAndRate(bGrC, bLvlC, stC.material.grade, stC.material.level, stC.material.cardId);
                                     if (cInfo && cInfo.price) plannedCost += cInfo.price;
                                 }
                             }
@@ -21637,7 +21784,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         st.isSuccess = (s > 0);
                                     } else {
                                         var roll = Math.random() * 100.0;
-                                        var info = getIntensifyPriceAndRate(curGrade, curLevel, st.material.grade, st.material.level);
+                                        var info = getIntensifyPriceAndRate(curGrade, curLevel, st.material.grade, st.material.level, st.material.cardId);
                                         st.isSuccess = (roll < info.rate);
                                     }
 
@@ -22291,7 +22438,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                                         var len = fpPtr.add(0x10).readS32();
                                                         if (len > 0) {
                                                             var str = fpPtr.add(0x14).readUtf16String(len);
-                                                            var m = str.match(/(\d+)/);
+                                                            var m = str.match(/\/(\d+)_[ls]\.i\.bytes/i) || str.match(/(\d+)_[ls]/i);
                                                             if (m) cId = parseInt(m[1], 10);
                                                         }
                                                     }
@@ -22371,7 +22518,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                                         var len = fpPtr.add(0x10).readS32();
                                                         if (len > 0) {
                                                             var str = fpPtr.add(0x14).readUtf16String(len);
-                                                            var m = str.match(/(\d+)/);
+                                                            var m = str.match(/\/(\d+)_[ls]\.i\.bytes/i) || str.match(/(\d+)_[ls]/i);
                                                             if (m) cId = parseInt(m[1], 10);
                                                         }
                                                     }
