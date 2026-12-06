@@ -4096,8 +4096,59 @@ function initIl2Cpp(module) {
                     "bg4.i.bytes.png",
                     "bg5.i.bytes.png",
                     "bg6.i.bytes.png",
-                    "bg7.i.bytes.png"
+                    "bg7.i.bytes.png",
+                    "bg8.i.bytes.png"
                 ];
+
+                function getAvailableTitleBgFiles() {
+                    var seen = {};
+                    var discovered = [];
+                    var scanDirs = [
+                        "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/kswoks",
+                        "/sdcard/kswoks"
+                    ];
+                    try {
+                        var getFilesMethod = findMethod("mscorlib", "System.IO", "Directory", "GetFiles", 1);
+                        if (getFilesMethod && !getFilesMethod.isNull()) {
+                            var args1 = Memory.alloc(Process.pointerSize);
+                            var exc = Memory.alloc(Process.pointerSize);
+                            for (var d = 0; d < scanDirs.length; d++) {
+                                args1.writePointer(createIl2CppString(scanDirs[d]));
+                                exc.writePointer(NULL);
+                                var arrObj = il2cpp_runtime_invoke(getFilesMethod, NULL, args1, exc);
+                                if (!arrObj || arrObj.isNull()) continue;
+                                var arrLen = arrObj.add(0x18).readS32();
+                                if (arrLen <= 0 || arrLen > 256) continue;
+                                for (var i = 0; i < arrLen; i++) {
+                                    var strPtr = arrObj.add(0x20 + i * Process.pointerSize).readPointer();
+                                    if (!strPtr || strPtr.isNull()) continue;
+                                    var fullPath = readIl2CppString(strPtr);
+                                    if (!fullPath) continue;
+                                    var slashIdx = fullPath.lastIndexOf("/");
+                                    var fname = (slashIdx >= 0) ? fullPath.substring(slashIdx + 1) : fullPath;
+                                    if (!fname || fname.charAt(0) === ".") continue;
+                                    if (!/^bg\d+\.i\.bytes(\.png)?$/i.test(fname)) continue;
+                                    var canonical = fname.endsWith(".png") ? fname : (fname + ".png");
+                                    if (!seen[canonical]) {
+                                        seen[canonical] = true;
+                                        discovered.push(canonical);
+                                    }
+                                }
+                            }
+                        }
+                    } catch (eScanBg) {
+                        log("[-] Title bg scan fallback to officialBgFiles: " + eScanBg.message);
+                    }
+                    if (discovered.length > 0) {
+                        discovered.sort(function (a, b) {
+                            var na = parseInt(a.replace(/\D+/g, ""), 10) || 0;
+                            var nb = parseInt(b.replace(/\D+/g, ""), 10) || 0;
+                            return na - nb;
+                        });
+                        return discovered;
+                    }
+                    return officialBgFiles;
+                }
 
                 // =========================================================================
                 // 🎬 Background Video Reproduction Engine (main_24.webm authentic loop)
@@ -4514,12 +4565,13 @@ function initIl2Cpp(module) {
                                 selectedFileName = cachedTitleFileName;
                                 log("[🎨 TITLE BACKGROUND] Reusing cached background: " + selectedFileName);
                             } else {
-                                var randIdx = Math.floor(Math.random() * officialBgFiles.length);
-                                selectedFileName = officialBgFiles[randIdx];
+                                var bgCandidates = getAvailableTitleBgFiles();
+                                var randIdx = Math.floor(Math.random() * bgCandidates.length);
+                                selectedFileName = bgCandidates[randIdx];
                                 var primaryPath = "/sdcard/kswoks/" + selectedFileName;
                                 var altPath = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/kswoks/" + selectedFileName;
                                 var altNoPngPath = altPath.replace(/\.i\.bytes\.png$/, ".i.bytes");
-                                log("[🎲 RANDOM TITLE BACKGROUND] Selected index " + randIdx + ": " + selectedFileName);
+                                log("[🎲 RANDOM TITLE BACKGROUND] Selected index " + randIdx + "/" + bgCandidates.length + ": " + selectedFileName);
 
                                 var readAllBytesMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllBytes", 1);
                                 var pathStr = createIl2CppString(primaryPath);

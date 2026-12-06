@@ -19,6 +19,7 @@ DIRS_TO_SYNC = [
     "agewfcbxhaa",
     "foewghkc",
     "xcvzbnsdosi",
+    "kswoks",
 ]
 
 def main():

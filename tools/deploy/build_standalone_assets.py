@@ -34,7 +34,7 @@ ACTIVE_ASODHSG_DIRS = [
     ("weoihxd", None),       # Lobby wallpapers (_l, _s)
     ("aoeiwhslc", None),     # Card frames, stars, tier overlays (uhex/)
     ("hcxjx", None),         # In-game song backgrounds
-    ("kswoks", None),        # Title screen backgrounds (bg0..bg7)
+    ("kswoks", None),        # Title screen backgrounds (bg0..bg8+)
     ("halwuiefjs", None),    # User profile avatars
     ("bhfbfhbf", None),      # Collection & UI reward item icons
     ("foewghkc", None),      # Large group emblems
@@ -44,6 +44,21 @@ ACTIVE_ASODHSG_DIRS = [
     ("uhg", None),           # Prism card overlays
     ("vhydigygvd", None),    # Card artist name text images
     ("xcvzbnsdosi", ("22001", "22002", "22003")),  # Only Chuu active extra profile icons
+    # Offline Shop active directories (excludes ~224 MB defunct live-service promos in wehgswoi/tyhjnvftyg & trfvgytrf)
+    ("wehgswoi/wadceg", None),        # Card Packs (Normal/Premium 5/10/30)
+    ("wehgswoi/ewsxvccewfd", None),   # Rhythm Points packs & tab backdrop
+    ("wehgswoi/hnu", None),           # Headphones packs & tab backdrop
+    ("wehgswoi/jklfds", None),        # Card Pack tab backdrop
+    ("wehgswoi/mnmcnxmnmnjfh", None), # Inventory Slot +20 & tab backdrop
+    ("wehgswoi/oihweg", None),        # Store product icons
+    ("wehgswoi/uybhjsdhsvb", None),   # Special items (Theme Exchanger, Power Up Cards, Selectors)
+    ("wehgswoi/zjhxcvasd", None),     # Diamonds packs & tab backdrop
+    ("wehgswoi/hufevcz", None),       # Recommended main shop banners
+    ("yhntgb", None),                 # Artist Pack shop cards
+    ("iuygbcoq", None),               # Artist Pack detail popups
+    ("plqaplqdkqpk", None),           # Card Selector R/S/A icons
+    ("qywuqhquh", None),              # UI / Shop / Gift icons
+    ("iuhfdsxckjcxn", None),          # Special Diamond shop banners
 ]
 
 # Complete active directories relative to app/src/files/
