@@ -43,6 +43,9 @@ screenshot*.png
 .agents/**/.history/
 .agents/**/scratch/
 .agents/**/*.tmp
+.agents/skills/taste-skill/assets/
+.hallmark/
+.taste-skill/
 
 # --------------------------------------------------------------------
 # 2. Android & Gradle Build System

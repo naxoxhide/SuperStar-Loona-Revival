@@ -99,6 +99,14 @@ def main():
     shutil.copyfile(os.path.join(TEMPLATE_DIR, "viewer.css"), os.path.join(VIEWER_ASSETS_DIR, "viewer.css"))
     shutil.copyfile(os.path.join(TEMPLATE_DIR, "viewer.js"), os.path.join(VIEWER_ASSETS_DIR, "viewer.js"))
 
+    for sub in ("fonts", "backdrops"):
+        src_sub = os.path.join(TEMPLATE_DIR, sub)
+        dst_sub = os.path.join(VIEWER_ASSETS_DIR, sub)
+        if os.path.isdir(src_sub):
+            if os.path.exists(dst_sub):
+                shutil.rmtree(dst_sub)
+            shutil.copytree(src_sub, dst_sub)
+
     data_js_path = os.path.join(VIEWER_ASSETS_DIR, "catalog_data.js")
     json_embedded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     with open(data_js_path, "w", encoding="utf-8") as f:
@@ -107,7 +115,7 @@ def main():
         f.write(";\n")
 
     print(f"  -> Generado {VIEWER_HTML}")
-    print(f"  -> Generado {VIEWER_ASSETS_DIR}/{{viewer.css, viewer.js, catalog_data.js}}")
+    print(f"  -> Generado {VIEWER_ASSETS_DIR}/{{viewer.css, viewer.js, catalog_data.js, fonts/, backdrops/}}")
 
 if __name__ == "__main__":
     main()

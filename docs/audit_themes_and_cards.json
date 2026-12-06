@@ -24,6 +24,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 1001,
@@ -1605,6 +1612,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/4c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/4b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -3188,6 +3202,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/9c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/9b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 1045,
@@ -4769,6 +4790,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/25c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/25b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -6352,6 +6380,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/40c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/40b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 1089,
@@ -7933,6 +7968,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -9516,6 +9558,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/49c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/49b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 1133,
@@ -11098,6 +11147,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/66c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/66b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 1155,
@@ -12679,6 +12735,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/67c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/67b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -14271,6 +14334,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 2001,
@@ -15852,6 +15922,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/12c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/12b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -17435,6 +17512,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/19c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/19b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 2045,
@@ -19016,6 +19100,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/28c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/28b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -20599,6 +20690,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/37c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/37b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 2089,
@@ -22181,6 +22279,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 2111,
@@ -23762,6 +23867,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/68c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/68b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -25354,6 +25466,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 3001,
@@ -26793,6 +26912,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -28234,6 +28360,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/10c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/10b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 3041,
@@ -29673,6 +29806,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/20c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/20b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -31114,6 +31254,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/27c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/27b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 3081,
@@ -32553,6 +32700,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/36c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/36b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -33994,6 +34148,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/44c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/44b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 3121,
@@ -35433,6 +35594,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/53c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/53b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -36883,6 +37051,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 4001,
@@ -38322,6 +38497,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/3c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/3b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -39763,6 +39945,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/7c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/7b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 4041,
@@ -41202,6 +41391,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/11c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/11b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -42643,6 +42839,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/16c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/16b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 4081,
@@ -44082,6 +44285,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/23c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/23b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -45523,6 +45733,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/31c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/31b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 4121,
@@ -46962,6 +47179,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -48403,6 +48627,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/41c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/41b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 4161,
@@ -49842,6 +50073,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/46c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/46b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -51283,6 +51521,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/62c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/62b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 4201,
@@ -52722,6 +52967,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/65c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/65b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -54171,6 +54423,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -55754,6 +56013,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/2c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/2b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 5023,
@@ -57335,6 +57601,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/6c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/6b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -58918,6 +59191,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/8c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/8b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 5067,
@@ -60499,6 +60779,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/14c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/14b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -62082,6 +62369,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/21c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/21b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 5111,
@@ -63663,6 +63957,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/38c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/38b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -65246,6 +65547,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/45c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/45b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 5155,
@@ -66828,6 +67136,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/47c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/47b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 5177,
@@ -68409,6 +68724,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/48c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/48b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -70001,6 +70323,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 6001,
@@ -71582,6 +71911,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/1c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/1b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -73165,6 +73501,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 6045,
@@ -74746,6 +75089,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/5c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/5b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -76329,6 +76679,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/15c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/15b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 6089,
@@ -77910,6 +78267,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -79493,6 +79857,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/26c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/26b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 6133,
@@ -81074,6 +81445,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/39c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/39b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -82657,6 +83035,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 6177,
@@ -84238,6 +84623,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/52c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/52b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -85830,6 +86222,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 7001,
@@ -86276,6 +86675,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/50c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/50b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 7007,
@@ -86721,6 +87127,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/51c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/51b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -87177,6 +87590,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 8001,
@@ -87623,6 +88043,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/54c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/54b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 8007,
@@ -88068,6 +88495,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/55c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/55b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -88524,6 +88958,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 9001,
@@ -88970,6 +89411,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/42c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/42b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 9007,
@@ -89415,6 +89863,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/43c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/43b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -89871,6 +90326,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 10001,
@@ -90317,6 +90779,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/56c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/56b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 10007,
@@ -90762,6 +91231,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/57c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/57b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -91218,6 +91694,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 11001,
@@ -91664,6 +92147,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/63c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/63b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 11007,
@@ -92109,6 +92599,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/64c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/64b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -92565,6 +93062,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 12001,
@@ -93011,6 +93515,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/17c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/17b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 12007,
@@ -93456,6 +93967,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/18c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/18b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -93912,6 +94430,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 13001,
@@ -94358,6 +94883,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/34c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/34b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 13007,
@@ -94803,6 +95335,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/35c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/35b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -95259,6 +95798,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 14001,
@@ -95705,6 +96251,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/32c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/32b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 14007,
@@ -96150,6 +96703,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/33c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/33b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -96606,6 +97166,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 15001,
@@ -97052,6 +97619,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/29c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/29b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 15007,
@@ -97497,6 +98071,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/30c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/30b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -97953,6 +98534,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 16001,
@@ -98399,6 +98987,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/60c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/60b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 16007,
@@ -98844,6 +99439,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/61c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/61b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -99300,6 +99902,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 17001,
@@ -99746,6 +100355,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/58c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/58b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 17007,
@@ -100191,6 +100807,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/59c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/59b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -100646,6 +101269,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -101235,6 +101865,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/22c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/22b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 18009,
@@ -101822,6 +102459,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -102420,6 +103064,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 19001,
@@ -103008,6 +103659,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/24c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/24b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 19009,
@@ -103595,6 +104253,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -104193,6 +104858,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 20001,
@@ -104638,6 +105310,13 @@
             "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_a_s.i.bytes.png",
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/13c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/13b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_r_l.i.bytes.png"
           },
           "cards": [
             {
@@ -105094,6 +105773,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 21001,
@@ -105540,6 +106226,13 @@
             "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
             "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
           },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
           "cards": [
             {
               "cardCode": 21007,
@@ -105970,17 +106663,479 @@
           ]
         }
       ]
+    },
+    "22001": {
+      "code": 22001,
+      "name": "Chuu",
+      "analyticsData": "Chuu",
+      "equipableSlot": 3,
+      "emblem_path": "asiudgasg/asodhsg/aweoijs/22001.i.bytes.png",
+      "themes": [
+        {
+          "code": 22001,
+          "name": "Chuu",
+          "analyticsData": "Chuu_Chuu",
+          "isLimited": false,
+          "limitedType": 0,
+          "themeTypeCode": 0,
+          "cardbookMarkCode": "[904]",
+          "logoSmallPath": "asiudgasg/asodhsg/agewfcbxhaa/22001_s.i.bytes.png",
+          "logoLargePath": "asiudgasg/asodhsg/agewfcbxhaa/22001_l.i.bytes.png",
+          "themeTypeFrames": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_c_s.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_s.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes.png"
+          },
+          "themeTypeFramesLarge": {
+            "gradeC": "asiudgasg/asodhsg/aoeiwhslc/uhex/0c_l.i.bytes.png",
+            "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_l.i.bytes.png",
+            "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_l.i.bytes.png",
+            "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png",
+            "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_l.i.bytes.png"
+          },
+          "cards": [
+            {
+              "cardCode": 22001,
+              "artistCode": 22001,
+              "artistName": "Chuu",
+              "type": 0,
+              "typeName": "Normal",
+              "equipped": {
+                "small": {
+                  "path": "asiudgasg/asodhsg/wadceg/22001_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "Equipada (S) / Miniatura Grid Inventario & CardBook obtenido"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/wadceg/22001_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "isUpscaledFallback": false,
+                  "usage": "Equipada (L) / Pedestal Inventario, CardDetailView, In-Game"
+                }
+              },
+              "unequipped": {
+                "sourceType": "theme_cdn",
+                "targetCode": 22001,
+                "small": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22001_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "No Equipada (S) / Slot Vacío Miniatura (cardEmpty / artistEmpty)"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22001_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "usage": "No Equipada (L) / Slot Vacío Pedestal (cardEmpty / artistEmpty)"
+                }
+              },
+              "smallImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22001_s.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  85,
+                  120
+                ],
+                "usage": "Equipada (S)"
+              },
+              "largeImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22001_l.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  226,
+                  318
+                ],
+                "isUpscaledFallback": false,
+                "usage": "Equipada (L)"
+              },
+              "rawCdnUrlSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_s_chuu_v.png?v=22083001",
+              "rawCdnUrlLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_l_chuu_v.png?v=22083001"
+            },
+            {
+              "cardCode": 22004,
+              "artistCode": 22001,
+              "artistName": "Chuu",
+              "type": 1,
+              "typeName": "Prism",
+              "equipped": {
+                "small": {
+                  "path": "asiudgasg/asodhsg/wadceg/22004_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "Equipada (S) / Miniatura Grid Inventario & CardBook obtenido"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/wadceg/22004_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "isUpscaledFallback": false,
+                  "usage": "Equipada (L) / Pedestal Inventario, CardDetailView, In-Game"
+                }
+              },
+              "unequipped": {
+                "sourceType": "theme_cdn",
+                "targetCode": 22001,
+                "small": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22001_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "No Equipada (S) / Slot Vacío Miniatura (cardEmpty / artistEmpty)"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22001_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "usage": "No Equipada (L) / Slot Vacío Pedestal (cardEmpty / artistEmpty)"
+                }
+              },
+              "smallImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22004_s.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  85,
+                  120
+                ],
+                "usage": "Equipada (S)"
+              },
+              "largeImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22004_l.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  226,
+                  318
+                ],
+                "isUpscaledFallback": false,
+                "usage": "Equipada (L)"
+              },
+              "rawCdnUrlSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_s_chuu_v_p.png?v=22083001",
+              "rawCdnUrlLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_l_chuu_v_p.png?v=22083001"
+            },
+            {
+              "cardCode": 22002,
+              "artistCode": 22002,
+              "artistName": "Chuu",
+              "type": 0,
+              "typeName": "Normal",
+              "equipped": {
+                "small": {
+                  "path": "asiudgasg/asodhsg/wadceg/22002_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "Equipada (S) / Miniatura Grid Inventario & CardBook obtenido"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/wadceg/22002_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "isUpscaledFallback": false,
+                  "usage": "Equipada (L) / Pedestal Inventario, CardDetailView, In-Game"
+                }
+              },
+              "unequipped": {
+                "sourceType": "theme_cdn",
+                "targetCode": 22002,
+                "small": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22002_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "No Equipada (S) / Slot Vacío Miniatura (cardEmpty / artistEmpty)"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22002_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "usage": "No Equipada (L) / Slot Vacío Pedestal (cardEmpty / artistEmpty)"
+                }
+              },
+              "smallImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22002_s.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  85,
+                  120
+                ],
+                "usage": "Equipada (S)"
+              },
+              "largeImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22002_l.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  226,
+                  318
+                ],
+                "isUpscaledFallback": false,
+                "usage": "Equipada (L)"
+              },
+              "rawCdnUrlSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_s_chuu_d.png?v=22083001",
+              "rawCdnUrlLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_l_chuu_d.png?v=22083001"
+            },
+            {
+              "cardCode": 22005,
+              "artistCode": 22002,
+              "artistName": "Chuu",
+              "type": 1,
+              "typeName": "Prism",
+              "equipped": {
+                "small": {
+                  "path": "asiudgasg/asodhsg/wadceg/22005_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "Equipada (S) / Miniatura Grid Inventario & CardBook obtenido"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/wadceg/22005_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "isUpscaledFallback": false,
+                  "usage": "Equipada (L) / Pedestal Inventario, CardDetailView, In-Game"
+                }
+              },
+              "unequipped": {
+                "sourceType": "theme_cdn",
+                "targetCode": 22002,
+                "small": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22002_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "No Equipada (S) / Slot Vacío Miniatura (cardEmpty / artistEmpty)"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22002_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "usage": "No Equipada (L) / Slot Vacío Pedestal (cardEmpty / artistEmpty)"
+                }
+              },
+              "smallImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22005_s.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  85,
+                  120
+                ],
+                "usage": "Equipada (S)"
+              },
+              "largeImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22005_l.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  226,
+                  318
+                ],
+                "isUpscaledFallback": false,
+                "usage": "Equipada (L)"
+              },
+              "rawCdnUrlSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_s_chuu_d_p.png?v=22083001",
+              "rawCdnUrlLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_l_chuu_d_p.png?v=22083001"
+            },
+            {
+              "cardCode": 22003,
+              "artistCode": 22003,
+              "artistName": "Chuu",
+              "type": 0,
+              "typeName": "Normal",
+              "equipped": {
+                "small": {
+                  "path": "asiudgasg/asodhsg/wadceg/22003_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "Equipada (S) / Miniatura Grid Inventario & CardBook obtenido"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/wadceg/22003_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "isUpscaledFallback": false,
+                  "usage": "Equipada (L) / Pedestal Inventario, CardDetailView, In-Game"
+                }
+              },
+              "unequipped": {
+                "sourceType": "theme_cdn",
+                "targetCode": 22003,
+                "small": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22003_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "No Equipada (S) / Slot Vacío Miniatura (cardEmpty / artistEmpty)"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22003_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "usage": "No Equipada (L) / Slot Vacío Pedestal (cardEmpty / artistEmpty)"
+                }
+              },
+              "smallImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22003_s.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  85,
+                  120
+                ],
+                "usage": "Equipada (S)"
+              },
+              "largeImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22003_l.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  226,
+                  318
+                ],
+                "isUpscaledFallback": false,
+                "usage": "Equipada (L)"
+              },
+              "rawCdnUrlSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_s_chuu_r.png?v=22083001",
+              "rawCdnUrlLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_l_chuu_r.png?v=22083001"
+            },
+            {
+              "cardCode": 22006,
+              "artistCode": 22003,
+              "artistName": "Chuu",
+              "type": 1,
+              "typeName": "Prism",
+              "equipped": {
+                "small": {
+                  "path": "asiudgasg/asodhsg/wadceg/22006_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "Equipada (S) / Miniatura Grid Inventario & CardBook obtenido"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/wadceg/22006_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "isUpscaledFallback": false,
+                  "usage": "Equipada (L) / Pedestal Inventario, CardDetailView, In-Game"
+                }
+              },
+              "unequipped": {
+                "sourceType": "theme_cdn",
+                "targetCode": 22003,
+                "small": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22003_s.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    85,
+                    120
+                  ],
+                  "usage": "No Equipada (S) / Slot Vacío Miniatura (cardEmpty / artistEmpty)"
+                },
+                "large": {
+                  "path": "asiudgasg/asodhsg/sdhgauwehdnu/22003_l.i.bytes.png",
+                  "exists": true,
+                  "dimensions": [
+                    226,
+                    318
+                  ],
+                  "usage": "No Equipada (L) / Slot Vacío Pedestal (cardEmpty / artistEmpty)"
+                }
+              },
+              "smallImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22006_s.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  85,
+                  120
+                ],
+                "usage": "Equipada (S)"
+              },
+              "largeImage": {
+                "path": "asiudgasg/asodhsg/wadceg/22006_l.i.bytes.png",
+                "exists": true,
+                "dimensions": [
+                  226,
+                  318
+                ],
+                "isUpscaledFallback": false,
+                "usage": "Equipada (L)"
+              },
+              "rawCdnUrlSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_s_chuu_r_p.png?v=22083001",
+              "rawCdnUrlLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/card/Chuu/c_l_chuu_r_p.png?v=22083001"
+            }
+          ]
+        }
+      ]
     }
   },
   "summary": {
-    "total_themes": 99,
-    "normal_themes": 31,
+    "total_themes": 100,
+    "normal_themes": 32,
     "limited_themes": 68,
-    "total_cards": 1467,
-    "normal_cards": 731,
-    "prism_cards": 731,
-    "cards_with_small_img": 1462,
-    "cards_with_large_img": 1462,
+    "total_cards": 1473,
+    "normal_cards": 734,
+    "prism_cards": 734,
+    "cards_with_small_img": 1468,
+    "cards_with_large_img": 1468,
     "cards_upscaled_fallback": 0,
     "anomalies": []
   }

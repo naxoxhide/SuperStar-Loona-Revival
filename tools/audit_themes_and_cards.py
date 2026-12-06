@@ -22,7 +22,7 @@ UHEX_DIR = os.path.join(FILES_DIR, "asiudgasg/asodhsg/aoeiwhslc/uhex")
 PLAYABLE_GROUPS = (
     [1001, 2001, 3001, 4001, 5001, 6001]
     + list(range(7001, 18001, 1000))
-    + [18001, 19001, 20001, 21001]
+    + [18001, 19001, 20001, 21001, 22001]
 )
 
 SOLOIST_LE_CARDS = set(range(7013, 7016))
@@ -135,6 +135,12 @@ def main():
         t_logo_s_abs = os.path.join(FILES_DIR, t_logo_s_rel)
         t_logo_l_abs = os.path.join(FILES_DIR, t_logo_l_rel)
 
+        def resolve_uhex(candidates, fallback_name):
+            for fname in candidates:
+                if os.path.exists(os.path.join(UHEX_DIR, fname)):
+                    return f"asiudgasg/asodhsg/aoeiwhslc/uhex/{fname}"
+            return f"asiudgasg/asodhsg/aoeiwhslc/uhex/{fallback_name}"
+
         theme_entry = {
             "code": t_code,
             "name": t_name,
@@ -146,11 +152,18 @@ def main():
             "logoSmallPath": t_logo_s_rel if os.path.exists(t_logo_s_abs) else None,
             "logoLargePath": t_logo_l_rel if os.path.exists(t_logo_l_abs) else None,
             "themeTypeFrames": {
-                "gradeC": f"asiudgasg/asodhsg/aoeiwhslc/uhex/{tt_code}_c_s.i.bytes.png",
-                "gradeB": f"asiudgasg/asodhsg/aoeiwhslc/uhex/{tt_code}b_s.i.bytes.png",
-                "gradeA": f"asiudgasg/asodhsg/aoeiwhslc/uhex/{tt_code}_a_s.i.bytes.png",
-                "gradeS": f"asiudgasg/asodhsg/aoeiwhslc/uhex/{tt_code}_s_s.i.bytes.png",
-                "gradeR": f"asiudgasg/asodhsg/aoeiwhslc/uhex/{tt_code}_r_s.i.bytes.png",
+                "gradeC": resolve_uhex([f"{tt_code}_c_s.i.bytes.png", f"{tt_code}c_s.i.bytes.png"], "0_c_s.i.bytes.png"),
+                "gradeB": resolve_uhex([f"{tt_code}b_s.i.bytes.png", f"{tt_code}_b_s.i.bytes.png"], "0b_s.i.bytes.png"),
+                "gradeA": resolve_uhex([f"{tt_code}_a_s.i.bytes.png", f"{tt_code}a_s.i.bytes.png"], "0_a_s.i.bytes.png"),
+                "gradeS": resolve_uhex([f"{tt_code}_s_s.i.bytes.png", f"{tt_code}s_s.i.bytes.png"], "0_s_s.i.bytes.png"),
+                "gradeR": resolve_uhex([f"{tt_code}_r_s.i.bytes.png", f"{tt_code}r_s.i.bytes.png"], "0_r_s.i.bytes.png"),
+            },
+            "themeTypeFramesLarge": {
+                "gradeC": resolve_uhex([f"{tt_code}c_l.i.bytes.png", f"{tt_code}_c_l.i.bytes.png"], "0c_l.i.bytes.png"),
+                "gradeB": resolve_uhex([f"{tt_code}b_l.i.bytes.png", f"{tt_code}_b_l.i.bytes.png"], "0b_l.i.bytes.png"),
+                "gradeA": resolve_uhex([f"{tt_code}_a_l.i.bytes.png", f"{tt_code}a_l.i.bytes.png"], "0_a_l.i.bytes.png"),
+                "gradeS": resolve_uhex([f"{tt_code}_s_l.i.bytes.png", f"{tt_code}s_l.i.bytes.png"], "0_s_l.i.bytes.png"),
+                "gradeR": resolve_uhex([f"{tt_code}_r_l.i.bytes.png", f"{tt_code}r_l.i.bytes.png"], "0_r_l.i.bytes.png"),
             },
             "cards": []
         }

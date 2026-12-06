@@ -3,81 +3,112 @@
 
     const BASE_FILES_PATH = "../app/src/files/";
     const DATA = window.AUDIT_DATA;
+    if (!DATA || !DATA.groups) {
+        return;
+    }
+
+    const GRADE_LABELS = {
+        gradeC: "C",
+        gradeB: "B",
+        gradeA: "A",
+        gradeS: "S",
+        gradeR: "R"
+    };
+
+    const BACKDROPS = [
+        "hero-ethereal-1.webp",
+        "hero-ethereal-2.webp",
+        "hero-ethereal-3.webp",
+        "hero-ethereal-4.webp"
+    ];
+
+    const MEMBERS = [
+        { name: "HeeJin", token: "--member-heejin" },
+        { name: "HyunJin", token: "--member-hyunjin" },
+        { name: "HaSeul", token: "--member-haseul" },
+        { name: "YeoJin", token: "--member-yeojin" },
+        { name: "ViVi", token: "--member-vivi" },
+        { name: "Kim Lip", token: "--member-kimlip" },
+        { name: "JinSoul", token: "--member-jinsoul" },
+        { name: "Choerry", token: "--member-choerry" },
+        { name: "Yves", token: "--member-yves" },
+        { name: "Chuu", token: "--member-chuu" },
+        { name: "Go Won", token: "--member-gowon" },
+        { name: "Olivia Hye", token: "--member-olivia" }
+    ];
+
+    const state = {
+        group: "ALL",
+        type: "ALL",
+        cardType: "ALL",
+        grade: "gradeS",
+        view: "GALLERY",
+        member: "",
+        q: "",
+        backdropIdx: 0,
+        dialogCtx: null
+    };
 
     const els = {
         statsRibbon: document.getElementById("statsRibbon"),
+        heroShowcase: document.getElementById("heroShowcase"),
+        heroGradeButtons: document.getElementById("heroGradeButtons"),
+        jumpChuuBtn: document.getElementById("jumpChuuBtn"),
+        jumpLimitedBtn: document.getElementById("jumpLimitedBtn"),
+        backdropCycleBtn: document.getElementById("backdropCycleBtn"),
+        backdropLabel: document.getElementById("backdropLabel"),
+        motionToggleBtn: document.getElementById("motionToggleBtn"),
+        motionToggleLabel: document.getElementById("motionToggleLabel"),
+        filterForm: document.getElementById("filterForm"),
         groupSelect: document.getElementById("groupSelect"),
         typeSelect: document.getElementById("typeSelect"),
         cardTypeSelect: document.getElementById("cardTypeSelect"),
+        gradeSelect: document.getElementById("gradeSelect"),
         viewModeSelect: document.getElementById("viewModeSelect"),
         searchInput: document.getElementById("searchInput"),
         resetBtn: document.getElementById("resetBtn"),
-        filterForm: document.getElementById("filterForm"),
+        memberStrip: document.getElementById("memberStrip"),
         resultsSummary: document.getElementById("resultsSummary"),
         catalog: document.getElementById("catalog"),
-        cardTemplate: document.getElementById("cardTileTemplate"),
-        themeToggleBtn: document.getElementById("themeToggleBtn"),
-        themeToggleLabel: document.getElementById("themeToggleLabel"),
-        themeToggleIcon: document.getElementById("themeToggleIcon"),
-        auroraToggleBtn: document.getElementById("auroraToggleBtn"),
-        auroraToggleLabel: document.getElementById("auroraToggleLabel"),
         previewDialog: document.getElementById("previewDialog"),
         previewCloseBtn: document.getElementById("previewCloseBtn"),
         previewDialogTitle: document.getElementById("previewDialogTitle"),
         previewDialogMeta: document.getElementById("previewDialogMeta"),
+        dialogCardStage: document.getElementById("dialogCardStage"),
         previewDialogImg: document.getElementById("previewDialogImg"),
-        previewDialogPath: document.getElementById("previewDialogPath")
+        previewDialogFrame: document.getElementById("previewDialogFrame"),
+        previewDialogPrism: document.getElementById("previewDialogPrism"),
+        dialogVariantTabs: document.getElementById("dialogVariantTabs"),
+        dialogGradeGroup: document.getElementById("dialogGradeGroup"),
+        dialogGradeButtons: document.getElementById("dialogGradeButtons"),
+        dialogSpecs: document.getElementById("dialogSpecs"),
+        previewDialogPath: document.getElementById("previewDialogPath"),
+        copyPathBtn: document.getElementById("copyPathBtn")
     };
 
-    const VALID_TYPES = new Set(["ALL", "LE", "NORMAL"]);
-    const VALID_CARD_TYPES = new Set(["ALL", "0", "1"]);
-    const VALID_VIEWS = new Set(["ALL", "EQUIPPED_ONLY", "EMPTY_ONLY", "LARGE_ONLY"]);
-
-    const NUMBER_FMT = new Intl.NumberFormat("es-CL");
-    let ACTUAL_TOTALS = null;
-
-    function fmt(n) {
-        return NUMBER_FMT.format(Number(n) || 0);
+    function resolveMemberMeta(artistName) {
+        const lower = (artistName || "").toLowerCase();
+        for (let i = 0; i < MEMBERS.length; i++) {
+            if (lower.includes(MEMBERS[i].name.toLowerCase())) {
+                return MEMBERS[i];
+            }
+        }
+        return null;
     }
 
-    function computeActualTotals() {
-        let totalThemes = 0;
-        let normalThemes = 0;
-        let limitedThemes = 0;
-        let totalCards = 0;
-        let normalCards = 0;
-        let prismCards = 0;
-        let equippedReady = 0;
-        let emptyReady = 0;
-
-        Object.keys(DATA.groups).forEach(function (gid) {
-            DATA.groups[gid].themes.forEach(function (t) {
-                totalThemes++;
-                if (t.isLimited) limitedThemes++;
-                else normalThemes++;
-                t.cards.forEach(function (c) {
-                    totalCards++;
-                    if (c.type === 1) prismCards++;
-                    else normalCards++;
-                    if (c.equipped && c.equipped.large && c.equipped.large.exists) equippedReady++;
-                    if (c.unequipped && c.unequipped.large && c.unequipped.large.exists) emptyReady++;
-                });
-            });
+    function getSortedGroups() {
+        return Object.values(DATA.groups).sort(function (a, b) {
+            return Number(a.code) - Number(b.code);
         });
-
-        return {
-            totalThemes: totalThemes,
-            normalThemes: normalThemes,
-            limitedThemes: limitedThemes,
-            totalCards: totalCards,
-            normalCards: normalCards,
-            prismCards: prismCards,
-            equippedReady: equippedReady,
-            emptyReady: emptyReady
-        };
     }
 
-    function createSvgIcon(kind) {
+    function getFramePath(theme, grade, isSmall) {
+        const map = isSmall ? theme.themeTypeFrames : (theme.themeTypeFramesLarge || theme.themeTypeFrames);
+        if (!map) return "";
+        return map[grade] || map.gradeS || "";
+    }
+
+    function makeSvgCheck() {
         const ns = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(ns, "svg");
         svg.setAttribute("viewBox", "0 0 16 16");
@@ -85,650 +116,951 @@
         svg.setAttribute("height", "14");
         svg.setAttribute("fill", "none");
         svg.setAttribute("stroke", "currentColor");
-        svg.setAttribute("stroke-width", "1.5");
+        svg.setAttribute("stroke-width", "1.8");
         svg.setAttribute("aria-hidden", "true");
-
         const path = document.createElementNS(ns, "path");
-        if (kind === "ok") {
-            path.setAttribute("d", "M3.2 8.4l3.1 3.1 6.5-6.8");
-        } else if (kind === "warn") {
-            path.setAttribute("d", "M8 2.4L14 13H2L8 2.4ZM8 6.4v3.2M8 11.4v.2");
-        } else if (kind === "err") {
-            path.setAttribute("d", "M4 4l8 8M12 4l-8 8");
-        } else if (kind === "le") {
-            path.setAttribute("d", "M8 2.2l1.6 3.7 3.9.4-3 2.6.9 3.9L8 10.7 4.6 12.8l.9-3.9-3-2.6 3.9-.4L8 2.2Z");
-        } else if (kind === "prism") {
-            path.setAttribute("d", "M8 2L13.5 8 8 14 2.5 8 8 2Z");
-        }
+        path.setAttribute("d", "M3.2 8.4l3.1 3.1 6.5-6.8");
         svg.appendChild(path);
         return svg;
     }
 
-    /* Authentic 8-phase lunar cycle (New -> Waxing Crescent -> First Quarter -> Waxing Gibbous -> Full -> Waning Gibbous -> Last Quarter -> Waning Crescent) */
-    function createMoonPhaseRow(activeIndex) {
-        const ns = "http://www.w3.org/2000/svg";
-        const wrap = document.createElement("div");
-        wrap.className = "moon-row";
-        wrap.setAttribute("aria-hidden", "true");
-
-        const litPaths = [
-            null,
-            "M8 2 A6 6 0 0 1 8 14 A3.2 6 0 0 0 8 2 Z",
-            "M8 2 A6 6 0 0 1 8 14 L8 2 Z",
-            "M8 2 A6 6 0 0 1 8 14 A3.2 6 0 0 1 8 2 Z",
-            "M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 Z",
-            "M8 2 A6 6 0 0 0 8 14 A3.2 6 0 0 0 8 2 Z",
-            "M8 2 A6 6 0 0 0 8 14 L8 2 Z",
-            "M8 2 A6 6 0 0 0 8 14 A3.2 6 0 0 1 8 2 Z"
-        ];
-        const highlight = activeIndex % litPaths.length;
-
-        litPaths.forEach(function (d, idx) {
-            const svg = document.createElementNS(ns, "svg");
-            const size = idx === highlight ? "18" : "13";
-            svg.setAttribute("viewBox", "0 0 16 16");
-            svg.setAttribute("width", size);
-            svg.setAttribute("height", size);
-            svg.style.opacity = idx === highlight ? "1" : "0.45";
-
-            const ring = document.createElementNS(ns, "circle");
-            ring.setAttribute("cx", "8");
-            ring.setAttribute("cy", "8");
-            ring.setAttribute("r", "6");
-            ring.setAttribute("fill", "none");
-            ring.setAttribute("stroke", "currentColor");
-            ring.setAttribute("stroke-width", idx === highlight ? "1.4" : "1.1");
-            svg.appendChild(ring);
-
-            if (d) {
-                const fillPath = document.createElementNS(ns, "path");
-                fillPath.setAttribute("d", d);
-                fillPath.setAttribute("fill", "currentColor");
-                svg.appendChild(fillPath);
-            }
-            wrap.appendChild(svg);
-        });
-        return wrap;
+    function syncMotionButton() {
+        const paused = document.documentElement.dataset.motion === "paused";
+        els.motionToggleLabel.textContent = paused ? "Activar brillo" : "Pausar brillo";
     }
 
-    function getEffectiveTheme() {
-        const explicit = document.documentElement.dataset.theme;
-        if (explicit === "day" || explicit === "night") return explicit;
-        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "day";
+    function syncBackdropUI() {
+        const current = document.documentElement.dataset.backdrop || BACKDROPS[0];
+        const idx = BACKDROPS.indexOf(current);
+        state.backdropIdx = idx >= 0 ? idx : 0;
+        els.backdropLabel.textContent = "Escena " + (state.backdropIdx + 1) + "/" + BACKDROPS.length;
     }
 
-    function syncThemeButton() {
-        const current = getEffectiveTheme();
-        const nextIsNight = current === "day";
-        els.themeToggleLabel.textContent = nextIsNight ? "Cielo nocturno" : "Cielo de día";
-        els.themeToggleIcon.innerHTML = nextIsNight
-            ? '<path d="M13.8 4.2a6.5 6.5 0 1 0 2 11.6 5.4 5.4 0 1 1-2-11.6Z"/>'
-            : '<circle cx="10" cy="10" r="3.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4"/>';
+    function syncGradeControls() {
+        els.gradeSelect.value = state.grade;
+        const allPills = document.querySelectorAll("#heroGradeButtons .grade-pill");
+        for (let i = 0; i < allPills.length; i++) {
+            const btn = allPills[i];
+            const active = btn.dataset.grade === state.grade;
+            btn.classList.toggle("is-active", active);
+            btn.setAttribute("aria-pressed", active ? "true" : "false");
+        }
     }
 
-    function syncAuroraButton() {
-        const paused = document.documentElement.dataset.aurora === "paused";
-        els.auroraToggleLabel.textContent = paused ? "Activar aurora" : "Pausar aurora";
-    }
-
-    function renderStats() {
-        const t = ACTUAL_TOTALS;
-        const frag = document.createDocumentFragment();
-        const items = [
-            {
-                label: "Temas",
-                value: fmt(t.totalThemes),
-                detail: fmt(t.normalThemes) + " normales · " + fmt(t.limitedThemes) + " LE",
-                cls: ""
-            },
-            {
-                label: "Cartas",
-                value: fmt(t.totalCards),
-                detail: fmt(t.normalCards) + " normales · " + fmt(t.prismCards) + " Prismas",
-                cls: ""
-            },
-            {
-                label: "Equipadas",
-                value: fmt(t.equippedReady),
-                detail: "wadceg",
-                cls: "stat-item--equipped"
-            },
-            {
-                label: "No equipadas",
-                value: fmt(t.emptyReady),
-                detail: "sdhgauwehdnu",
-                cls: "stat-item--empty"
-            }
-        ];
-
-        items.forEach(function (item, idx) {
-            if (idx > 0) {
-                const sep = document.createElement("span");
-                sep.className = "diamond-sep";
-                sep.setAttribute("aria-hidden", "true");
-                sep.textContent = "◇";
-                frag.appendChild(sep);
-            }
-            const div = document.createElement("div");
-            div.className = "stat-item" + (item.cls ? " " + item.cls : "");
-            const dt = document.createElement("dt");
-            dt.textContent = item.label;
-            const dd = document.createElement("dd");
-            dd.textContent = item.value + " ";
-            const detail = document.createElement("span");
-            detail.className = "stat-detail";
-            detail.textContent = "(" + item.detail + ")";
-            dd.appendChild(detail);
-            div.appendChild(dt);
-            div.appendChild(dd);
-            frag.appendChild(div);
-        });
-
-        els.statsRibbon.replaceChildren(frag);
-    }
-
-    function populateGroupSelect() {
-        const groups = DATA.groups;
-        const frag = document.createDocumentFragment();
-        Object.keys(groups)
-            .sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); })
-            .forEach(function (gid) {
-                const g = groups[gid];
-                const opt = document.createElement("option");
-                opt.value = gid;
-                opt.textContent = "Grupo " + gid + " · " + g.name + " (" + g.themes.length + ")";
-                frag.appendChild(opt);
-            });
-        els.groupSelect.appendChild(frag);
-    }
-
-    function readFiltersFromUrl() {
+    function readUrlState() {
         const params = new URLSearchParams(window.location.search);
-        const g = params.get("group") || "ALL";
-        const t = params.get("type") || "ALL";
-        const ct = params.get("cardType") || "ALL";
-        const v = params.get("view") || "ALL";
-        const q = params.get("q") || "";
-
-        els.groupSelect.value = (g === "ALL" || Object.prototype.hasOwnProperty.call(DATA.groups, g)) ? g : "ALL";
-        els.typeSelect.value = VALID_TYPES.has(t) ? t : "ALL";
-        els.cardTypeSelect.value = VALID_CARD_TYPES.has(ct) ? ct : "ALL";
-        els.viewModeSelect.value = VALID_VIEWS.has(v) ? v : "ALL";
-        els.searchInput.value = q;
+        const g = params.get("group");
+        if (g && (g === "ALL" || DATA.groups[g])) state.group = g;
+        const t = params.get("type");
+        if (t === "ALL" || t === "LE" || t === "NORMAL") state.type = t;
+        const ct = params.get("cardType");
+        if (ct === "ALL" || ct === "0" || ct === "1") state.cardType = ct;
+        const gr = params.get("grade");
+        if (gr && GRADE_LABELS[gr]) state.grade = gr;
+        const vw = params.get("view");
+        if (["GALLERY", "RAW_ONLY", "LARGE_ONLY", "ALL", "EMPTY_ONLY"].includes(vw)) state.view = vw;
+        const mb = params.get("member");
+        if (mb && MEMBERS.some(function (m) { return m.name === mb; })) state.member = mb;
+        const q = params.get("q");
+        if (q) state.q = q;
     }
 
-    function writeFiltersToUrl() {
+    function writeUrlState() {
+        const params = new URLSearchParams();
+        if (state.group !== "ALL") params.set("group", state.group);
+        if (state.type !== "ALL") params.set("type", state.type);
+        if (state.cardType !== "ALL") params.set("cardType", state.cardType);
+        if (state.grade !== "gradeS") params.set("grade", state.grade);
+        if (state.view !== "GALLERY") params.set("view", state.view);
+        if (state.member) params.set("member", state.member);
+        if (state.q.trim()) params.set("q", state.q.trim());
+        const qs = params.toString();
+        const nextUrl = window.location.pathname + (qs ? "?" + qs : "") + window.location.hash;
         try {
-            const params = new URLSearchParams();
-            if (els.groupSelect.value !== "ALL") params.set("group", els.groupSelect.value);
-            if (els.typeSelect.value !== "ALL") params.set("type", els.typeSelect.value);
-            if (els.cardTypeSelect.value !== "ALL") params.set("cardType", els.cardTypeSelect.value);
-            if (els.viewModeSelect.value !== "ALL") params.set("view", els.viewModeSelect.value);
-            const q = els.searchInput.value.trim();
-            if (q) params.set("q", q);
-
-            const qs = params.toString();
-            const nextUrl = window.location.pathname + (qs ? "?" + qs : "") + window.location.hash;
             window.history.replaceState(null, "", nextUrl);
         } catch (e) {}
     }
 
-    function openPreview(opts) {
-        if (!els.previewDialog || typeof els.previewDialog.showModal !== "function") return;
-        els.previewDialogTitle.textContent = opts.title;
-        els.previewDialogMeta.textContent = opts.meta;
-        els.previewDialogImg.src = opts.src;
-        els.previewDialogImg.alt = opts.alt;
-        els.previewDialogPath.textContent = opts.relPath;
-        els.previewDialog.showModal();
+    function renderStatsRibbon() {
+        const groups = getSortedGroups();
+        const s = DATA.summary;
+        const items = [
+            { value: String(groups.length), label: "Grupos y eras" },
+            { value: String(s.total_themes), label: "Temas registrados" },
+            { value: String(s.limited_themes), label: "Limited Edition" },
+            { value: s.total_cards.toLocaleString("es-ES"), label: "Cartas auditadas" }
+        ];
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < items.length; i++) {
+            const box = document.createElement("div");
+            box.className = "metric-item";
+            const dd = document.createElement("dd");
+            dd.className = "metric-value";
+            dd.textContent = items[i].value;
+            const dt = document.createElement("dt");
+            dt.className = "metric-label";
+            dt.textContent = items[i].label;
+            box.appendChild(dd);
+            box.appendChild(dt);
+            frag.appendChild(box);
+        }
+        els.statsRibbon.replaceChildren(frag);
     }
 
-    function createArtFigure(opts) {
-        const fig = document.createElement("figure");
-        fig.className = "art-item";
+    function populateGroupSelect() {
+        const groups = getSortedGroups();
+        const frag = document.createDocumentFragment();
+        const allOpt = document.createElement("option");
+        allOpt.value = "ALL";
+        allOpt.textContent = "Todos los grupos (" + groups.length + ")";
+        frag.appendChild(allOpt);
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "art-trigger";
-        btn.setAttribute("aria-label", "Ampliar " + opts.alt);
-        btn.addEventListener("click", function () {
-            openPreview({
-                title: opts.dialogTitle,
-                meta: opts.dialogMeta,
-                src: opts.src,
-                alt: opts.alt,
-                relPath: opts.relPath
-            });
-        });
+        for (let i = 0; i < groups.length; i++) {
+            const g = groups[i];
+            const opt = document.createElement("option");
+            opt.value = String(g.code);
+            opt.textContent = g.name + " (" + g.themes.length + ")";
+            frag.appendChild(opt);
+        }
+        els.groupSelect.replaceChildren(frag);
+        els.groupSelect.value = state.group;
+    }
+
+    function renderMemberChips() {
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < MEMBERS.length; i++) {
+            const m = MEMBERS[i];
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "member-chip" + (state.member === m.name ? " is-active" : "");
+            btn.dataset.member = m.name;
+            btn.style.setProperty("--member-accent", "var(" + m.token + ")");
+            btn.setAttribute("aria-pressed", state.member === m.name ? "true" : "false");
+
+            const swatch = document.createElement("span");
+            swatch.className = "member-swatch";
+            swatch.setAttribute("aria-hidden", "true");
+
+            const txt = document.createElement("span");
+            txt.textContent = m.name;
+
+            btn.appendChild(swatch);
+            btn.appendChild(txt);
+            frag.appendChild(btn);
+        }
+        els.memberStrip.replaceChildren(frag);
+    }
+
+    function createArtStageElement(opts) {
+        const stage = document.createElement("div");
+        const isLe = Boolean(opts.showFrame && opts.isLimited);
+        stage.className = "card-art-stage" + (isLe ? (opts.isSmall ? " card-art-stage--le-s" : " card-art-stage--le-l") : "");
 
         const img = document.createElement("img");
-        img.className = "art-img " + opts.sizeClass;
-        img.src = opts.src;
+        img.className = "card-photo";
+        img.src = BASE_FILES_PATH + opts.photoRel;
         img.alt = opts.alt;
-        img.width = opts.w;
-        img.height = opts.h;
+        img.width = opts.isSmall ? 85 : 226;
+        img.height = opts.isSmall ? 120 : 318;
         img.decoding = "async";
-        if (opts.lazy) img.loading = "lazy";
-        btn.appendChild(img);
+        if (opts.lazy) {
+            img.loading = "lazy";
+        }
+        stage.appendChild(img);
 
-        const cap = document.createElement("figcaption");
-        cap.className = "art-caption";
-        cap.textContent = opts.caption;
+        if (opts.isPrism && !opts.isEmpty) {
+            const sheen = document.createElement("div");
+            sheen.className = "prism-sheen";
+            sheen.setAttribute("aria-hidden", "true");
+            stage.appendChild(sheen);
+        }
 
-        fig.appendChild(btn);
-        fig.appendChild(cap);
-        return fig;
+        if (opts.showFrame && opts.frameRel && !opts.isEmpty) {
+            const frame = document.createElement("img");
+            frame.className = "card-frame";
+            frame.src = BASE_FILES_PATH + opts.frameRel;
+            frame.alt = "";
+            frame.setAttribute("aria-hidden", "true");
+            frame.decoding = "async";
+            if (opts.lazy) {
+                frame.loading = "lazy";
+            }
+            stage.appendChild(frame);
+        }
+
+        return stage;
     }
 
-    function buildVariantColumn(opts) {
-        const col = document.createElement("div");
-        col.className = "variant-col";
-
-        const head = document.createElement("div");
-        head.className = "variant-heading " + (opts.kind === "equipped" ? "variant-heading--equipped" : "variant-heading--empty");
-        const titleSpan = document.createElement("span");
-        titleSpan.textContent = opts.title;
-        head.appendChild(titleSpan);
-
-        if (opts.sub) {
-            const subSpan = document.createElement("span");
-            subSpan.className = "variant-sub";
-            subSpan.textContent = opts.sub;
-            head.appendChild(subSpan);
+    function pickHeroFeaturedCards() {
+        const picks = [];
+        // 1. [+ +] HEAT Limited Edition (theme 1002, Prism HeeJin or first card)
+        const g1001 = DATA.groups["1001"];
+        if (g1001) {
+            const heat = g1001.themes.find(function (t) { return t.isLimited && t.code === 1002; }) ||
+                g1001.themes.find(function (t) { return t.isLimited; });
+            if (heat && heat.cards.length) {
+                const c = heat.cards.find(function (x) { return x.type === 1; }) || heat.cards[0];
+                picks.push({ group: g1001, theme: heat, card: c });
+            }
         }
-        col.appendChild(head);
-
-        const row = document.createElement("div");
-        row.className = "art-row";
-        opts.figures.forEach(function (f) {
-            row.appendChild(createArtFigure(f));
-        });
-        col.appendChild(row);
-        return col;
+        // 2. Chuu updated Prism (22004) in center stage
+        const gChuu = DATA.groups["22001"];
+        if (gChuu && gChuu.themes.length) {
+            const tChuu = gChuu.themes[0];
+            const cChuu = tChuu.cards.find(function (x) { return x.cardCode === 22004; }) ||
+                tChuu.cards.find(function (x) { return x.type === 1; }) || tChuu.cards[0];
+            if (cChuu) {
+                picks.push({ group: gChuu, theme: tChuu, card: cChuu });
+            }
+        }
+        // 3. Another ornate LE theme (e.g. [&] or [12:00])
+        const gAlt = DATA.groups["5001"] || DATA.groups["4001"] || DATA.groups["2001"];
+        if (gAlt) {
+            const leTheme = gAlt.themes.find(function (t) { return t.isLimited; }) || gAlt.themes[0];
+            if (leTheme && leTheme.cards.length) {
+                const c = leTheme.cards.find(function (x) { return x.type === 1; }) || leTheme.cards[0];
+                picks.push({ group: gAlt, theme: leTheme, card: c });
+            }
+        }
+        return picks;
     }
 
-    function buildCardTile(c, themeName, viewMode, isAboveFold) {
-        const node = els.cardTemplate.content.firstElementChild.cloneNode(true);
-        const isPrism = c.type === 1;
-        if (isPrism) node.classList.add("card-tile--prism");
+    function renderHeroShowcase() {
+        const picks = pickHeroFeaturedCards();
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < picks.length; i++) {
+            const p = picks[i];
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "portal-card-btn";
+            btn.setAttribute("aria-label", "Inspeccionar " + p.card.artistName + " del tema " + p.theme.name);
 
-        node.querySelector(".card-artist").textContent = c.artistName;
+            const stage = createArtStageElement({
+                photoRel: p.card.equipped.large.path,
+                frameRel: getFramePath(p.theme, state.grade, false),
+                isLimited: p.theme.isLimited,
+                isPrism: p.card.type === 1,
+                isSmall: false,
+                isEmpty: false,
+                showFrame: true,
+                lazy: false,
+                alt: p.card.artistName + " " + p.theme.name
+            });
 
-        const kindEl = node.querySelector(".card-kind");
-        if (isPrism) {
-            kindEl.classList.add("card-kind--prism");
-            kindEl.appendChild(createSvgIcon("prism"));
+            const name = document.createElement("span");
+            name.className = "portal-card-name";
+            name.textContent = p.theme.name;
+
+            btn.appendChild(stage);
+            btn.appendChild(name);
+            btn.addEventListener("click", function () {
+                openCardDialog(p.group, p.theme, p.card, "framed");
+            });
+            frag.appendChild(btn);
         }
-        kindEl.appendChild(document.createTextNode(c.typeName + " · #" + c.cardCode));
+        els.heroShowcase.replaceChildren(frag);
+    }
 
-        const stage = node.querySelector(".card-stage");
-        const eqSRel = c.equipped.small.path;
-        const eqLRel = c.equipped.large.path;
-        const neqSRel = c.unequipped.small.path;
-        const neqLRel = c.unequipped.large.path;
-        const eqS = BASE_FILES_PATH + eqSRel;
-        const eqL = BASE_FILES_PATH + eqLRel;
-        const neqS = BASE_FILES_PATH + neqSRel;
-        const neqL = BASE_FILES_PATH + neqLRel;
-        const lazy = !isAboveFold;
-        const baseTitle = c.artistName + " — " + themeName;
-
-        if (viewMode === "ALL") {
-            stage.appendChild(buildVariantColumn({
-                kind: "equipped",
-                title: "Equipada",
-                sub: "",
-                figures: [
-                    { src: eqS, relPath: eqSRel, alt: c.artistName + " equipada S (" + c.cardCode + ")", caption: "S · 85×120", sizeClass: "art-img--s", w: 60, h: 85, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "Equipada S (85×120) · #" + c.cardCode },
-                    { src: eqL, relPath: eqLRel, alt: c.artistName + " equipada L (" + c.cardCode + ")", caption: "L · 226×318", sizeClass: "art-img--l", w: 96, h: 135, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "Equipada L (226×318) · #" + c.cardCode }
-                ]
-            }));
-            stage.appendChild(buildVariantColumn({
-                kind: "empty",
-                title: "No equipada",
-                sub: "",
-                figures: [
-                    { src: neqS, relPath: neqSRel, alt: c.artistName + " vacía S (" + c.unequipped.targetCode + ")", caption: "S · 85×120", sizeClass: "art-img--s", w: 60, h: 85, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "No equipada S (85×120) · slot " + c.unequipped.targetCode },
-                    { src: neqL, relPath: neqLRel, alt: c.artistName + " vacía L (" + c.unequipped.targetCode + ")", caption: "L · 226×318", sizeClass: "art-img--l", w: 96, h: 135, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "No equipada L (226×318) · slot " + c.unequipped.targetCode }
-                ]
-            }));
-        } else if (viewMode === "EQUIPPED_ONLY") {
-            stage.classList.add("card-stage--single");
-            stage.appendChild(buildVariantColumn({
-                kind: "equipped",
-                title: "Equipada",
-                sub: "Miniatura y pedestal",
-                figures: [
-                    { src: eqS, relPath: eqSRel, alt: c.artistName + " equipada S (" + c.cardCode + ")", caption: "S · 85×120", sizeClass: "art-img--solo-s", w: 85, h: 120, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "Equipada S (85×120) · #" + c.cardCode },
-                    { src: eqL, relPath: eqLRel, alt: c.artistName + " equipada L (" + c.cardCode + ")", caption: "L · 226×318", sizeClass: "art-img--solo-l", w: 118, h: 166, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "Equipada L (226×318) · #" + c.cardCode }
-                ]
-            }));
-        } else if (viewMode === "EMPTY_ONLY") {
-            stage.classList.add("card-stage--single");
-            stage.appendChild(buildVariantColumn({
-                kind: "empty",
-                title: "No equipada",
-                sub: "Slot " + c.unequipped.targetCode,
-                figures: [
-                    { src: neqS, relPath: neqSRel, alt: c.artistName + " vacía S (" + c.unequipped.targetCode + ")", caption: "S · 85×120", sizeClass: "art-img--solo-s", w: 85, h: 120, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "No equipada S (85×120) · slot " + c.unequipped.targetCode },
-                    { src: neqL, relPath: neqLRel, alt: c.artistName + " vacía L (" + c.unequipped.targetCode + ")", caption: "L · 226×318", sizeClass: "art-img--solo-l", w: 118, h: 166, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "No equipada L (226×318) · slot " + c.unequipped.targetCode }
-                ]
-            }));
-        } else if (viewMode === "LARGE_ONLY") {
-            stage.appendChild(buildVariantColumn({
-                kind: "equipped",
-                title: "Equipada L",
-                sub: "226×318",
-                figures: [
-                    { src: eqL, relPath: eqLRel, alt: c.artistName + " equipada L (" + c.cardCode + ")", caption: "#" + c.cardCode, sizeClass: "art-img--solo-l", w: 118, h: 166, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "Equipada L (226×318) · #" + c.cardCode }
-                ]
-            }));
-            stage.appendChild(buildVariantColumn({
-                kind: "empty",
-                title: "No equipada L",
-                sub: "226×318",
-                figures: [
-                    { src: neqL, relPath: neqLRel, alt: c.artistName + " vacía L (" + c.unequipped.targetCode + ")", caption: "Slot " + c.unequipped.targetCode, sizeClass: "art-img--solo-l", w: 118, h: 166, lazy: lazy, dialogTitle: baseTitle, dialogMeta: "No equipada L (226×318) · slot " + c.unequipped.targetCode }
-                ]
-            }));
-        }
-
-        node.querySelector(".card-codes").textContent = "Artista " + c.artistCode + " · Empty " + c.unequipped.targetCode;
-
-        const statusEl = node.querySelector(".card-status");
-        if (!c.equipped.large.exists || !c.equipped.small.exists) {
-            statusEl.classList.add("card-status--err");
-            statusEl.appendChild(createSvgIcon("err"));
-            statusEl.appendChild(document.createTextNode("Asset faltante"));
-        } else if (c.equipped.large.isUpscaledFallback) {
-            statusEl.classList.add("card-status--warn");
-            statusEl.appendChild(createSvgIcon("warn"));
-            statusEl.appendChild(document.createTextNode("Fallback Lanczos (226×318)"));
+    function openCardDialog(group, theme, card, initialVariant) {
+        state.dialogCtx = {
+            group: group,
+            theme: theme,
+            card: card,
+            variant: initialVariant || "framed",
+            grade: state.grade
+        };
+        updateDialogContent();
+        if (typeof els.previewDialog.showModal === "function") {
+            if (!els.previewDialog.open) {
+                els.previewDialog.showModal();
+            }
         } else {
-            statusEl.classList.add("card-status--ok");
-            statusEl.appendChild(createSvgIcon("ok"));
-            statusEl.appendChild(document.createTextNode("Assets OK"));
+            els.previewDialog.setAttribute("open", "");
         }
-
-        return node;
     }
 
-    function resetFilters() {
-        els.groupSelect.value = "ALL";
-        els.typeSelect.value = "ALL";
-        els.cardTypeSelect.value = "ALL";
-        els.viewModeSelect.value = "ALL";
-        els.searchInput.value = "";
-        writeFiltersToUrl();
-        renderCatalog();
+    function updateDialogContent() {
+        const ctx = state.dialogCtx;
+        if (!ctx) return;
+
+        const g = ctx.group;
+        const t = ctx.theme;
+        const c = ctx.card;
+        const v = ctx.variant;
+        const grade = ctx.grade;
+
+        els.previewDialogTitle.textContent = c.artistName + ": " + t.name;
+        els.previewDialogMeta.textContent = g.name + " / " + (t.isLimited ? "Limited Edition" : "Tema normal") + " / " + c.typeName;
+
+        let photoRel = c.equipped.large.path;
+        let showFrame = false;
+        let isEmpty = false;
+        let isLeStage = false;
+
+        if (v === "framed") {
+            photoRel = c.equipped.large.path;
+            showFrame = true;
+            isLeStage = Boolean(t.isLimited);
+        } else if (v === "rawL") {
+            photoRel = c.equipped.large.path;
+        } else if (v === "rawS") {
+            photoRel = c.equipped.small.path;
+        } else if (v === "emptyL") {
+            photoRel = c.unequipped.large.path;
+            isEmpty = true;
+        }
+
+        els.dialogCardStage.classList.toggle("is-le", isLeStage);
+        els.previewDialogImg.src = BASE_FILES_PATH + photoRel;
+        els.previewDialogImg.alt = c.artistName + " " + t.name + " (" + v + ")";
+
+        const frameRel = getFramePath(t, grade, false);
+        if (showFrame && frameRel) {
+            els.previewDialogFrame.src = BASE_FILES_PATH + frameRel;
+            els.previewDialogFrame.hidden = false;
+        } else {
+            els.previewDialogFrame.hidden = true;
+            els.previewDialogFrame.removeAttribute("src");
+        }
+
+        els.previewDialogPrism.hidden = !(c.type === 1 && !isEmpty);
+        els.dialogGradeGroup.hidden = !showFrame;
+
+        // Sync tabs
+        const tabs = els.dialogVariantTabs.querySelectorAll(".dialog-tab");
+        for (let i = 0; i < tabs.length; i++) {
+            const active = tabs[i].dataset.variant === v;
+            tabs[i].classList.toggle("is-active", active);
+            tabs[i].setAttribute("aria-pressed", active ? "true" : "false");
+        }
+
+        // Sync grade pills
+        const pills = els.dialogGradeButtons.querySelectorAll(".grade-pill");
+        for (let i = 0; i < pills.length; i++) {
+            const active = pills[i].dataset.grade === grade;
+            pills[i].classList.toggle("is-active", active);
+            pills[i].setAttribute("aria-pressed", active ? "true" : "false");
+        }
+
+        // Specs list
+        const dimArr = v === "rawS" ? c.equipped.small.dimensions : (isEmpty ? c.unequipped.large.dimensions : c.equipped.large.dimensions);
+        const dimStr = Array.isArray(dimArr) ? (dimArr[0] + " × " + dimArr[1] + " px") : "Verificada";
+        const specs = [
+            { label: "Card ID", value: "#" + c.cardCode },
+            { label: "ThemeType / Marco", value: t.isLimited ? ("LE #" + t.themeTypeCode + " (Grado " + GRADE_LABELS[grade] + ")") : ("Normal #0 (Grado " + GRADE_LABELS[grade] + ")") },
+            { label: "Slot Empty", value: "#" + c.unequipped.targetCode },
+            { label: "Resolución", value: dimStr }
+        ];
+        const specFrag = document.createDocumentFragment();
+        for (let i = 0; i < specs.length; i++) {
+            const row = document.createElement("div");
+            row.className = "dialog-spec-row";
+            const dt = document.createElement("dt");
+            dt.textContent = specs[i].label;
+            const dd = document.createElement("dd");
+            dd.textContent = specs[i].value;
+            row.appendChild(dt);
+            row.appendChild(dd);
+            specFrag.appendChild(row);
+        }
+        els.dialogSpecs.replaceChildren(specFrag);
+
+        els.previewDialogPath.textContent = showFrame && frameRel ? (photoRel + " + " + frameRel) : photoRel;
+        els.copyPathBtn.textContent = "Copiar ruta";
+    }
+
+    function createCardTile(group, theme, card, lazy) {
+        const tile = document.createElement("article");
+        tile.className = "card-tile" + (theme.isLimited ? " card-tile--le" : "");
+
+        const memberMeta = resolveMemberMeta(card.artistName);
+        if (memberMeta) {
+            tile.style.setProperty("--member-accent", "var(" + memberMeta.token + ")");
+        }
+
+        const head = document.createElement("header");
+        head.className = "card-tile-head";
+
+        const artist = document.createElement("h4");
+        artist.className = "card-artist";
+        artist.textContent = card.artistName;
+
+        const variantTag = document.createElement("span");
+        variantTag.className = "card-variant-tag" + (card.type === 1 ? " card-variant-tag--prism" : "");
+        variantTag.textContent = card.type === 1 ? "Prism" : "Normal";
+
+        head.appendChild(artist);
+        head.appendChild(variantTag);
+        tile.appendChild(head);
+
+        const visualRow = document.createElement("div");
+        const isDual = state.view === "LARGE_ONLY" || state.view === "ALL";
+        visualRow.className = "card-visual-row" + (isDual ? " card-visual-row--dual" : "");
+
+        const frameL = getFramePath(theme, state.grade, false);
+        const frameS = getFramePath(theme, state.grade, true);
+
+        const addSlot = function (slotOpts) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "card-art-btn";
+            btn.setAttribute("aria-label", "Abrir detalle de " + card.artistName + " (" + theme.name + ", ID " + card.cardCode + ")");
+
+            const stage = createArtStageElement({
+                photoRel: slotOpts.photoRel,
+                frameRel: slotOpts.frameRel,
+                isLimited: theme.isLimited,
+                isPrism: card.type === 1,
+                isSmall: Boolean(slotOpts.isSmall),
+                isEmpty: Boolean(slotOpts.isEmpty),
+                showFrame: Boolean(slotOpts.showFrame),
+                lazy: lazy,
+                alt: card.artistName + " " + theme.name + " " + slotOpts.altSuffix
+            });
+            btn.appendChild(stage);
+
+            if (slotOpts.slotLabel) {
+                const lbl = document.createElement("span");
+                lbl.className = "card-slot-label";
+                lbl.textContent = slotOpts.slotLabel;
+                btn.appendChild(lbl);
+            }
+
+            btn.addEventListener("click", function () {
+                openCardDialog(group, theme, card, slotOpts.dialogVariant);
+            });
+            visualRow.appendChild(btn);
+        };
+
+        if (state.view === "GALLERY") {
+            addSlot({
+                photoRel: card.equipped.large.path,
+                frameRel: frameL,
+                showFrame: true,
+                isSmall: false,
+                isEmpty: false,
+                altSuffix: "con marco grado " + GRADE_LABELS[state.grade],
+                dialogVariant: "framed"
+            });
+        } else if (state.view === "RAW_ONLY") {
+            addSlot({
+                photoRel: card.equipped.large.path,
+                frameRel: "",
+                showFrame: false,
+                isSmall: false,
+                isEmpty: false,
+                altSuffix: "arte sin marco",
+                dialogVariant: "rawL"
+            });
+        } else if (state.view === "EMPTY_ONLY") {
+            addSlot({
+                photoRel: card.unequipped.large.path,
+                frameRel: "",
+                showFrame: false,
+                isSmall: false,
+                isEmpty: true,
+                slotLabel: "Vacía #" + card.unequipped.targetCode,
+                altSuffix: "slot vacío",
+                dialogVariant: "emptyL"
+            });
+        } else if (state.view === "LARGE_ONLY") {
+            addSlot({
+                photoRel: card.equipped.large.path,
+                frameRel: frameL,
+                showFrame: true,
+                isSmall: false,
+                isEmpty: false,
+                slotLabel: "Equipada L",
+                altSuffix: "equipada L",
+                dialogVariant: "framed"
+            });
+            addSlot({
+                photoRel: card.unequipped.large.path,
+                frameRel: "",
+                showFrame: false,
+                isSmall: false,
+                isEmpty: true,
+                slotLabel: "Vacía L",
+                altSuffix: "vacía L",
+                dialogVariant: "emptyL"
+            });
+        } else {
+            // ALL: S + L + Empty S + Empty L (2x2 clean grid)
+            addSlot({
+                photoRel: card.equipped.small.path,
+                frameRel: frameS,
+                showFrame: true,
+                isSmall: true,
+                isEmpty: false,
+                slotLabel: "Equipada S",
+                altSuffix: "equipada S",
+                dialogVariant: "rawS"
+            });
+            addSlot({
+                photoRel: card.equipped.large.path,
+                frameRel: frameL,
+                showFrame: true,
+                isSmall: false,
+                isEmpty: false,
+                slotLabel: "Equipada L",
+                altSuffix: "equipada L",
+                dialogVariant: "framed"
+            });
+            addSlot({
+                photoRel: card.unequipped.small.path,
+                frameRel: "",
+                showFrame: false,
+                isSmall: true,
+                isEmpty: true,
+                slotLabel: "Vacía S",
+                altSuffix: "vacía S",
+                dialogVariant: "emptyL"
+            });
+            addSlot({
+                photoRel: card.unequipped.large.path,
+                frameRel: "",
+                showFrame: false,
+                isSmall: false,
+                isEmpty: true,
+                slotLabel: "Vacía L",
+                altSuffix: "vacía L",
+                dialogVariant: "emptyL"
+            });
+        }
+
+        tile.appendChild(visualRow);
+
+        const foot = document.createElement("footer");
+        foot.className = "card-tile-foot";
+
+        const idSpan = document.createElement("span");
+        idSpan.className = "card-id-code";
+        idSpan.textContent = "#" + card.cardCode;
+
+        const statusSpan = document.createElement("span");
+        statusSpan.className = "card-status-ok";
+        statusSpan.appendChild(makeSvgCheck());
+        const stTxt = document.createElement("span");
+        stTxt.textContent = theme.isLimited ? ("LE " + GRADE_LABELS[state.grade]) : ("Grado " + GRADE_LABELS[state.grade]);
+        statusSpan.appendChild(stTxt);
+
+        foot.appendChild(idSpan);
+        foot.appendChild(statusSpan);
+        tile.appendChild(foot);
+
+        return tile;
     }
 
     function renderCatalog() {
-        const groupFilter = els.groupSelect.value;
-        const typeFilter = els.typeSelect.value;
-        const cardTypeFilter = els.cardTypeSelect.value;
-        const viewMode = els.viewModeSelect.value;
-        const search = els.searchInput.value.toLowerCase().trim();
+        const groups = getSortedGroups();
+        const query = state.q.trim().toLowerCase();
+        const memberFilter = state.member.toLowerCase();
 
-        const groups = DATA.groups;
         const frag = document.createDocumentFragment();
-        let totalThemes = 0;
-        let totalCards = 0;
-        let groupIndex = 0;
+        let shownGroups = 0;
+        let shownThemes = 0;
+        let shownCards = 0;
+        let renderedCardIdx = 0;
 
-        Object.keys(groups)
-            .sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); })
-            .forEach(function (gid) {
-                if (groupFilter !== "ALL" && groupFilter !== gid) return;
+        for (let gi = 0; gi < groups.length; gi++) {
+            const g = groups[gi];
+            if (state.group !== "ALL" && String(g.code) !== state.group) continue;
 
-                const g = groups[gid];
-                const matchingThemes = [];
+            const matchingThemes = [];
+            for (let ti = 0; ti < g.themes.length; ti++) {
+                const t = g.themes[ti];
+                if (state.type === "LE" && !t.isLimited) continue;
+                if (state.type === "NORMAL" && t.isLimited) continue;
 
-                g.themes.forEach(function (t) {
-                    if (typeFilter === "LE" && !t.isLimited) return;
-                    if (typeFilter === "NORMAL" && t.isLimited) return;
+                const themeMatchesQuery = !query ||
+                    t.name.toLowerCase().includes(query) ||
+                    g.name.toLowerCase().includes(query) ||
+                    String(t.code).includes(query);
 
-                    const themeMatchesSearch = !search ||
-                        t.name.toLowerCase().includes(search) ||
-                        t.code.toString().includes(search);
+                const matchingCards = [];
+                for (let ci = 0; ci < t.cards.length; ci++) {
+                    const c = t.cards[ci];
+                    if (state.cardType !== "ALL" && String(c.type) !== state.cardType) continue;
+                    if (memberFilter && !c.artistName.toLowerCase().includes(memberFilter)) continue;
 
-                    const visibleCards = t.cards.filter(function (c) {
-                        if (cardTypeFilter !== "ALL" && c.type.toString() !== cardTypeFilter) return false;
-                        if (search) {
-                            return themeMatchesSearch ||
-                                c.artistName.toLowerCase().includes(search) ||
-                                c.cardCode.toString().includes(search);
-                        }
-                        return true;
-                    });
-
-                    if (visibleCards.length > 0) {
-                        matchingThemes.push({ theme: t, cards: visibleCards });
+                    if (!themeMatchesQuery) {
+                        const cardMatches =
+                            c.artistName.toLowerCase().includes(query) ||
+                            String(c.cardCode).includes(query) ||
+                            String(c.unequipped.targetCode).includes(query);
+                        if (!cardMatches) continue;
                     }
-                });
-
-                if (matchingThemes.length === 0) return;
-
-                const groupSec = document.createElement("section");
-                groupSec.className = "group-band";
-                groupSec.setAttribute("aria-labelledby", "group-heading-" + gid);
-
-                const groupHead = document.createElement("div");
-                groupHead.className = "group-head";
-
-                const identity = document.createElement("div");
-                identity.className = "group-identity";
-
-                if (g.emblem_path) {
-                    const embWrap = document.createElement("div");
-                    embWrap.className = "group-emblem-wrap";
-                    const embImg = document.createElement("img");
-                    embImg.className = "group-emblem";
-                    embImg.src = BASE_FILES_PATH + g.emblem_path;
-                    embImg.alt = "Emblema de " + g.name;
-                    embImg.width = 34;
-                    embImg.height = 34;
-                    embImg.decoding = "async";
-                    if (groupIndex > 0) embImg.loading = "lazy";
-                    embImg.addEventListener("error", function () { embWrap.remove(); });
-                    embWrap.appendChild(embImg);
-                    identity.appendChild(embWrap);
+                    matchingCards.push(c);
                 }
 
-                const titleWrap = document.createElement("div");
-                const h2 = document.createElement("h2");
-                h2.className = "group-title";
-                h2.id = "group-heading-" + gid;
-                h2.textContent = "Grupo " + gid + " · " + g.name;
-                const gMeta = document.createElement("p");
-                gMeta.className = "group-meta";
-                gMeta.textContent = g.equipableSlot + " slots equipables · " + matchingThemes.length + (matchingThemes.length === 1 ? " tema visible" : " temas visibles");
-                titleWrap.appendChild(h2);
-                titleWrap.appendChild(gMeta);
-                identity.appendChild(titleWrap);
+                if (matchingCards.length > 0) {
+                    matchingThemes.push({ theme: t, cards: matchingCards });
+                }
+            }
 
-                groupHead.appendChild(identity);
-                groupHead.appendChild(createMoonPhaseRow(groupIndex));
-                groupSec.appendChild(groupHead);
+            if (matchingThemes.length === 0) continue;
 
-                matchingThemes.forEach(function (entry) {
-                    const t = entry.theme;
-                    const visibleCards = entry.cards;
-                    const isAboveFold = totalThemes < 2;
-                    totalThemes++;
-                    totalCards += visibleCards.length;
+            shownGroups++;
+            const section = document.createElement("section");
+            section.className = "group-section";
+            section.id = "group-" + g.code;
+            section.setAttribute("aria-labelledby", "group-heading-" + g.code);
 
-                    const themeSec = document.createElement("section");
-                    themeSec.className = isAboveFold ? "theme-band" : "theme-band theme-band--deferred";
-                    themeSec.setAttribute("aria-labelledby", "theme-heading-" + t.code);
+            // Lunar Archway Portal Group Header (Reference 3)
+            const header = document.createElement("header");
+            header.className = "group-header";
 
-                    const themeHead = document.createElement("div");
-                    themeHead.className = "theme-head";
+            const arch = document.createElement("div");
+            arch.className = "group-arch-portal";
+            const moon = document.createElement("div");
+            moon.className = "group-arch-moon";
+            moon.setAttribute("aria-hidden", "true");
+            arch.appendChild(moon);
 
-                    const titleGroup = document.createElement("div");
-                    titleGroup.className = "theme-title-group";
+            if (g.emblem_path) {
+                const emb = document.createElement("img");
+                emb.className = "group-emblem";
+                emb.src = BASE_FILES_PATH + g.emblem_path;
+                emb.alt = "Emblema de " + g.name;
+                emb.loading = shownGroups > 1 ? "lazy" : "eager";
+                emb.decoding = "async";
+                arch.appendChild(emb);
+            }
+            header.appendChild(arch);
 
-                    const logoPath = t.logoLargePath || t.logoSmallPath;
-                    if (logoPath) {
-                        const logoWrap = document.createElement("span");
-                        logoWrap.className = "theme-logo-crest";
-                        const logoImg = document.createElement("img");
-                        logoImg.className = "theme-logo";
-                        logoImg.src = BASE_FILES_PATH + logoPath;
-                        logoImg.alt = "";
-                        logoImg.decoding = "async";
-                        if (!isAboveFold) logoImg.loading = "lazy";
-                        logoImg.addEventListener("error", function () { logoWrap.remove(); });
-                        logoWrap.appendChild(logoImg);
-                        titleGroup.appendChild(logoWrap);
-                    }
+            const hText = document.createElement("div");
+            hText.className = "group-header-text";
 
-                    const nameLine = document.createElement("div");
-                    nameLine.className = "theme-name-line";
+            const titleRow = document.createElement("div");
+            titleRow.className = "group-title-row";
 
-                    const h3 = document.createElement("h3");
-                    h3.className = "theme-name";
-                    h3.id = "theme-heading-" + t.code;
-                    h3.textContent = "Tema " + t.code + " · " + t.name;
-                    nameLine.appendChild(h3);
+            const h2 = document.createElement("h2");
+            h2.className = "group-title";
+            h2.id = "group-heading-" + g.code;
+            h2.textContent = g.name;
 
-                    const tag = document.createElement("span");
-                    tag.className = t.isLimited ? "theme-tag theme-tag--le" : "theme-tag theme-tag--normal";
-                    if (t.isLimited) tag.appendChild(createSvgIcon("le"));
-                    tag.appendChild(document.createTextNode(t.isLimited ? "Limited Edition" : "Normal"));
-                    nameLine.appendChild(tag);
-                    titleGroup.appendChild(nameLine);
+            const gCode = document.createElement("span");
+            gCode.className = "group-code";
+            gCode.textContent = "Grupo " + g.code;
 
-                    const tMeta = document.createElement("span");
-                    tMeta.className = "theme-meta";
-                    tMeta.textContent = "ThemeType " + t.themeTypeCode + " · Mark " + (t.cardbookMarkCode || "N/A") + " · " + visibleCards.length + " cartas";
+            titleRow.appendChild(h2);
+            titleRow.appendChild(gCode);
 
-                    themeHead.appendChild(titleGroup);
-                    themeHead.appendChild(tMeta);
-                    themeSec.appendChild(themeHead);
+            const gMeta = document.createElement("div");
+            gMeta.className = "group-meta";
+            const mSlots = document.createElement("span");
+            mSlots.textContent = g.equipableSlot + " slots equipables";
+            const mThemes = document.createElement("span");
+            mThemes.textContent = matchingThemes.length + (matchingThemes.length === 1 ? " tema" : " temas");
+            gMeta.appendChild(mSlots);
+            gMeta.appendChild(mThemes);
 
-                    const grid = document.createElement("div");
-                    grid.className = (viewMode === "EQUIPPED_ONLY" || viewMode === "EMPTY_ONLY")
-                        ? "cards-grid cards-grid--compact"
-                        : "cards-grid";
+            hText.appendChild(titleRow);
+            hText.appendChild(gMeta);
+            header.appendChild(hText);
+            section.appendChild(header);
 
-                    visibleCards.forEach(function (c) {
-                        grid.appendChild(buildCardTile(c, t.name, viewMode, isAboveFold));
-                    });
+            for (let mti = 0; mti < matchingThemes.length; mti++) {
+                const item = matchingThemes[mti];
+                const t = item.theme;
+                const cards = item.cards;
+                shownThemes++;
 
-                    themeSec.appendChild(grid);
-                    groupSec.appendChild(themeSec);
-                });
+                const tBlock = document.createElement("div");
+                tBlock.className = "theme-block";
 
-                frag.appendChild(groupSec);
-                groupIndex++;
-            });
+                const tHead = document.createElement("div");
+                tHead.className = "theme-header";
 
-        if (totalThemes === 0) {
+                const tTitleGroup = document.createElement("div");
+                tTitleGroup.className = "theme-title-group";
+
+                const logoPath = t.logoLargePath || t.logoSmallPath;
+                if (logoPath) {
+                    const logo = document.createElement("img");
+                    logo.className = "theme-logo";
+                    logo.src = BASE_FILES_PATH + logoPath;
+                    logo.alt = "Logo del tema " + t.name;
+                    logo.loading = "lazy";
+                    logo.decoding = "async";
+                    tTitleGroup.appendChild(logo);
+                }
+
+                const h3 = document.createElement("h3");
+                h3.className = "theme-name";
+                h3.textContent = t.name;
+                tTitleGroup.appendChild(h3);
+
+                const badges = document.createElement("div");
+                badges.className = "theme-badges";
+
+                const edTag = document.createElement("span");
+                edTag.className = "pill-tag" + (t.isLimited ? " pill-tag--le" : "");
+                edTag.textContent = t.isLimited ? ("Limited Edition #" + t.themeTypeCode) : "Normal";
+                badges.appendChild(edTag);
+
+                const cntTag = document.createElement("span");
+                cntTag.className = "pill-tag";
+                cntTag.textContent = cards.length + (cards.length === 1 ? " carta" : " cartas");
+                badges.appendChild(cntTag);
+
+                tHead.appendChild(tTitleGroup);
+                tHead.appendChild(badges);
+                tBlock.appendChild(tHead);
+
+                const grid = document.createElement("div");
+                grid.className = "theme-grid" +
+                    (state.view === "LARGE_ONLY" ? " theme-grid--compare" : "") +
+                    (state.view === "ALL" ? " theme-grid--full" : "");
+
+                for (let ci = 0; ci < cards.length; ci++) {
+                    shownCards++;
+                    renderedCardIdx++;
+                    grid.appendChild(createCardTile(g, t, cards[ci], renderedCardIdx > 8));
+                }
+
+                tBlock.appendChild(grid);
+                section.appendChild(tBlock);
+            }
+
+            frag.appendChild(section);
+        }
+
+        if (shownCards === 0) {
             const empty = document.createElement("div");
             empty.className = "empty-state";
-            const h2 = document.createElement("h2");
-            h2.textContent = "No hay cartas con estos filtros";
-            const p = document.createElement("p");
-            p.textContent = "Limpia la búsqueda o selecciona \"Todos los grupos\" para volver a ver el catálogo completo.";
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "btn-reset";
-            btn.textContent = "Restablecer filtros";
-            btn.addEventListener("click", resetFilters);
-            empty.appendChild(h2);
-            empty.appendChild(p);
-            empty.appendChild(btn);
-            els.catalog.replaceChildren(empty);
-        } else {
-            els.catalog.replaceChildren(frag);
+            const eh = document.createElement("h2");
+            eh.textContent = "Sin coincidencias en el archivo";
+            const ep = document.createElement("p");
+            ep.textContent = "Prueba limpiando los filtros o buscando por otro tema, integrante o Card ID.";
+            const eBtn = document.createElement("button");
+            eBtn.type = "button";
+            eBtn.className = "btn-primary";
+            eBtn.textContent = "Restablecer filtros";
+            eBtn.addEventListener("click", resetFilters);
+            empty.appendChild(eh);
+            empty.appendChild(ep);
+            empty.appendChild(eBtn);
+            frag.appendChild(empty);
         }
 
+        els.catalog.replaceChildren(frag);
         els.resultsSummary.textContent =
-            "Mostrando " + fmt(totalThemes) + " de " + fmt(ACTUAL_TOTALS.totalThemes) +
-            " temas · " + fmt(totalCards) + " de " + fmt(ACTUAL_TOTALS.totalCards) + " cartas";
+            shownCards.toLocaleString("es-ES") + (shownCards === 1 ? " carta en " : " cartas en ") +
+            shownThemes + (shownThemes === 1 ? " tema y " : " temas y ") +
+            shownGroups + (shownGroups === 1 ? " grupo" : " grupos");
     }
 
-    function init() {
-        if (!DATA || !DATA.groups || !DATA.summary) {
-            const err = document.createElement("div");
-            err.className = "empty-state";
-            const h2 = document.createElement("h2");
-            h2.textContent = "No se pudieron cargar los datos del catálogo";
-            const p = document.createElement("p");
-            p.textContent = "Verifica que exista card_catalog_assets/catalog_data.js o regenera el visor con python3 tools/generate_themes_cards_docs_and_viewer.py.";
-            err.appendChild(h2);
-            err.appendChild(p);
-            els.catalog.replaceChildren(err);
-            els.resultsSummary.textContent = "Error al cargar datos del catálogo";
-            return;
-        }
-
-        ACTUAL_TOTALS = computeActualTotals();
-        renderStats();
-        populateGroupSelect();
-        readFiltersFromUrl();
-        syncThemeButton();
-        syncAuroraButton();
-
-        const onFilterChange = function () {
-            writeFiltersToUrl();
+    function applyFilterRender(useTransition) {
+        writeUrlState();
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const paused = document.documentElement.dataset.motion === "paused";
+        if (useTransition && !reduced && !paused && typeof document.startViewTransition === "function") {
+            document.startViewTransition(function () {
+                renderCatalog();
+            });
+        } else {
             renderCatalog();
-        };
+        }
+    }
 
-        els.groupSelect.addEventListener("change", onFilterChange);
-        els.typeSelect.addEventListener("change", onFilterChange);
-        els.cardTypeSelect.addEventListener("change", onFilterChange);
-        els.viewModeSelect.addEventListener("change", onFilterChange);
-        els.filterForm.addEventListener("submit", function (e) { e.preventDefault(); });
+    function setGrade(nextGrade) {
+        if (!GRADE_LABELS[nextGrade] || nextGrade === state.grade) return;
+        state.grade = nextGrade;
+        syncGradeControls();
+        renderHeroShowcase();
+        applyFilterRender(false);
+    }
+
+    function resetFilters() {
+        state.group = "ALL";
+        state.type = "ALL";
+        state.cardType = "ALL";
+        state.grade = "gradeS";
+        state.view = "GALLERY";
+        state.member = "";
+        state.q = "";
+
+        els.groupSelect.value = state.group;
+        els.typeSelect.value = state.type;
+        els.cardTypeSelect.value = state.cardType;
+        els.viewModeSelect.value = state.view;
+        els.searchInput.value = "";
+        syncGradeControls();
+        renderMemberChips();
+        renderHeroShowcase();
+        applyFilterRender(false);
+    }
+
+    function bindEvents() {
+        els.backdropCycleBtn.addEventListener("click", function () {
+            state.backdropIdx = (state.backdropIdx + 1) % BACKDROPS.length;
+            const nextBg = BACKDROPS[state.backdropIdx];
+            document.documentElement.dataset.backdrop = nextBg;
+            syncBackdropUI();
+            try { localStorage.setItem("sslo-ethereal-backdrop", nextBg); } catch (e) {}
+        });
+
+        els.motionToggleBtn.addEventListener("click", function () {
+            const isPaused = document.documentElement.dataset.motion === "paused";
+            if (isPaused) {
+                delete document.documentElement.dataset.motion;
+                try { localStorage.removeItem("sslo-ethereal-motion"); } catch (e) {}
+            } else {
+                document.documentElement.dataset.motion = "paused";
+                try { localStorage.setItem("sslo-ethereal-motion", "paused"); } catch (e) {}
+            }
+            syncMotionButton();
+        });
+
+        els.heroGradeButtons.addEventListener("click", function (ev) {
+            const btn = ev.target.closest(".grade-pill");
+            if (!btn) return;
+            setGrade(btn.dataset.grade);
+        });
+
+        els.jumpChuuBtn.addEventListener("click", function () {
+            state.group = "22001";
+            state.type = "ALL";
+            state.cardType = "ALL";
+            state.member = "";
+            state.q = "";
+            els.groupSelect.value = "22001";
+            els.typeSelect.value = "ALL";
+            els.cardTypeSelect.value = "ALL";
+            els.searchInput.value = "";
+            renderMemberChips();
+            applyFilterRender(false);
+            els.catalog.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+
+        els.jumpLimitedBtn.addEventListener("click", function () {
+            state.group = "ALL";
+            state.type = "LE";
+            state.member = "";
+            els.groupSelect.value = "ALL";
+            els.typeSelect.value = "LE";
+            renderMemberChips();
+            applyFilterRender(false);
+            els.catalog.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+
+        els.groupSelect.addEventListener("change", function () {
+            state.group = els.groupSelect.value;
+            applyFilterRender(false);
+        });
+
+        els.typeSelect.addEventListener("change", function () {
+            state.type = els.typeSelect.value;
+            applyFilterRender(false);
+        });
+
+        els.cardTypeSelect.addEventListener("change", function () {
+            state.cardType = els.cardTypeSelect.value;
+            applyFilterRender(false);
+        });
+
+        els.gradeSelect.addEventListener("change", function () {
+            setGrade(els.gradeSelect.value);
+        });
+
+        els.viewModeSelect.addEventListener("change", function () {
+            state.view = els.viewModeSelect.value;
+            applyFilterRender(false);
+        });
 
         let searchTimer = null;
         els.searchInput.addEventListener("input", function () {
-            window.clearTimeout(searchTimer);
-            searchTimer = window.setTimeout(onFilterChange, 150);
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                state.q = els.searchInput.value;
+                applyFilterRender(false);
+            }, 140);
+        });
+
+        els.filterForm.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            state.q = els.searchInput.value;
+            applyFilterRender(false);
         });
 
         els.resetBtn.addEventListener("click", resetFilters);
 
-        els.themeToggleBtn.addEventListener("click", function () {
-            const next = getEffectiveTheme() === "day" ? "night" : "day";
-            document.documentElement.dataset.theme = next;
-            try { localStorage.setItem("sslo-catalog-theme", next); } catch (e) {}
-            syncThemeButton();
+        els.memberStrip.addEventListener("click", function (ev) {
+            const chip = ev.target.closest(".member-chip");
+            if (!chip) return;
+            const clicked = chip.dataset.member;
+            state.member = state.member === clicked ? "" : clicked;
+            renderMemberChips();
+            applyFilterRender(false);
         });
 
-        els.auroraToggleBtn.addEventListener("click", function () {
-            const paused = document.documentElement.dataset.aurora === "paused";
-            if (paused) {
-                delete document.documentElement.dataset.aurora;
-                try { localStorage.removeItem("sslo-catalog-aurora"); } catch (e) {}
-            } else {
-                document.documentElement.dataset.aurora = "paused";
-                try { localStorage.setItem("sslo-catalog-aurora", "paused"); } catch (e) {}
-            }
-            syncAuroraButton();
+        // Dialog controls
+        els.previewCloseBtn.addEventListener("click", function () {
+            els.previewDialog.close();
         });
 
-        if (els.previewCloseBtn && els.previewDialog) {
-            els.previewCloseBtn.addEventListener("click", function () {
-                els.previewDialog.close();
-            });
-            els.previewDialog.addEventListener("click", function (e) {
-                if (e.target === els.previewDialog) els.previewDialog.close();
+        // Mandatory Safari fallback for <dialog closedby="any"> (Modern Web Guidance)
+        if (!("closedBy" in HTMLDialogElement.prototype)) {
+            els.previewDialog.addEventListener("click", function (event) {
+                if (event.target !== els.previewDialog) return;
+                const rect = els.previewDialog.getBoundingClientRect();
+                const inside =
+                    rect.top <= event.clientY &&
+                    event.clientY <= rect.top + rect.height &&
+                    rect.left <= event.clientX &&
+                    event.clientX <= rect.left + rect.width;
+                if (!inside) {
+                    els.previewDialog.close();
+                }
             });
         }
 
-        window.addEventListener("popstate", function () {
-            readFiltersFromUrl();
-            renderCatalog();
+        els.dialogVariantTabs.addEventListener("click", function (ev) {
+            const btn = ev.target.closest(".dialog-tab");
+            if (!btn || !state.dialogCtx) return;
+            state.dialogCtx.variant = btn.dataset.variant;
+            updateDialogContent();
         });
 
+        els.dialogGradeButtons.addEventListener("click", function (ev) {
+            const btn = ev.target.closest(".grade-pill");
+            if (!btn || !state.dialogCtx) return;
+            state.dialogCtx.grade = btn.dataset.grade;
+            updateDialogContent();
+        });
+
+        els.copyPathBtn.addEventListener("click", function () {
+            const txt = els.previewDialogPath.textContent || "";
+            if (!txt) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(function () {
+                    els.copyPathBtn.textContent = "Copiada";
+                    setTimeout(function () { els.copyPathBtn.textContent = "Copiar ruta"; }, 1800);
+                }).catch(function () {
+                    els.copyPathBtn.textContent = "Copiada";
+                });
+            }
+        });
+    }
+
+    function init() {
+        readUrlState();
+        syncMotionButton();
+        syncBackdropUI();
+        renderStatsRibbon();
+        populateGroupSelect();
+
+        els.typeSelect.value = state.type;
+        els.cardTypeSelect.value = state.cardType;
+        els.viewModeSelect.value = state.view;
+        els.searchInput.value = state.q;
+        syncGradeControls();
+        renderMemberChips();
+        renderHeroShowcase();
+        bindEvents();
         renderCatalog();
     }
 
-    if (document.readyState === "loading") {
-        window.addEventListener("DOMContentLoaded", init);
-    } else {
-        init();
-    }
+    init();
 })();
