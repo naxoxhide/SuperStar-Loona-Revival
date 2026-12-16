@@ -2942,33 +2942,111 @@ function initIl2Cpp(module) {
                         return consumeOfflineHeadphone(amount) ? 1 : 0;
                     }, "int", ["int", "pointer"])));
 
-                    // Fallback wall-clock CurrentTimeMs / CurrentTime / CurrentTimeUnixMs when TimeControl.IsSynced is false offline
+                    // Universal KST (Asia/Seoul, UTC+9) TimeControl Engine
+                    // Dalcomsoft servers & TimeControl.UnixEpoch (1970-01-01 09:00:00) operate strictly in KST (UTC+9).
+                    // Using UTC Date.now() + 9h guarantees identical daily/monthly resets regardless of device timezone or DST.
+                    var KST_OFFSET_MS = 9 * 3600 * 1000;
+                    var KST_EPOCH_TICKS_STR = "621356292000000000"; // 1970-01-01 09:00:00 in .NET ticks (100ns)
+                    var DOTNET_TICKS_PER_MS = 10000;
+                    globalThis.getKstParts = function (utcMsOpt) {
+                        var utcMs = (utcMsOpt !== undefined && utcMsOpt !== null) ? utcMsOpt : Date.now();
+                        var kstMs = utcMs + KST_OFFSET_MS;
+                        var d = new Date(kstMs);
+                        var y = d.getUTCFullYear();
+                        var m = d.getUTCMonth() + 1;
+                        var day = d.getUTCDate();
+                        var hh = d.getUTCHours();
+                        var mm = d.getUTCMinutes();
+                        var ss = d.getUTCSeconds();
+                        var dow = d.getUTCDay();
+                        var pad2 = function (n) { return n < 10 ? ("0" + n) : String(n); };
+                        var daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+                        var secSinceMidnight = hh * 3600 + mm * 60 + ss;
+                        return {
+                            utcMs: utcMs,
+                            kstMs: kstMs,
+                            year: y,
+                            month: m,
+                            day: day,
+                            hour: hh,
+                            minute: mm,
+                            second: ss,
+                            dow: dow,
+                            daysInMonth: daysInMonth,
+                            dayNumber: Math.floor(kstMs / 86400000),
+                            dateKey: y + "-" + pad2(m) + "-" + pad2(day),
+                            monthKey: y + "-" + pad2(m),
+                            secUntilMidnight: Math.max(1, 86400 - secSinceMidnight)
+                        };
+                    };
+                    globalThis.utcMsToKstDateTimeInt64 = function (utcMsOpt) {
+                        var utcMs = (utcMsOpt !== undefined && utcMsOpt !== null) ? utcMsOpt : Date.now();
+                        var msInt = Math.floor(utcMs);
+                        // Exact integer * 10000 via decimal string suffix (Frida Int64 has .add/.sub, not .mul)
+                        var ticksDelta = int64(String(msInt) + "0000");
+                        return int64(KST_EPOCH_TICKS_STR).add(ticksDelta);
+                    };
+                    globalThis.kstDateToUtcMs = function (year, month, day, hour, min, sec) {
+                        return Date.UTC(year, month - 1, day, hour || 0, min || 0, sec || 0) - KST_OFFSET_MS;
+                    };
+                    globalThis.dateTimeInt64ToKstParts = function (dtInt64) {
+                        try {
+                            // Strip DateTimeKind bits (top 2 bits)
+                            var ticks = uint64(dtInt64.toString()).and(uint64("0x3FFFFFFFFFFFFFFF"));
+                            var epochTicks = uint64(KST_EPOCH_TICKS_STR);
+                            if (ticks.compare(epochTicks) < 0) return null;
+                            var diffMs = parseInt(ticks.sub(epochTicks).toString(), 10) / DOTNET_TICKS_PER_MS;
+                            if (isNaN(diffMs)) return null;
+                            return globalThis.getKstParts(Math.floor(diffMs));
+                        } catch (eDtK) {
+                            return null;
+                        }
+                    };
+                    var getKstParts = globalThis.getKstParts;
+                    var utcMsToKstDateTimeInt64 = globalThis.utcMsToKstDateTimeInt64;
+                    var kstDateToUtcMs = globalThis.kstDateToUtcMs;
+                    var dateTimeInt64ToKstParts = globalThis.dateTimeInt64ToKstParts;
                     try {
-                        var isSyncedTimeFn = new NativeFunction(baseAddr.add(0xB1D00C), "bool", ["pointer"]);
-                        var dtUtcNowFn = new NativeFunction(baseAddr.add(0x1B4F8F4), "int64", ["pointer"]);
-                        var origCurrentTimeMsFn = new NativeFunction(baseAddr.add(0xB1D2CC), "int64", ["pointer"]);
-                        Interceptor.replace(baseAddr.add(0xB1D2CC), keepCb(new NativeCallback(function (methodInfo) {
-                            var res = origCurrentTimeMsFn(methodInfo);
-                            if (res.compare(int64(0)) < 0) {
-                                return int64(String(Date.now()));
-                            }
-                            return res;
-                        }, "int64", ["pointer"])));
-                        var origCurrentTimeFn = new NativeFunction(baseAddr.add(0xB1712C), "int64", ["pointer"]);
-                        Interceptor.replace(baseAddr.add(0xB1712C), keepCb(new NativeCallback(function (methodInfo) {
-                            try {
-                                if (!isSyncedTimeFn(NULL)) return dtUtcNowFn(NULL);
-                            } catch (eCt) {}
-                            return origCurrentTimeFn(methodInfo);
-                        }, "int64", ["pointer"])));
-                        var origCurrentTimeUnixMsFn = new NativeFunction(baseAddr.add(0xB1D398), "int64", ["pointer"]);
-                        Interceptor.replace(baseAddr.add(0xB1D398), keepCb(new NativeCallback(function (methodInfo) {
-                            try {
-                                if (!isSyncedTimeFn(NULL)) return int64(String(Date.now()));
-                            } catch (eCtU) {}
-                            return origCurrentTimeUnixMsFn(methodInfo);
-                        }, "int64", ["pointer"])));
-                    } catch (eTimeMs) {}
+                        var kstNowDateTimeCb = keepCb(new NativeCallback(function (methodInfo) {
+                            return utcMsToKstDateTimeInt64(Date.now());
+                        }, "int64", ["pointer"]));
+                        var utcNowMsCb = keepCb(new NativeCallback(function (methodInfo) {
+                            return int64(String(Date.now()));
+                        }, "int64", ["pointer"]));
+                        var kstDayNumberCb = keepCb(new NativeCallback(function (methodInfo) {
+                            return int64(String(getKstParts().dayNumber));
+                        }, "int64", ["pointer"]));
+                        var kstDayOfMonthCb = keepCb(new NativeCallback(function (methodInfo) {
+                            return getKstParts().day;
+                        }, "int", ["pointer"]));
+                        var kstDayOfWeekCb = keepCb(new NativeCallback(function (methodInfo) {
+                            return getKstParts().dow;
+                        }, "int", ["pointer"]));
+
+                        Interceptor.replace(baseAddr.add(0xB1D2CC), utcNowMsCb);       // TimeControl.get_CurrentTimeMs
+                        Interceptor.replace(baseAddr.add(0xB1D93C), utcNowMsCb);       // TimeControl.get_RealTimeMs
+                        Interceptor.replace(baseAddr.add(0xB1D398), utcNowMsCb);       // TimeControl.get_CurrentTimeUnixMs
+                        Interceptor.replace(baseAddr.add(0xB1712C), kstNowDateTimeCb); // TimeControl.get_CurrentTime (KST)
+                        Interceptor.replace(baseAddr.add(0xB1DA44), kstNowDateTimeCb); // TimeControl.get_RealTime (KST)
+                        Interceptor.replace(baseAddr.add(0xB1DE34), kstNowDateTimeCb); // TimeControl.get_RealTimeBySystem (KST)
+                        Interceptor.replace(baseAddr.add(0xB1D568), kstDayNumberCb);   // TimeControl.get_CurrentDay (KST)
+                        Interceptor.replace(baseAddr.add(0xB1DB78), kstDayNumberCb);   // TimeControl.get_RealDay (KST)
+                        Interceptor.replace(baseAddr.add(0xB1D66C), kstDayOfMonthCb);  // TimeControl.get_CurrentDayOfMonth (KST)
+                        Interceptor.replace(baseAddr.add(0xB1DC7C), kstDayOfMonthCb);  // TimeControl.get_RealDayOfMonth (KST)
+                        Interceptor.replace(baseAddr.add(0xB1D748), kstDayOfWeekCb);   // TimeControl.get_CurrentDayOfWeek (KST)
+                        Interceptor.replace(baseAddr.add(0xB1DD58), kstDayOfWeekCb);   // TimeControl.get_RealDayOfWeek (KST)
+                        Interceptor.replace(baseAddr.add(0xB1EF2C), keepCb(new NativeCallback(function (dtVal, methodInfo) {
+                            var p = dateTimeInt64ToKstParts(dtVal);
+                            if (!p) return 0;
+                            return (p.dateKey === getKstParts().dateKey) ? 1 : 0;
+                        }, "bool", ["int64", "pointer"]))); // TimeControl.IsTodayLogIn (KST)
+                        var alwaysTrueTimeCb = keepCb(new NativeCallback(function (methodInfo) { return 1; }, "bool", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0xB1C758), alwaysTrueTimeCb); // TimeControl.get_IsOpened
+                        Interceptor.replace(baseAddr.add(0xB1D00C), alwaysTrueTimeCb); // TimeControl.get_IsSynced
+                        log("[🕒 KST CLOCK] Universal Korea Standard Time (UTC+9) TimeControl engine active! KST=" + getKstParts().dateKey + " ticks=" + utcMsToKstDateTimeInt64().toString());
+                    } catch (eTimeMs) {
+                        log("[-] Error installing KST TimeControl engine: " + eTimeMs.message);
+                    }
                     // Inventory capacity (CardInvenExpandCount is measured in expanded slots: 0, 20, 40, ... matching ces.json currentExpandCount)
                     Interceptor.replace(baseAddr.add(0xAB1B4C), keepCb(new NativeCallback(function (methodInfo) {
                         try {
@@ -5183,38 +5261,88 @@ function initIl2Cpp(module) {
                     "달콤한 음악과 함께 행복한 하루 되세요! 🎶"
                 ];
                 var quoteIndex = 0;
-                function triggerMemberBubble() {
+
+                function isAnyPopupOpen() {
+                    try {
+                        var prCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.popup", "PopupRoot");
+                        if (!prCls || prCls.isNull()) return false;
+                        var sf = prCls.add(0xB8).readPointer();
+                        if (!sf || sf.isNull()) return false;
+                        var inst = sf.readPointer();
+                        if (!inst || inst.isNull()) return false;
+                        return new NativeFunction(baseAddr.add(0xDEA5C4), "bool", ["pointer", "pointer"])(inst, NULL) ? true : false;
+                    } catch (ePopOpen) {
+                        return false;
+                    }
+                }
+
+                function playLoonaLobbyVoice(kindOpt, packCodeOpt) {
+                    try {
+                        var p = loadPlayerProfile();
+                        var packCode = (packCodeOpt !== undefined && packCodeOpt !== null && packCodeOpt >= 0)
+                            ? packCodeOpt
+                            : ((p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null && parseInt(p.equippedArtistPack, 10) >= 0)
+                                ? parseInt(p.equippedArtistPack, 10)
+                                : -1);
+                        if (packCode < 0 || packCode > 10) {
+                            // Fallback to wallpaper member (1001..1011 -> 0..10) or rotate 0..10
+                            var repBg = (p && p.repLobbyBgCode) ? parseInt(p.repLobbyBgCode, 10) : 1001;
+                            if (repBg >= 1001 && repBg <= 1011) {
+                                packCode = repBg - 1001;
+                            } else {
+                                packCode = quoteIndex % 11;
+                            }
+                        }
+                        var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
+                        var relCandidates = [];
+                        if (kindOpt === "ready") {
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_r0.a.bytes");
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
+                        } else if (kindOpt === "preview") {
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_p0.a.bytes");
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
+                        } else if (kindOpt === "attendance") {
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
+                        } else {
+                            var suffixes = ["_p0.a.bytes", "_a0.a.bytes", "_o0.a.bytes", "_s0.a.bytes", "_e0.a.bytes"];
+                            var chosenSuf = suffixes[quoteIndex % suffixes.length];
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + chosenSuf);
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
+                        }
+                        var chosenRel = null;
+                        for (var ri = 0; ri < relCandidates.length; ri++) {
+                            if (fileExists(filesRoot + relCandidates[ri])) {
+                                chosenRel = relCandidates[ri];
+                                break;
+                            }
+                        }
+                        if (chosenRel) {
+                            var playVoiceFn = new NativeFunction(baseAddr.add(0xD0A16C), "int", ["pointer", "pointer"]);
+                            playVoiceFn(createIl2CppString(filesRoot + chosenRel), NULL);
+                            log("[🎤 LOBBY VOICE] Playing LOONA voice clip: " + chosenRel);
+                        }
+                    } catch (eLv) {
+                        log("[-] [LOBBY VOICE] warn: " + eLv.message);
+                    }
+                }
+
+                function triggerMemberBubble(playAudio) {
                     if (globalMemberView && !globalMemberView.isNull()) {
                         try {
-                            var vbAnim = globalMemberView.add(0x38).readPointer();
-                            var vbTouch = globalMemberView.add(0x40).readPointer();
                             var vbRt = globalMemberView.add(0x48).readPointer();
-                            var vbImg = globalMemberView.add(0x50).readPointer();
                             var vbText = globalMemberView.add(0x58).readPointer();
-                            log("[💬 BUBBLE DEBUG] anim=" + vbAnim + " touch=" + vbTouch + " rt=" + vbRt + " img=" + vbImg + " text=" + vbText);
-
-                            if (globalLobbyView && !globalLobbyView.isNull()) {
-                                var lvAnim = globalLobbyView.add(0xc8).readPointer();
-                                var lvTouch = globalLobbyView.add(0xd0).readPointer();
-                                var lvRight = globalLobbyView.add(0xd8).readPointer();
-                                log("[💬 LOBBY BUBBLE DEBUG] anim=" + lvAnim + " touch=" + lvTouch + " right=" + lvRight);
-                            }
-
-                            // If vbRt is present, ensure its gameObject is active and brought to front
                             var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
                             var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
                             if (!vbRt.isNull()) {
                                 var vbGo = getGoFn(vbRt);
                                 if (!vbGo.isNull()) {
                                     setActiveFn(vbGo, 1);
-                                    log("[💬 BUBBLE DEBUG] Activated vbRt GameObject: " + vbGo);
                                 }
                             }
                             if (!vbText.isNull()) {
                                 var txtGo = getGoFn(vbText);
                                 if (!txtGo.isNull()) {
                                     setActiveFn(txtGo, 1);
-                                    log("[💬 BUBBLE DEBUG] Activated voiceText GameObject: " + txtGo);
                                 }
                             }
 
@@ -5223,7 +5351,10 @@ function initIl2Cpp(module) {
                             quoteIndex++;
                             var msgStr = createIl2CppString(qText);
                             onMemberTouchFn(globalMemberView, msgStr, NULL);
-                            log("[💬 BUBBLE] Voice bubble displayed with quote: " + qText);
+                            if (playAudio) {
+                                playLoonaLobbyVoice("lobby");
+                            }
+                            log("[💬 BUBBLE] Voice bubble displayed with quote: " + qText + " (audio=" + (!!playAudio) + ")");
                         } catch (eMb) {
                             log("[-] Error displaying member bubble: " + eMb.message);
                         }
@@ -5240,7 +5371,7 @@ function initIl2Cpp(module) {
                                     log("[👆 INPUT TAP] Touch/Click detected on screen during TitleScene TOUCH TO START!");
                                     triggerLobbyTransition("Input.GetMouseButtonDown");
                                 }
-                            } else if (globalSceneId === 3 && globalMemberView && !globalMemberView.isNull()) {
+                            } else if (globalSceneId === 3 && globalMemberView && !globalMemberView.isNull() && !isAnyPopupOpen()) {
                                 var nowMs = Date.now();
                                 if (nowMs - lastBubbleTapTime > 1200) {
                                     try {
@@ -5249,16 +5380,13 @@ function initIl2Cpp(module) {
                                         getMousePosFn(posBuf);
                                         var mx = posBuf.readFloat();
                                         var my = posBuf.add(4).readFloat();
-                                        // Screen coordinates: center area (mx between 350 and 1500, my between 150 and 850)
-                                        if (mx >= 350 && mx <= 1500 && my >= 150 && my <= 850) {
+                                        // Center idol area only (excludes TopBar, NewsBanner bottom-left, side menus & Ready)
+                                        if (mx >= 650 && mx <= 1750 && my >= 220 && my <= 860) {
                                             lastBubbleTapTime = nowMs;
-                                            log("[👆 IDOL TAP] Tap in center idol area (" + Math.round(mx) + ", " + Math.round(my) + ") -> Triggering Voice Bubble!");
-                                            triggerMemberBubble();
+                                            log("[👆 IDOL TAP] Tap in center idol area (" + Math.round(mx) + ", " + Math.round(my) + ") -> Triggering Voice Bubble + Audio!");
+                                            triggerMemberBubble(true);
                                         }
-                                    } catch (pe) {
-                                        lastBubbleTapTime = nowMs;
-                                        triggerMemberBubble();
-                                    }
+                                    } catch (pe) {}
                                 }
                             }
                         }
@@ -5388,40 +5516,28 @@ function initIl2Cpp(module) {
                     log("[-] Error hooking TutorialControl: " + te.message);
                 }
 
-                function applyLobbyWallpaperState(profileOpt, memberViewOpt) {
+                var lobbySlideshowList = [];
+                var lobbySlideshowIndex = 0;
+                var lobbySlideshowLastSwitchMs = 0;
+                var LOBBY_SLIDESHOW_INTERVAL_MS = 8000;
+                var pendingLobbyBadgeRefresh = false;
+
+                function applyLobbyWallpaperById(chosenBgId, memberViewOpt) {
                     try {
                         var mv = memberViewOpt || globalMemberView;
-                        if (!mv || mv.isNull()) return;
+                        if (!mv || mv.isNull()) return false;
                         var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
                         var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
                         var memberImg = mv.add(0x50).readPointer();
-                        if (!memberImg || memberImg.isNull()) return;
+                        if (!memberImg || memberImg.isNull()) return false;
                         var memberImgGo = getGoFn(memberImg);
 
-                        var p = profileOpt || loadPlayerProfile();
-                        if (p) ensureProfileUserFields(p);
-                        var eqList = (p && Array.isArray(p.equipedLobbyBgList)) ? p.equipedLobbyBgList : [];
-                        var chosenBgId = -1;
-                        if (eqList.length > 0) {
-                            var rep = (p && p.repLobbyBgCode !== undefined && p.repLobbyBgCode !== null) ? parseInt(p.repLobbyBgCode, 10) : -1;
-                            if (!isNaN(rep) && rep >= 1001 && rep <= 1076 && eqList.indexOf(rep) !== -1) {
-                                chosenBgId = rep;
-                            } else {
-                                chosenBgId = parseInt(eqList[0], 10) || -1;
-                            }
-                        }
-
                         if (chosenBgId < 1001 || chosenBgId > 1076) {
-                            // No wallpaper equipped -> hide memberImg so animated Lobby video shows cleanly
-                            if (memberImgGo && !memberImgGo.isNull()) {
-                                setActiveFn(memberImgGo, 0);
-                            }
-                            try {
-                                new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 0, NULL);
-                            } catch (eDisImg) {}
+                            if (memberImgGo && !memberImgGo.isNull()) setActiveFn(memberImgGo, 0);
+                            try { new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 0, NULL); } catch (eDisImg) {}
                             try { ensureMainVideoPlayingAndVisible(); } catch (eVidShow) {}
                             log("[🎨 LOBBY BG] No equipped wallpaper (equipedLobbyBgList=[]); memberImage hidden -> animated background video visible!");
-                            return;
+                            return true;
                         }
 
                         var weoihxdDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/weoihxd/";
@@ -5429,6 +5545,8 @@ function initIl2Cpp(module) {
                         if (!fileExists(bgFilePath)) {
                             bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes.png";
                         }
+                        if (!fileExists(bgFilePath)) return false;
+
                         var readAllBytesMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllBytes", 1);
                         var pathIl2cppStr = createIl2CppString(bgFilePath);
                         var argsRead = Memory.alloc(Process.pointerSize);
@@ -5467,16 +5585,166 @@ function initIl2Cpp(module) {
                                 } catch (re) {
                                     log("[-] Error sizing memberRt: " + re.message);
                                 }
-                                try {
-                                    new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 1, NULL);
-                                } catch (eEnImg) {}
-                                if (memberImgGo && !memberImgGo.isNull()) {
-                                    setActiveFn(memberImgGo, 1);
-                                }
+                                try { new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 1, NULL); } catch (eEnImg) {}
+                                if (memberImgGo && !memberImgGo.isNull()) setActiveFn(memberImgGo, 1);
+                                return true;
                             }
+                        }
+                    } catch (eAlwId) {
+                        log("[-] Error in applyLobbyWallpaperById: " + eAlwId.message);
+                    }
+                    return false;
+                }
+
+                function applyLobbyWallpaperState(profileOpt, memberViewOpt) {
+                    try {
+                        var mv = memberViewOpt || globalMemberView;
+                        if (!mv || mv.isNull()) return;
+                        var p = profileOpt || loadPlayerProfile();
+                        if (p) ensureProfileUserFields(p);
+                        var rawEq = (p && Array.isArray(p.equipedLobbyBgList)) ? p.equipedLobbyBgList : [];
+                        var eqList = [];
+                        for (var ei = 0; ei < rawEq.length; ei++) {
+                            var cid = parseInt(rawEq[ei], 10);
+                            if (!isNaN(cid) && cid >= 1001 && cid <= 1076 && eqList.indexOf(cid) === -1) {
+                                eqList.push(cid);
+                            }
+                        }
+                        lobbySlideshowList = eqList;
+                        lobbySlideshowLastSwitchMs = Date.now();
+
+                        var chosenBgId = -1;
+                        if (eqList.length > 0) {
+                            var rep = (p && p.repLobbyBgCode !== undefined && p.repLobbyBgCode !== null) ? parseInt(p.repLobbyBgCode, 10) : -1;
+                            var repIdx = (!isNaN(rep) && rep >= 1001 && rep <= 1076) ? eqList.indexOf(rep) : -1;
+                            if (repIdx !== -1) {
+                                lobbySlideshowIndex = repIdx;
+                                chosenBgId = rep;
+                            } else {
+                                lobbySlideshowIndex = 0;
+                                chosenBgId = eqList[0];
+                            }
+                        } else {
+                            lobbySlideshowIndex = 0;
+                        }
+                        applyLobbyWallpaperById(chosenBgId, mv);
+                        if (eqList.length >= 2) {
+                            log("[🎞️ LOBBY SLIDESHOW] Active with " + eqList.length + " wallpapers: [" + eqList.join(",") + "] (interval=" + (LOBBY_SLIDESHOW_INTERVAL_MS / 1000) + "s)");
                         }
                     } catch (eAlw) {
                         log("[-] Error in applyLobbyWallpaperState: " + eAlw.message);
+                    }
+                }
+
+                function refreshLobbyReadyButton(lobbyViewOpt) {
+                    try {
+                        var lv = lobbyViewOpt || globalLobbyView;
+                        if (!lv || lv.isNull()) return;
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
+                        var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
+                        var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
+
+                        var p = loadPlayerProfile();
+                        var apCode = (p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null) ? parseInt(p.equippedArtistPack, 10) : -1;
+                        var autographTex = NULL;
+                        if (!isNaN(apCode) && apCode >= 0 && apCode <= 10) {
+                            autographTex = loadLocalTexture2D("asiudgasg/asodhsg/holkjb/" + apCode + "_rb.i.bytes");
+                        }
+                        var hasAutograph = (autographTex && !autographTex.isNull());
+
+                        var btnReady = lv.add(0x68).readPointer();
+                        var strReady = createIl2CppString("Ready");
+                        if (btnReady && !btnReady.isNull()) {
+                            var btnGo = btnReady.add(0x10).readPointer();
+                            if (btnGo && !btnGo.isNull()) setActiveFn(btnGo, 1);
+                            var box = btnReady.add(0x50).readPointer();
+                            if (box && !box.isNull()) {
+                                var boxGo = getGoFn(box);
+                                if (boxGo && !boxGo.isNull()) setActiveFn(boxGo, 1);
+                            }
+                            var label = btnReady.add(0x60).readPointer();
+                            if (label && !label.isNull()) {
+                                setTextFn(label, strReady, NULL);
+                                var labelGo = getGoFn(label);
+                                if (labelGo && !labelGo.isNull()) setActiveFn(labelGo, hasAutograph ? 0 : 1);
+                                try { setColorFn(label, 0.28, 0.38, 0.65, 1.0, NULL); } catch (ce) {}
+                            }
+                        }
+
+                        var readyText = lv.add(0x120).readPointer();
+                        if (readyText && !readyText.isNull()) {
+                            setTextFn(readyText, strReady, NULL);
+                            var rtGo = getGoFn(readyText);
+                            if (rtGo && !rtGo.isNull()) {
+                                setActiveFn(rtGo, hasAutograph ? 0 : 1);
+                                try { setColorFn(readyText, 0.28, 0.38, 0.65, 1.0, NULL); } catch (ce2) {}
+                            }
+                        }
+
+                        var readyAuto = lv.add(0x128).readPointer();
+                        if (readyAuto && !readyAuto.isNull()) {
+                            var raGo = getGoFn(readyAuto);
+                            if (hasAutograph) {
+                                var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
+                                setTextureFn(readyAuto, autographTex, NULL);
+                                readyAuto.add(0xD0).writePointer(autographTex);
+                                try { setColorFn(readyAuto, 1.0, 1.0, 1.0, 1.0, NULL); } catch (ce3) {}
+                                if (raGo && !raGo.isNull()) setActiveFn(raGo, 1);
+                                log("[✍️ READY BUTTON] Loaded Artist Pack autograph: holkjb/" + apCode + "_rb.i.bytes");
+                            } else {
+                                if (raGo && !raGo.isNull()) setActiveFn(raGo, 0);
+                            }
+                        }
+                    } catch (eRdy) {
+                        log("[-] Error in refreshLobbyReadyButton: " + eRdy.message);
+                    }
+                }
+
+                var offlineNewsBannerPaths = [
+                    "asiudgasg/asodhsg/wehgswoi/hufevcz/us/0.i.bytes",
+                    "asiudgasg/asodhsg/wehgswoi/hufevcz/us/1.i.bytes",
+                    "asiudgasg/asodhsg/wehgswoi/hufevcz/us/2.i.bytes",
+                    "asiudgasg/asodhsg/wehgswoi/hufevcz/us/3.i.bytes",
+                    "asiudgasg/asodhsg/wehgswoi/hufevcz/us/4.i.bytes"
+                ];
+
+                function populateOfflineLobbyNewsBanner(lobbyViewOpt) {
+                    try {
+                        var lv = lobbyViewOpt || globalLobbyView;
+                        if (!lv || lv.isNull()) return;
+                        var newsView = lv.add(0x50).readPointer();
+                        if (!newsView || newsView.isNull()) return;
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
+                        var newsGo = getGoFn(newsView);
+                        if (!newsGo || newsGo.isNull()) return;
+
+                        var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
+                        var existing = [];
+                        for (var i = 0; i < offlineNewsBannerPaths.length; i++) {
+                            var rel = offlineNewsBannerPaths[i];
+                            if (fileExists(filesRoot + rel) || fileExists(filesRoot + rel + ".png")) {
+                                existing.push(rel);
+                            }
+                        }
+                        if (existing.length === 0) {
+                            setActiveFn(newsGo, 0);
+                            return;
+                        }
+                        var dpList = createDownloadPathList(existing);
+                        if (!dpList || dpList.isNull()) {
+                            setActiveFn(newsGo, 0);
+                            return;
+                        }
+                        setActiveFn(newsGo, 1);
+                        // LobbyNewsView.SetNews(List<WWWFile.DownloadPath> pathArray, float refreshTime) at 0xB448AC
+                        new NativeFunction(baseAddr.add(0xB448AC), "void", ["pointer", "pointer", "float", "pointer"])(
+                            newsView, dpList, 5.0, NULL
+                        );
+                        log("[📰 LOBBY NEWS] Activated offline News Banner carousel with " + existing.length + " local LOONA banners!");
+                    } catch (eNews) {
+                        log("[-] Error populating offline News Banner: " + eNews.message);
                     }
                 }
 
@@ -5532,60 +5800,9 @@ function initIl2Cpp(module) {
                                     log("[🎨 LOBBY ACTIVATOR] Activated buttonObjs GameObject: " + buttonObjs);
                                 }
 
-                                // btnReady (offset 0x68, ButtonCache which inherits from UICache)
-                                // In UICache: gameObject is field at offset 0x10!
-                                var btnReady = lobbyView.add(0x68).readPointer();
-                                var setTextFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
-                                var strReady = createIl2CppString("Ready");
-
-                                if (!btnReady.isNull()) {
-                                    var btnGo = btnReady.add(0x10).readPointer();
-                                    if (!btnGo.isNull()) {
-                                        setActiveFn(btnGo, 1);
-                                        log("[🎉 READY BUTTON] Activated btnReady.gameObject: " + btnGo);
-                                    }
-                                    // box (Image, offset 0x50)
-                                    var box = btnReady.add(0x50).readPointer();
-                                    if (!box.isNull()) {
-                                        var boxGo = getGoFn(box);
-                                        if (!boxGo.isNull()) setActiveFn(boxGo, 1);
-                                        log("[🎉 READY BUTTON] Activated box: " + boxGo);
-                                    }
-                                    // label (Text, offset 0x60)
-                                    var label = btnReady.add(0x60).readPointer();
-                                    if (!label.isNull()) {
-                                        setTextFn(label, strReady, NULL);
-                                        var labelGo = getGoFn(label);
-                                        if (!labelGo.isNull()) setActiveFn(labelGo, 1);
-                                        try {
-                                            var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
-                                            setColorFn(label, 0.28, 0.38, 0.65, 1.0, NULL);
-                                        } catch (ce) {}
-                                        log("[🎉 READY BUTTON] Set text 'Ready' on label: " + labelGo);
-                                    }
-                                }
-
-                                // readyText (offset 0x120, Text) & readyAutograph (offset 0x128, RawImage)
-                                var readyText = lobbyView.add(0x120).readPointer();
-                                if (!readyText.isNull()) {
-                                    setTextFn(readyText, strReady, NULL);
-                                    var rtGo = getGoFn(readyText);
-                                    if (!rtGo.isNull()) {
-                                        setActiveFn(rtGo, 1);
-                                        try {
-                                            var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
-                                            setColorFn(readyText, 0.28, 0.38, 0.65, 1.0, NULL);
-                                        } catch (ce) {}
-                                    }
-                                }
-                                var readyAuto = lobbyView.add(0x128).readPointer();
-                                if (!readyAuto.isNull()) {
-                                    var raGo = getGoFn(readyAuto);
-                                    if (!raGo.isNull()) {
-                                        setActiveFn(raGo, 0); // Hide duplicate autograph thumbnail
-                                        log("[🎉 READY BUTTON] Deactivated readyAutograph: " + raGo);
-                                    }
-                                }
+                                // Ready button (supports Artist Pack autograph from holkjb/ or clean Ready label)
+                                globalLobbyView = lobbyView;
+                                refreshLobbyReadyButton(lobbyView);
 
                                 // blank (offset 0x48, UICache)
                                 var blank = lobbyView.add(0x48).readPointer();
@@ -5596,16 +5813,8 @@ function initIl2Cpp(module) {
                                     }
                                 }
 
-                                // newsView (offset 0x50, LobbyNewsView)
-                                // Deactivate empty placeholder box so it doesn't obstruct background
-                                var newsView = lobbyView.add(0x50).readPointer();
-                                if (!newsView.isNull()) {
-                                    var newsGo = getGoFn(newsView);
-                                    if (!newsGo.isNull()) {
-                                        setActiveFn(newsGo, 0);
-                                        log("[🎨 LOBBY ACTIVATOR] NewsView placeholder deactivated to keep view clean");
-                                    }
-                                }
+                                // newsView (offset 0x50, LobbyNewsView) -> offline News Banner carousel
+                                populateOfflineLobbyNewsBanner(lobbyView);
 
                                 // memberView (offset 0x58, LobbyMemberView)
                                 var memberView = lobbyView.add(0x58).readPointer();
@@ -5630,15 +5839,16 @@ function initIl2Cpp(module) {
                                     log("[-] Error in InitMenus: " + ime.message);
                                 }
 
-                                // Store references and trigger initial LOONA Voice Bubble
+                                // Store references and trigger initial LOONA Voice Bubble (silent on scene load, plays audio on tap)
                                 globalLobbyView = lobbyView;
                                 globalMemberView = memberView;
                                 try {
-                                    triggerMemberBubble();
+                                    triggerMemberBubble(false);
                                     log("[🎨 LOBBY] Initial LOONA Member Voice Bubble triggered!");
                                 } catch (eBtrig) {
                                     log("[-] Error triggering initial member bubble: " + eBtrig.message);
                                 }
+                                pendingLobbyBadgeRefresh = true;
 
                                 // Adjust Camera clearFlags to avoid solid color blocking
                                 try {
@@ -7904,12 +8114,18 @@ function initIl2Cpp(module) {
                     }
                 }
 
-                // Safely stub Storage<long, Card>.get_Values (0x1E63A14) to return NULL so OpenCard does not fault
+                // Safely stub Storage<long, Card>.get_Values (0x1E63A14) to return NULL so OpenCard does not fault,
+                // while forwarding Storage<long, Message>.get_Values when MessageControl.Open reads offline Inbox messages!
                 try {
-                    Interceptor.replace(baseAddr.add(0x1E63A14), new NativeCallback(function (methodInfo) {
+                    var origStorageLongGetValuesFn = new NativeFunction(baseAddr.add(0x1E63A14), "pointer", ["pointer"]);
+                    globalThis.allowStorageLongMessageValues = false;
+                    Interceptor.replace(baseAddr.add(0x1E63A14), keepCb(new NativeCallback(function (methodInfo) {
+                        if (globalThis.allowStorageLongMessageValues) {
+                            return origStorageLongGetValuesFn(methodInfo);
+                        }
                         return NULL;
-                    }, "pointer", ["pointer"]));
-                    log("[+] Interceptor.replace installed on Storage<long, Card>.get_Values (0x1E63A14)!");
+                    }, "pointer", ["pointer"])));
+                    log("[+] Interceptor.replace installed on Storage<long, Card>.get_Values (0x1E63A14) [Message pass-through enabled]!");
                 } catch (eRep) {
                     log("[-] Error replacing Storage.get_Values: " + eRep.message);
                 }
@@ -23494,17 +23710,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     log("[-] Error hooking CardBookScene.OnBack: " + eObh.message);
                 }
 
-                // Safe stubs for LobbyScene.OnUpdate (0xB47AB8) and LobbyScene.SetMyCollectionNewMark (0xB478DC)
+                // LobbyScene.OnUpdate (0xB47AB8) main-thread heartbeat & LobbyScene.SetMyCollectionNewMark (0xB478DC)
+                var lastLobbyHeartbeatMs = 0;
                 try {
-                    Interceptor.replace(baseAddr.add(0xB47AB8), new NativeCallback(function (thisPtr, methodInfo) {
-                        return;
-                    }, "void", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB478DC), new NativeCallback(function (thisPtr, methodInfo) {
-                        return;
-                    }, "void", ["pointer", "pointer"]));
-                    log("[+] Safe stubs installed for LobbyScene.OnUpdate (0xB47AB8) & SetMyCollectionNewMark (0xB478DC)!");
+                    Interceptor.replace(baseAddr.add(0xB47AB8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var nowMs = Date.now();
+                        if (nowMs - lastLobbyHeartbeatMs < 1000) return;
+                        lastLobbyHeartbeatMs = nowMs;
+                        try {
+                            if (typeof tickOfflineLobbyMainThread === "function") {
+                                tickOfflineLobbyMainThread(nowMs);
+                            }
+                        } catch (eHb) {}
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB478DC), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        pendingLobbyBadgeRefresh = true;
+                    }, "void", ["pointer", "pointer"])));
+                    log("[+] Installed LobbyScene.OnUpdate (0xB47AB8) heartbeat & SetMyCollectionNewMark (0xB478DC) hooks!");
                 } catch (eLobbyStubs) {
-                    log("[-] Error installing LobbyScene safe stubs: " + eLobbyStubs.message);
+                    log("[-] Error installing LobbyScene hooks: " + eLobbyStubs.message);
                 }
 
                 // Offline User Profile, ProfileControl, LobbyBgDataControl, Ranking & Edit Sub-Flows
@@ -27036,6 +27260,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 ensureProfileUserFields(p);
                                 p.equippedArtistPack = isEquip ? code : -1;
                                 savePlayerProfile(p);
+                                try { refreshLobbyReadyButton(); } catch (eRrb) {}
                                 log("[🎤 SHOP ARTIST] EquipArtistPack(code=" + code + ", isEquip=" + isEquip + ") -> equippedArtistPack=" + p.equippedArtistPack);
                             } catch (eEqAp) {
                                 log("[-] [SHOP ARTIST] EquipArtistPack error: " + eEqAp.message);
@@ -27078,8 +27303,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }, "void", ["pointer", "pointer", "pointer"])));
 
                         Interceptor.replace(baseAddr.add(0xB76710), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
-                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> offline archive has no bundled voice .ogg");
-                            showOfflineToast("Artist Pack voice audio previews are not bundled in this offline archive.", 2.2);
+                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> playing bundled LOONA Artist Pack voice!");
+                            playLoonaLobbyVoice("preview", idx);
                         }, "void", ["pointer", "int", "pointer"])));
 
                         // 3e. Store.checkDuplicateItem (0xB6E0C4) & StoreControl.BuyRecommend (0xB826F0)
@@ -27221,6 +27446,1313 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         log("[+] Offline Shop Phase 1, Phase 2 & Phase 3 hooks installed!");
                     } catch (eShopHooks) {
                         log("[-] Error installing Offline Shop hooks: " + eShopHooks.message);
+                    }
+
+                    // =========================================================================
+                    // 🏛️ OFFLINE LOBBY ETAPA 1 ENGINE (KST UTC+9, Message Inbox, News Banner,
+                    //    Monthly Attendance, Playtime Attendance, Event Attendance, Dynamic Badges)
+                    // =========================================================================
+                    var offlineAttendanceTablesLoaded = false;
+                    var offlineAddRowsByMonthDay = {};   // "M-D" -> add.json row
+                    var offlineEatRowsByGroupDay = {};   // "G-D" -> eat.json row
+                    var offlinePtaRow = null;            // pta.json row 0
+                    var offlinePlaytimeUnsavedTicks = 0;
+
+                    function createOfflineSuccessNetworkHandler() {
+                        try {
+                            var nhCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client/NetworkHandler") ||
+                                        getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client/NetworkHandler");
+                            if (!nhCls || nhCls.isNull()) {
+                                var cliCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client") ||
+                                             getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client");
+                                if (cliCls && !cliCls.isNull() && il2cpp_class_get_nested_types) {
+                                    var it = Memory.alloc(Process.pointerSize);
+                                    it.writePointer(NULL);
+                                    var nt;
+                                    while (!(nt = il2cpp_class_get_nested_types(cliCls, it)).isNull()) {
+                                        if (il2cpp_class_get_name(nt).readUtf8String() === "NetworkHandler") { nhCls = nt; break; }
+                                    }
+                                }
+                            }
+                            if (!nhCls || nhCls.isNull()) return NULL;
+                            var nhObj = il2cpp_object_new(nhCls);
+                            nhObj.add(0x18).writeU32(1); // STATUS.SUCCESS = 1
+                            var respCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.protocol", "Response") ||
+                                          getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.protocol", "Response");
+                            if (respCls && !respCls.isNull()) {
+                                var respObj = il2cpp_object_new(respCls);
+                                try { new NativeFunction(baseAddr.add(0xF92448), "void", ["pointer", "pointer"])(respObj, NULL); } catch (eRc) {}
+                                respObj.add(0x10).writeS32(1000); // code = 1000 (SUCCESS)
+                                nhObj.add(0x20).writePointer(respObj);
+                            } else {
+                                log("[-] [LOBBY] WARNING: Response class not found!");
+                            }
+                            return nhObj;
+                        } catch (eNh) {
+                            log("[-] [LOBBY] createOfflineSuccessNetworkHandler error: " + eNh.message);
+                            return NULL;
+                        }
+                    }
+
+                    function ensureLobbyOfflineState(profile) {
+                        if (!profile) return null;
+                        var kst = getKstParts();
+                        var changed = false;
+                        if (!profile.lobbyOffline || typeof profile.lobbyOffline !== "object") {
+                            profile.lobbyOffline = {};
+                            changed = true;
+                        }
+                        var lo = profile.lobbyOffline;
+                        if (typeof lo.nextMessageId !== "number" || lo.nextMessageId < 100001) {
+                            lo.nextMessageId = 100001;
+                            changed = true;
+                        }
+                        if (!Array.isArray(lo.messages)) {
+                            lo.messages = [];
+                            changed = true;
+                        }
+                        if (!lo.welcomeGiftSeeded) {
+                            lo.welcomeGiftSeeded = true;
+                            var expMs = Date.now() + 30 * 86400 * 1000;
+                            lo.messages.push({
+                                id: lo.nextMessageId++,
+                                type: 3, // MessageType.GIFT
+                                subject: "Welcome to SuperStar LOONA Offline!",
+                                description: "Thank you for playing SuperStar LOONA Revival! Claim your welcome gift below.",
+                                sender: "LOONA Staff",
+                                paymentCat: 10, // FREE_RHYTHM_POINT
+                                quantity: 5000,
+                                itemSub: "",
+                                isLimited: false,
+                                expiredAt: expMs,
+                                status: 0
+                            });
+                            lo.messages.push({
+                                id: lo.nextMessageId++,
+                                type: 3, // MessageType.GIFT
+                                subject: "Orbit Appreciation Gift",
+                                description: "Enjoy 50 free Diamonds in standalone offline mode!",
+                                sender: "LOONA Staff",
+                                paymentCat: 9, // FREE_DIAMOND
+                                quantity: 50,
+                                itemSub: "",
+                                isLimited: false,
+                                expiredAt: expMs,
+                                status: 0
+                            });
+                            changed = true;
+                        }
+                        // Prune expired or deleted messages cleanly
+                        var nowUtc = Date.now();
+                        var kept = [];
+                        for (var mi = 0; mi < lo.messages.length; mi++) {
+                            var m = lo.messages[mi];
+                            if (!m) continue;
+                            if (m.status === 2 || m.status === 3) { changed = true; continue; }
+                            if (m.expiredAt && m.expiredAt < nowUtc) { changed = true; continue; }
+                            kept.push(m);
+                        }
+                        if (kept.length !== lo.messages.length) lo.messages = kept;
+
+                        // Monthly Attendance (KST month reset)
+                        if (!lo.attendance || typeof lo.attendance !== "object") {
+                            lo.attendance = { monthKey: kst.monthKey, claimedDays: [], lastClaimKstDate: "", consecutiveCount: 0 };
+                            changed = true;
+                        }
+                        if (lo.attendance.monthKey !== kst.monthKey) {
+                            lo.attendance.monthKey = kst.monthKey;
+                            lo.attendance.claimedDays = [];
+                            lo.attendance.lastClaimKstDate = "";
+                            lo.attendance.consecutiveCount = 0;
+                            changed = true;
+                        }
+                        if (!Array.isArray(lo.attendance.claimedDays)) {
+                            lo.attendance.claimedDays = [];
+                            changed = true;
+                        }
+
+                        // Event Attendance (KST day check-in)
+                        if (!lo.eventAttendance || typeof lo.eventAttendance !== "object") {
+                            lo.eventAttendance = { groupCode: 1, claimedDays: [], lastClaimKstDate: "" };
+                            changed = true;
+                        }
+                        if (!Array.isArray(lo.eventAttendance.claimedDays)) {
+                            lo.eventAttendance.claimedDays = [];
+                            changed = true;
+                        }
+
+                        // Playtime Attendance (KST midnight daily reset)
+                        if (!lo.playtime || typeof lo.playtime !== "object") {
+                            lo.playtime = { kstDateKey: kst.dateKey, cumulativeSec: 0, claimedSteps: [false, false, false, false, false, false] };
+                            changed = true;
+                        }
+                        if (lo.playtime.kstDateKey !== kst.dateKey) {
+                            lo.playtime.kstDateKey = kst.dateKey;
+                            lo.playtime.cumulativeSec = 0;
+                            lo.playtime.claimedSteps = [false, false, false, false, false, false];
+                            changed = true;
+                        }
+                        if (!Array.isArray(lo.playtime.claimedSteps) || lo.playtime.claimedSteps.length < 6) {
+                            lo.playtime.claimedSteps = [false, false, false, false, false, false];
+                            changed = true;
+                        }
+
+                        if (changed) {
+                            try { savePlayerProfile(profile); } catch (eSaveLo) {}
+                        }
+                        return lo;
+                    }
+
+                    function enqueueOfflineInboxMessage(profile, spec) {
+                        var lo = ensureLobbyOfflineState(profile);
+                        if (!lo) return null;
+                        var msg = {
+                            id: lo.nextMessageId++,
+                            type: (spec.type !== undefined) ? spec.type : 3,
+                            subject: String(spec.subject || "Offline Reward"),
+                            description: String(spec.description || "Claim your reward from the Message Box!"),
+                            sender: String(spec.sender || "LOONA Staff"),
+                            paymentCat: (spec.paymentCat !== undefined) ? spec.paymentCat : 10,
+                            quantity: Math.max(1, parseInt(spec.quantity, 10) || 1),
+                            itemSub: String(spec.itemSub || ""),
+                            isLimited: !!spec.isLimited,
+                            expiredAt: Date.now() + 30 * 86400 * 1000,
+                            status: 0
+                        };
+                        lo.messages.unshift(msg);
+                        return msg;
+                    }
+
+                    function generateOfflineRewardCards(count, minGrade, maxGrade, profile) {
+                        var cards = [];
+                        try {
+                            ensureOfflineShopCardPools();
+                            var pool = (offlineShopCardPoolNormal && offlineShopCardPoolNormal.length > 0)
+                                ? offlineShopCardPoolNormal
+                                : (offlineShopCardPoolAll || []);
+                            if (pool.length === 0) return cards;
+                            var nextId = 5000001;
+                            if (profile && Array.isArray(profile.inventoryCards)) {
+                                for (var idi = 0; idi < profile.inventoryCards.length; idi++) {
+                                    var cid = profile.inventoryCards[idi] && profile.inventoryCards[idi].objectID;
+                                    if (typeof cid === "number" && cid >= nextId) nextId = cid + 1;
+                                }
+                            }
+                            var loG = Math.max(0, Math.min(4, minGrade || 0));
+                            var hiG = Math.max(loG, Math.min(4, maxGrade !== undefined ? maxGrade : loG));
+                            for (var i = 0; i < count; i++) {
+                                var meta = pool[Math.floor(Math.random() * pool.length)];
+                                var grade = loG + Math.floor(Math.random() * (hiG - loG + 1));
+                                var isPrism = (grade >= 2 && Math.random() < 0.15) ? 1 : 0;
+                                cards.push({
+                                    objectID: nextId++,
+                                    code: meta.code,
+                                    grade: grade,
+                                    level: 1,
+                                    locked: false,
+                                    prism: isPrism,
+                                    equipped: false,
+                                    createdAt: Date.now()
+                                });
+                            }
+                        } catch (eGrc) {
+                            log("[-] [LOBBY REWARD] generateOfflineRewardCards warn: " + eGrc.message);
+                        }
+                        return cards;
+                    }
+
+                    function grantOfflinePaymentCategory(profile, paymentCat, quantity, tagStr) {
+                        ensureProfileUserFields(profile);
+                        var qty = Math.max(1, parseInt(quantity, 10) || 1);
+                        var cat = parseInt(paymentCat, 10);
+                        var provideEntry = { tag: tagStr || "offline", item: cat, quantity: qty, providableItemCode: 0 };
+
+                        if (cat === 4 || cat === 9) { // DIAMOND / FREE_DIAMOND
+                            profile.diamond = (parseInt(profile.diamond, 10) || 0) + qty;
+                            provideEntry.providableItemCode = 2;
+                        } else if (cat === 5 || cat === 10) { // RHYTHM_POINT / FREE_RHYTHM_POINT
+                            profile.rhythmPoint = (parseInt(profile.rhythmPoint, 10) || 0) + qty;
+                            provideEntry.providableItemCode = 1;
+                        } else if (cat === 6 || cat === 11) { // HEADPHONE / FREE_HEADPHONE
+                            profile.headphone = (parseInt(profile.headphone, 10) || 0) + qty;
+                            provideEntry.providableItemCode = 3;
+                        } else if (cat === 0 || cat === 1 || cat === 2 || cat === 8 || cat === 29 || cat === 30 || cat === 31) {
+                            var cardCount = qty;
+                            if (cat === 29) cardCount = 5;
+                            else if (cat === 30) cardCount = 10;
+                            else if (cat === 31) cardCount = 30;
+                            var minG = (cat === 1 || cat === 2 || cat === 29 || cat === 30 || cat === 31) ? 1 : 0;
+                            var maxG = (cat === 1 || cat === 2 || cat === 29 || cat === 30 || cat === 31) ? 3 : 2;
+                            var cards = generateOfflineRewardCards(Math.min(30, cardCount), minG, maxG, profile);
+                            for (var ci = 0; ci < cards.length; ci++) profile.inventoryCards.push(cards[ci]);
+                            try { syncAccountOwnedCards(); } catch (eSc) {}
+                            try { isCardBookDataEnsured = false; } catch (eCb) {}
+                            try {
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                provideEntry.contextPtr = jParse(createIl2CppString(JSON.stringify(cards)), NULL);
+                            } catch (eJp) {}
+                            provideEntry.item = 1; // CARD_PACK_PREMIUM -> native CardGetPopup reveal
+                            provideEntry.quantity = cards.length;
+                            provideEntry.providableItemCode = 1;
+                        } else {
+                            // Default fallback: grant RP
+                            profile.rhythmPoint = (parseInt(profile.rhythmPoint, 10) || 0) + qty;
+                            provideEntry.item = 10;
+                            provideEntry.providableItemCode = 1;
+                        }
+                        return provideEntry;
+                    }
+
+                    function mapIconCodeToReward(iconCode, quantity) {
+                        var ic = parseInt(iconCode, 10) || 201;
+                        var qty = Math.max(1, parseInt(quantity, 10) || 1);
+                        // Official erd.json / add.json / eat.json / pta.json icon codes:
+                        if (ic === 201 || ic === 1501) return { paymentCat: 10, quantity: qty, label: formatCommaInt(qty) + " Rhythm Points" };
+                        if (ic === 202 || ic === 1500) return { paymentCat: 9, quantity: qty, label: formatCommaInt(qty) + " Diamonds" };
+                        if (ic === 1502) return { paymentCat: 11, quantity: qty, label: qty + " Headphones" };
+                        if (ic === 203 || ic === 1509) return { paymentCat: 0, quantity: qty, minG: 0, maxG: 0, label: qty + "x C Card" };
+                        if (ic === 204 || ic === 1508) return { paymentCat: 0, quantity: qty, minG: 1, maxG: 1, label: qty + "x B Card" };
+                        if (ic === 205 || ic === 1507) return { paymentCat: 1, quantity: qty, minG: 2, maxG: 2, label: qty + "x A Card" };
+                        if (ic === 206 || ic === 1506) return { paymentCat: 1, quantity: qty, minG: 3, maxG: 3, label: qty + "x S Card" };
+                        if (ic === 207 || ic === 1505 || ic === 1510) return { paymentCat: 1, quantity: qty, minG: 4, maxG: 4, label: qty + "x R Card" };
+                        if (ic === 208) return { paymentCat: 0, quantity: 1, label: "Normal Card Pack 1" };
+                        if (ic === 209 || ic === 213 || ic === 1516) return { paymentCat: 29, quantity: 5, label: "Card Pack 5" };
+                        if (ic === 210 || ic === 214) return { paymentCat: 30, quantity: 10, label: "Card Pack 10" };
+                        if (ic === 217 || ic === 1504) return { paymentCat: 29, quantity: 5, label: "LOONA Special Gift Pack" };
+                        return { paymentCat: 10, quantity: Math.max(1000, qty), label: formatCommaInt(Math.max(1000, qty)) + " Rhythm Points" };
+                    }
+
+                    // -----------------------------------------------------------------
+                    // 1. Offline Message Inbox (Storage<long, Message> + MessageControl)
+                    // -----------------------------------------------------------------
+                    function syncOfflineMessagesToNative() {
+                        try {
+                            var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            var lo = ensureLobbyOfflineState(p);
+                            var msgs = (lo && Array.isArray(lo.messages)) ? lo.messages : [];
+                            var wire = [];
+                            for (var i = 0; i < msgs.length; i++) {
+                                var m = msgs[i];
+                                if (!m || m.status === 2 || m.status === 3) continue;
+                                wire.push({
+                                    objectID: m.id,
+                                    provideItem: (m.paymentCat !== undefined && m.paymentCat !== null) ? m.paymentCat : null,
+                                    quantity: (m.quantity !== undefined && m.quantity !== null) ? m.quantity : null,
+                                    sender: m.sender || "LOONA Staff",
+                                    type: (m.type !== undefined) ? m.type : 3,
+                                    subject: m.subject || "Gift",
+                                    description: m.description || "",
+                                    status: m.status || 0,
+                                    expiredAt: m.expiredAt || (Date.now() + 30 * 86400 * 1000),
+                                    provideItemSub: m.itemSub || "",
+                                    isLimited: !!m.isLimited
+                                });
+                            }
+                            var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                            var jt = jParse(createIl2CppString(JSON.stringify(wire)), NULL);
+                            var toObjMI = readGotMetadata(0x313DF10);
+                            var postBoxCCls = readGotMetadata(0x311C398);
+                            var gkCls = readGotMetadata(0x30DE840);
+                            var gkMethod = readGotMetadata(0x30E52B0);
+                            var gkCtorMI = readGotMetadata(0x3148CD0);
+                            var msgKeyStr = readGotMetadata(0x3103638);
+                            var openMI = readGotMetadata(0x30F5B70);
+
+                            if (!jt || jt.isNull() || !toObjMI || toObjMI.isNull() || !openMI || openMI.isNull() || !postBoxCCls || postBoxCCls.isNull()) {
+                                log("[-] [INBOX] Missing metadata: jt=" + jt + " toObjMI=" + toObjMI + " openMI=" + openMI + " postBoxC=" + postBoxCCls);
+                                return 0;
+                            }
+                            ensureIl2CppClassInit(postBoxCCls);
+                            var listObj = new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                            if (!listObj || listObj.isNull()) {
+                                log("[-] [INBOX] ToObject<List<Message>> returned NULL!");
+                                return 0;
+                            }
+                            var sf = postBoxCCls.add(0xB8).readPointer();
+                            var targetC = (!sf.isNull()) ? sf.readPointer() : NULL;
+                            var gkDel = (!sf.isNull()) ? sf.add(0x8).readPointer() : NULL;
+                            if ((!gkDel || gkDel.isNull()) && gkCls && !gkCls.isNull() && gkMethod && !gkMethod.isNull() && gkCtorMI && !gkCtorMI.isNull()) {
+                                gkDel = il2cpp_object_new(gkCls);
+                                new NativeFunction(baseAddr.add(0x21E44B4), "void", ["pointer", "pointer", "pointer", "pointer"])(gkDel, targetC, gkMethod, gkCtorMI);
+                                if (!sf.isNull()) sf.add(0x8).writePointer(gkDel);
+                            }
+                            if (!gkDel || gkDel.isNull()) {
+                                log("[-] [INBOX] gkDel is NULL (gkCls=" + gkCls + " gkMethod=" + gkMethod + " gkCtorMI=" + gkCtorMI + ")");
+                                return 0;
+                            }
+                            var keyStrPtr = (msgKeyStr && !msgKeyStr.isNull()) ? msgKeyStr : createIl2CppString("message");
+                            log("[✉️ INBOX] Opening Storage<long, Message> with " + wire.length + " items (listObj=" + listObj + ", gkDel=" + gkDel + ")...");
+                            new NativeFunction(baseAddr.add(0x1E63F50), "void", ["pointer", "pointer", "pointer", "pointer"])(listObj, gkDel, keyStrPtr, openMI);
+                            // MessageControl.Open(bool isFullMessage = false) at 0xCBAA5C
+                            globalThis.allowStorageLongMessageValues = true;
+                            try {
+                                new NativeFunction(baseAddr.add(0xCBAA5C), "void", ["bool", "pointer"])(0, NULL);
+                            } finally {
+                                globalThis.allowStorageLongMessageValues = false;
+                            }
+                            log("[✉️ INBOX] Synced " + wire.length + " offline messages into Storage & MessageControl!");
+                            return wire.length;
+                        } catch (eSyncMsg) {
+                            log("[-] [INBOX] syncOfflineMessagesToNative error: " + eSyncMsg.message);
+                        }
+                        return 0;
+                    }
+
+                    // -----------------------------------------------------------------
+                    // 2. Offline Attendance Tables Loader (add.json, amt.json, eat.json, pta.json, erd.json)
+                    // -----------------------------------------------------------------
+                    function ensureOfflineAttendanceTablesOpened() {
+                        if (offlineAttendanceTablesLoaded) return;
+                        try {
+                            ensureOfflineShopTablesOpened(); // Ensures ExtraResourceData (erd.json) + core classes init
+                            var kst = getKstParts();
+
+                            var adCls = getClass("Assembly-CSharp", "common.SuperStar.Application.Util", "AssetDownloader") ||
+                                        getClass("Assembly-CSharp", "", "AssetDownloader");
+                            if (!adCls || adCls.isNull()) return;
+                            var ad = il2cpp_object_new(adCls);
+                            var gcHandle = 0;
+                            if (il2cpp_gchandle_new && !ad.isNull()) {
+                                try { gcHandle = il2cpp_gchandle_new(ad, 0); } catch (eGch) {}
+                            }
+                            new NativeFunction(baseAddr.add(0xAD8EA8), "void", ["pointer", "pointer"])(ad, NULL);
+                            new NativeFunction(baseAddr.add(0xAE3660), "void", ["pointer", "pointer"])(ad, NULL);
+
+                            var dic = ad.add(0x48).readPointer();
+                            var entries = dic.add(0x18).readPointer();
+                            var count = dic.add(0x20).readS32();
+                            var attTargets = ["AttendanceData", "AttendanceConsecutiveData", "AttendanceManagementData", "EventAttendanceData", "PlaytimeAttendanceData"];
+                            var hits = [];
+                            for (var i = 0; i < count; i++) {
+                                var ent = entries.add(0x20 + i * 0x18);
+                                if (ent.readS32() < 0) continue;
+                                var kPtr = ent.add(0x8).readPointer();
+                                var vPtr = ent.add(0x10).readPointer();
+                                if (!kPtr || kPtr.isNull() || !vPtr || vPtr.isNull()) continue;
+                                var k = readIl2CppString(kPtr);
+                                if (attTargets.indexOf(k) === -1) continue;
+                                var fp = readIl2CppString(vPtr.add(0x10).readPointer());
+                                var jsonFp = fp.replace(/\.bin$/, ".json");
+                                var pf = vPtr.add(0x20).readPointer();
+                                var kp = vPtr.add(0x28).readPointer();
+                                if (!pf || pf.isNull() || !kp || kp.isNull()) continue;
+                                var mi = pf.add(0x28).readPointer();
+                                var gk = kp.add(0x10).readPointer();
+                                var rgctx = mi.add(0x30).readPointer();
+                                hits.push({
+                                    k: k,
+                                    jsonFp: jsonFp,
+                                    gk: gk,
+                                    toObjMI: rgctx.add(0x20).readPointer(),
+                                    openMI: rgctx.add(0x08).readPointer()
+                                });
+                            }
+
+                            var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                            var OFFLINE_FUTURE_END_MS = 4102325999000; // 2099-12-30 KST
+                            for (var j = 0; j < hits.length; j++) {
+                                var x = hits[j];
+                                try {
+                                    var raw = readTextFile(x.jsonFp);
+                                    if (!raw) continue;
+                                    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+                                    if (x.k === "AttendanceData") {
+                                        var addArr = JSON.parse(raw);
+                                        var maxCode = 0;
+                                        var tmplByYear = {};
+                                        for (var ai = 0; ai < addArr.length; ai++) {
+                                            var r = addArr[ai];
+                                            if (!r) continue;
+                                            if (r.code > maxCode) maxCode = r.code;
+                                            if (!tmplByYear[r.years]) tmplByYear[r.years] = [];
+                                            tmplByYear[r.years].push(r);
+                                        }
+                                        // Clone the latest complete year (2024 or 2023) onto current KST year + next year
+                                        var srcYear = (tmplByYear[2024] && tmplByYear[2024].length >= 360) ? 2024 : 2023;
+                                        var srcRows = tmplByYear[srcYear] || [];
+                                        var targetYears = [kst.year, kst.year + 1];
+                                        for (var yi = 0; yi < targetYears.length; yi++) {
+                                            var ty = targetYears[yi];
+                                            if (tmplByYear[ty] && tmplByYear[ty].length >= 360) continue;
+                                            for (var si = 0; si < srcRows.length; si++) {
+                                                var sr = srcRows[si];
+                                                var cloned = {};
+                                                for (var prop in sr) {
+                                                    if (sr.hasOwnProperty(prop)) cloned[prop] = sr[prop];
+                                                }
+                                                cloned.code = ++maxCode;
+                                                cloned.years = ty;
+                                                addArr.push(cloned);
+                                            }
+                                        }
+                                        // Index current KST year's rows for reward lookup
+                                        offlineAddRowsByMonthDay = {};
+                                        for (var ai2 = 0; ai2 < addArr.length; ai2++) {
+                                            var r2 = addArr[ai2];
+                                            if (r2 && r2.years === kst.year) {
+                                                offlineAddRowsByMonthDay[r2.months + "-" + r2.days] = r2;
+                                            }
+                                        }
+                                        raw = JSON.stringify(addArr);
+                                    } else if (x.k === "AttendanceConsecutiveData") {
+                                        var acdArr = JSON.parse(raw);
+                                        var maxAcdCode = 0;
+                                        var acdByYear = {};
+                                        for (var ci = 0; ci < acdArr.length; ci++) {
+                                            var cr = acdArr[ci];
+                                            if (!cr) continue;
+                                            if (cr.code > maxAcdCode) maxAcdCode = cr.code;
+                                            if (!acdByYear[cr.year]) acdByYear[cr.year] = [];
+                                            acdByYear[cr.year].push(cr);
+                                        }
+                                        // Pick latest year that has all 12 months (or the highest year available)
+                                        var bestAcdYear = 0;
+                                        for (var yk in acdByYear) {
+                                            if (!acdByYear.hasOwnProperty(yk)) continue;
+                                            var yn = parseInt(yk, 10);
+                                            if (acdByYear[yk].length >= 48 && yn > bestAcdYear) bestAcdYear = yn;
+                                        }
+                                        if (!bestAcdYear) {
+                                            for (var yk2 in acdByYear) {
+                                                if (!acdByYear.hasOwnProperty(yk2)) continue;
+                                                var yn2 = parseInt(yk2, 10);
+                                                if (yn2 > bestAcdYear) bestAcdYear = yn2;
+                                            }
+                                        }
+                                        var srcAcdRows = acdByYear[bestAcdYear] || [];
+                                        var targetAcdYears = [kst.year, kst.year + 1];
+                                        for (var ayi = 0; ayi < targetAcdYears.length; ayi++) {
+                                            var tay = targetAcdYears[ayi];
+                                            if (acdByYear[tay] && acdByYear[tay].length >= 48) continue;
+                                            for (var asi = 0; asi < srcAcdRows.length; asi++) {
+                                                var asr = srcAcdRows[asi];
+                                                var aCloned = {};
+                                                for (var ap in asr) {
+                                                    if (asr.hasOwnProperty(ap)) aCloned[ap] = asr[ap];
+                                                }
+                                                aCloned.code = ++maxAcdCode;
+                                                aCloned.year = tay;
+                                                acdArr.push(aCloned);
+                                            }
+                                        }
+                                        raw = JSON.stringify(acdArr);
+                                    } else if (x.k === "AttendanceManagementData") {
+                                        var amtArr = JSON.parse(raw);
+                                        var kstMonthEndUtc = kstDateToUtcMs(kst.year, kst.month, kst.daysInMonth, 23, 59, 59);
+                                        for (var ami = 0; ami < amtArr.length; ami++) {
+                                            var am = amtArr[ami];
+                                            if (!am) continue;
+                                            if (am.code === 1) {
+                                                am.StartAt = 1609426800000;
+                                                am.EndAt = kstMonthEndUtc;
+                                            } else if (am.code === 2) {
+                                                am.StartAt = 1609426800000;
+                                                am.EndAt = OFFLINE_FUTURE_END_MS;
+                                            }
+                                        }
+                                        raw = JSON.stringify(amtArr);
+                                    } else if (x.k === "EventAttendanceData") {
+                                        var eatArr = JSON.parse(raw);
+                                        offlineEatRowsByGroupDay = {};
+                                        for (var ei = 0; ei < eatArr.length; ei++) {
+                                            var er = eatArr[ei];
+                                            if (!er) continue;
+                                            if (er.headerIcon === 1500) er.headerIcon = 202;
+                                            if (er.headerIcon === 1501) er.headerIcon = 201;
+                                            for (var rk = 1; rk <= 5; rk++) {
+                                                if (er["rewardIcon" + rk] === 1500) er["rewardIcon" + rk] = 202;
+                                                if (er["rewardIcon" + rk] === 1501) er["rewardIcon" + rk] = 201;
+                                            }
+                                            offlineEatRowsByGroupDay[er.attendanceGroup + "-" + er.days] = er;
+                                        }
+                                        raw = JSON.stringify(eatArr);
+                                    } else if (x.k === "PlaytimeAttendanceData") {
+                                        var ptaArr = JSON.parse(raw);
+                                        for (var pi = 0; pi < ptaArr.length; pi++) {
+                                            var pr = ptaArr[pi];
+                                            if (!pr) continue;
+                                            for (var pk = 1; pk <= 6; pk++) {
+                                                if (pr["rewardIcon" + pk] === 1500) pr["rewardIcon" + pk] = 202;
+                                                if (pr["rewardIcon" + pk] === 1501) pr["rewardIcon" + pk] = 201;
+                                            }
+                                        }
+                                        offlinePtaRow = (ptaArr.length > 0) ? ptaArr[0] : null;
+                                        raw = JSON.stringify(ptaArr);
+                                    }
+                                    var jt = jParse(createIl2CppString(raw), NULL);
+                                    if (!jt || jt.isNull()) continue;
+                                    var list = new NativeFunction(x.toObjMI.readPointer(), "pointer", ["pointer", "pointer"])(jt, x.toObjMI);
+                                    new NativeFunction(x.openMI.readPointer(), "void", ["pointer", "pointer", "pointer", "pointer"])(
+                                        list, x.gk, createIl2CppString(x.jsonFp), x.openMI
+                                    );
+                                    log("[📅 ATTENDANCE] Loaded native Storage table: " + x.k);
+                                } catch (eAtTbl) {
+                                    log("[-] [ATTENDANCE] Failed loading " + x.k + ": " + eAtTbl.message);
+                                }
+                            }
+                            if (gcHandle && typeof il2cpp_gchandle_free === "function") {
+                                try { il2cpp_gchandle_free(gcHandle); } catch (eGf) {}
+                            }
+
+                            // Guarantee TimeControl.IsOpened & TimeControl.IsSynced backing fields are true in memory
+                            // so PlaytimeAttendanceControl.CumulativeTimeCalc never busy-spins on [TimeControl+0x38]!
+                            try { new NativeFunction(baseAddr.add(0xB1C6EC), "void", ["bool", "pointer"])(1, NULL); } catch (eTo) {}
+                            try { new NativeFunction(baseAddr.add(0xB1CFA0), "void", ["bool", "pointer"])(1, NULL); } catch (eTs) {}
+
+                            // Open native controls cleanly with step-by-step verification
+                            log("[📅 ATTENDANCE] Opening ExtraResourceControl...");
+                            new NativeFunction(baseAddr.add(0xD252E0), "void", ["pointer"])(NULL); // ExtraResourceControl.Open
+                            log("[📅 ATTENDANCE] Opening AttendanceControl + AttendanceConsecutiveControl...");
+                            new NativeFunction(baseAddr.add(0xE8C190), "void", ["pointer"])(NULL); // AttendanceControl.Open
+                            new NativeFunction(baseAddr.add(0xE88AA8), "void", ["pointer"])(NULL); // AttendanceControl.Update
+                            new NativeFunction(baseAddr.add(0xE8BB48), "void", ["pointer"])(NULL); // AttendanceConsecutiveControl.Open
+                            new NativeFunction(baseAddr.add(0xE88D0C), "void", ["pointer"])(NULL); // AttendanceConsecutiveControl.UpdateDisplayList
+                            log("[📅 ATTENDANCE] Opening AttendanceSystemControl + OpenList...");
+                            new NativeFunction(baseAddr.add(0xE90578), "void", ["pointer"])(NULL); // AttendanceSystemControl.Open
+                            try {
+                                var pInitAtt = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var loInitAtt = ensureLobbyOfflineState(pInitAtt);
+                                var attInit = loInitAtt.attendance;
+                                var infoClsInit = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "AttendanceInfo") ||
+                                                  getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "AttendanceInfo");
+                                if (infoClsInit && !infoClsInit.isNull()) {
+                                    var infoObjInit = il2cpp_object_new(infoClsInit);
+                                    try { new NativeFunction(baseAddr.add(0xE8C6E0), "void", ["pointer", "pointer"])(infoObjInit, NULL); } catch (eAicI) {}
+                                    for (var dInit = 1; dInit <= 31; dInit++) {
+                                        infoObjInit.add(0x10 + (dInit - 1)).writeU8((attInit.claimedDays.indexOf(dInit) !== -1) ? 1 : 0);
+                                    }
+                                    infoObjInit.add(0x30).writeS16(attInit.consecutiveCount || attInit.claimedDays.length);
+                                    infoObjInit.add(0x32).writeS16(0);
+                                    new NativeFunction(baseAddr.add(0xE9071C), "void", ["pointer", "pointer"])(infoObjInit, NULL); // AttendanceSystemControl.OpenList
+                                    log("[📅 ATTENDANCE] AttendanceSystemControl.OpenList hydrated! claimed=" + attInit.claimedDays.length);
+                                }
+                            } catch (eOlInit) {
+                                log("[-] [ATTENDANCE] OpenList init warn: " + eOlInit.message);
+                            }
+                            log("[📅 ATTENDANCE] Opening AttendanceManagementControl...");
+                            new NativeFunction(baseAddr.add(0xE8C7B8), "void", ["pointer"])(NULL); // AttendanceManagementControl.Open
+                            log("[📅 ATTENDANCE] Opening EventAttendanceControl...");
+                            new NativeFunction(baseAddr.add(0xE2398C), "void", ["pointer"])(NULL); // EventAttendanceControl.Open
+                            var ptMgmt = new NativeFunction(baseAddr.add(0xE8D5AC), "pointer", ["pointer"])(NULL); // FindPlaytimeTodayData
+                            log("[📅 ATTENDANCE] FindPlaytimeTodayData=" + ptMgmt + " -> Opening PlaytimeAttendanceControl...");
+                            new NativeFunction(baseAddr.add(0x113F0D4), "void", ["pointer"])(NULL); // PlaytimeAttendanceControl.Open
+
+                            // Ensure PlaytimeAttendanceControl.TodayPlaytimeData & IsEnablePlaytimeIcon are populated
+                            var ptData = new NativeFunction(baseAddr.add(0x113F930), "pointer", ["int", "pointer"])(1, NULL);
+                            log("[📅 ATTENDANCE] PlaytimeAttendanceControl.Find(1)=" + ptData);
+                            if (ptData && !ptData.isNull()) {
+                                new NativeFunction(baseAddr.add(0x113EC64), "void", ["pointer", "pointer"])(ptData, NULL); // set_TodayPlaytimeData
+                                new NativeFunction(baseAddr.add(0x113EE00), "void", ["bool", "pointer"])(1, NULL);        // set_IsEnablePlaytimeIcon(true)
+                                new NativeFunction(baseAddr.add(0x113ED30), "void", ["bool", "pointer"])(1, NULL);        // set_IsCumulTimeStart(true)
+                            }
+                            var ascOpen = new NativeFunction(baseAddr.add(0xE901CC), "bool", ["pointer"])(NULL);
+                            log("[📅 ATTENDANCE] AttendanceSystemControl.IsOpened=" + ascOpen);
+
+                            offlineAttendanceTablesLoaded = true;
+                            log("[📅 ATTENDANCE] All offline KST Attendance controllers initialized cleanly!");
+                        } catch (eAttLoad) {
+                            log("[-] [ATTENDANCE] ensureOfflineAttendanceTablesOpened error: " + eAttLoad.message);
+                        }
+                    }
+
+                    // -----------------------------------------------------------------
+                    // 3. Dynamic Lobby Badges & 1s Main-Thread Heartbeat
+                    // -----------------------------------------------------------------
+                    function hasClaimablePlaytimeStep(profile) {
+                        try {
+                            var lo = ensureLobbyOfflineState(profile);
+                            if (!lo || !lo.playtime) return false;
+                            var sec = lo.playtime.cumulativeSec || 0;
+                            var mins = [5, 10, 20, 30, 40, 60];
+                            if (offlinePtaRow) {
+                                for (var i = 0; i < 6; i++) {
+                                    var rt = offlinePtaRow["runningTime" + (i + 1)];
+                                    if (rt) mins[i] = parseInt(rt, 10) || mins[i];
+                                }
+                            }
+                            for (var j = 0; j < 6; j++) {
+                                if (!lo.playtime.claimedSteps[j] && sec >= mins[j] * 60) return true;
+                            }
+                        } catch (eHp) {}
+                        return false;
+                    }
+
+                    function refreshLobbyBadges() {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (!p) return;
+                            var lo = ensureLobbyOfflineState(p);
+                            var kst = getKstParts();
+                            var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
+                            var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
+
+                            var hasUnreadMsg = false;
+                            if (lo && Array.isArray(lo.messages)) {
+                                for (var i = 0; i < lo.messages.length; i++) {
+                                    if (lo.messages[i] && lo.messages[i].status === 0) { hasUnreadMsg = true; break; }
+                                }
+                            }
+                            var hasEventAtt = !!(lo && lo.eventAttendance && lo.eventAttendance.lastClaimKstDate !== kst.dateKey && (lo.eventAttendance.claimedDays || []).length < 10);
+                            var hasPlaytime = hasClaimablePlaytimeStep(p);
+
+                            // TopView Message N badge
+                            try {
+                                var getTopCtrlFn = new NativeFunction(baseAddr.add(0xB13204), "pointer", ["pointer"]);
+                                var topCtrl = getTopCtrlFn(NULL);
+                                if (topCtrl && !topCtrl.isNull()) {
+                                    var topView = topCtrl.add(0x18).readPointer();
+                                    if (topView && !topView.isNull()) {
+                                        new NativeFunction(baseAddr.add(0xB2CEA0), "void", ["pointer", "bool", "pointer"])(topView, hasUnreadMsg ? 1 : 0, NULL);
+                                    }
+                                }
+                            } catch (eTm) {}
+
+                            if (globalLobbyView && !globalLobbyView.isNull()) {
+                                // Clear stuck Mission / Event / Shop / FREE / CardBook marks accurately
+                                try { new NativeFunction(baseAddr.add(0xCEF888), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM1) {} // SetMissionNewMark(false)
+                                try { new NativeFunction(baseAddr.add(0xCEF830), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM2) {} // OnRefreshMissionEventButton(false)
+                                try { new NativeFunction(baseAddr.add(0xCEF8C4), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM3) {} // SetStoreNewMark(false)
+                                try { new NativeFunction(baseAddr.add(0xCEF810), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM4) {} // OnRefreshStoreFreeButton(false)
+                                try {
+                                    var cbMark = globalLobbyView.add(0x90).readPointer(); // cardBookNewMark
+                                    if (cbMark && !cbMark.isNull()) {
+                                        var cbGo = getGoFn(cbMark);
+                                        if (cbGo && !cbGo.isNull()) setActiveFn(cbGo, 0);
+                                    }
+                                } catch (eM5) {}
+
+                                // LobbyMyLobbyView Event Attendance & Playtime Attendance N badges
+                                try {
+                                    var mlv = globalLobbyView.add(0x118).readPointer(); // myLobbyView
+                                    if (mlv && !mlv.isNull()) {
+                                        var evMk = mlv.add(0xF0).readPointer();
+                                        if (evMk && !evMk.isNull()) setActiveFn(evMk, hasEventAtt ? 1 : 0);
+                                        var ptMk = mlv.add(0xF8).readPointer();
+                                        if (ptMk && !ptMk.isNull()) setActiveFn(ptMk, hasPlaytime ? 1 : 0);
+                                    }
+                                } catch (eM6) {}
+                            }
+                            pendingLobbyBadgeRefresh = false;
+                        } catch (eBadges) {
+                            log("[-] [LOBBY BADGES] warn: " + eBadges.message);
+                        }
+                    }
+
+                    function tickOfflineLobbyMainThread(nowMs) {
+                        if (globalSceneId !== 3) return;
+                        // 1. KST Playtime cumulative ticker (1s per heartbeat)
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                var lo = ensureLobbyOfflineState(p);
+                                if (lo && lo.playtime) {
+                                    var prevClaimable = hasClaimablePlaytimeStep(p);
+                                    if (lo.playtime.cumulativeSec < 86400) {
+                                        lo.playtime.cumulativeSec += 1;
+                                    }
+                                    if (offlineAttendanceTablesLoaded) {
+                                        try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
+                                    }
+                                    offlinePlaytimeUnsavedTicks++;
+                                    if (offlinePlaytimeUnsavedTicks >= 15) {
+                                        offlinePlaytimeUnsavedTicks = 0;
+                                        savePlayerProfile(p);
+                                    }
+                                    if (!prevClaimable && hasClaimablePlaytimeStep(p)) {
+                                        pendingLobbyBadgeRefresh = true;
+                                    }
+                                }
+                            }
+                        } catch (ePtTick) {}
+
+                        // 2. Multi-Wallpaper Slideshow rotation (when 2-5 wallpapers equipped)
+                        try {
+                            if (lobbySlideshowList.length >= 2 && !isAnyPopupOpen()) {
+                                if (nowMs - lobbySlideshowLastSwitchMs >= LOBBY_SLIDESHOW_INTERVAL_MS) {
+                                    lobbySlideshowLastSwitchMs = nowMs;
+                                    lobbySlideshowIndex = (lobbySlideshowIndex + 1) % lobbySlideshowList.length;
+                                    var nextBg = lobbySlideshowList[lobbySlideshowIndex];
+                                    applyLobbyWallpaperById(nextBg, globalMemberView);
+                                    log("[🎞️ LOBBY SLIDESHOW] Rotated to wallpaper #" + (lobbySlideshowIndex + 1) + "/" + lobbySlideshowList.length + " (code=" + nextBg + ")");
+                                }
+                            }
+                        } catch (eSlide) {}
+
+                        // 3. Pending badge refresh on Unity main thread
+                        if (pendingLobbyBadgeRefresh) {
+                            refreshLobbyBadges();
+                        }
+                    }
+                    globalThis.tickOfflineLobbyMainThread = tickOfflineLobbyMainThread;
+                    globalThis.refreshLobbyBadges = refreshLobbyBadges;
+
+                    // -----------------------------------------------------------------
+                    // 4. Install Etapa 1 Hooks (Inbox, Attendance, Playtime, EventAtt, News, TopView)
+                    // -----------------------------------------------------------------
+                    try {
+                        // 4a0. ConfigControl.GetSafe(bool defaultValue, GameConfig key) at 0xDAA9E8 -> enable Playtime & Help offline
+                        var origConfigGetSafeBoolFn = new NativeFunction(baseAddr.add(0xDAA9E8), "bool", ["bool", "int", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xDAA9E8), keepCb(new NativeCallback(function (defaultVal, key, methodInfo) {
+                            if (key === 60015 || key === 4001) return 1; // ENABLE_PLAYTIME_ATTENDANCE, HELP_ENABLE
+                            return origConfigGetSafeBoolFn(defaultVal, key, methodInfo);
+                        }, "bool", ["bool", "int", "pointer"])));
+
+                        // 4a0b. ADControl.GetData(ADType) at 0x12210A8 -> never return NULL (fixes MessageDataToMessageParam 0xCB67BC NRE)
+                        var origAdGetDataFn = new NativeFunction(baseAddr.add(0x12210A8), "pointer", ["int", "pointer"]);
+                        var cachedDummyAdData = NULL;
+                        var cachedDummyAdGc = 0;
+                        Interceptor.replace(baseAddr.add(0x12210A8), keepCb(new NativeCallback(function (adType, methodInfo) {
+                            var origRes = NULL;
+                            try { origRes = origAdGetDataFn(adType, methodInfo); } catch (eAdOrig) {}
+                            if (origRes && !origRes.isNull()) return origRes;
+                            if (cachedDummyAdData && !cachedDummyAdData.isNull()) return cachedDummyAdData;
+                            try {
+                                var adCtrlCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "ADControl");
+                                var adDataCls = NULL;
+                                if (adCtrlCls && !adCtrlCls.isNull() && il2cpp_class_get_nested_types) {
+                                    var itAd = Memory.alloc(Process.pointerSize);
+                                    itAd.writePointer(NULL);
+                                    var ntAd;
+                                    while (!(ntAd = il2cpp_class_get_nested_types(adCtrlCls, itAd)).isNull()) {
+                                        if (il2cpp_class_get_name(ntAd).readUtf8String() === "Data") { adDataCls = ntAd; break; }
+                                    }
+                                }
+                                var adInfoCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "ADInfo") ||
+                                                getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "ADInfo");
+                                if (adDataCls && !adDataCls.isNull() && adInfoCls && !adInfoCls.isNull()) {
+                                    var adInfoObj = il2cpp_object_new(adInfoCls);
+                                    adInfoObj.add(0x10).writeS16(adType & 0xFFFF);
+                                    adInfoObj.add(0x12).writeU8(0); // isEnable = false
+                                    var adDataObj = il2cpp_object_new(adDataCls);
+                                    adDataObj.add(0x10).writePointer(adInfoObj);
+                                    if (typeof il2cpp_gchandle_new === "function") {
+                                        try { cachedDummyAdGc = il2cpp_gchandle_new(adDataObj, 0); } catch (eGAd) {}
+                                    }
+                                    cachedDummyAdData = adDataObj;
+                                    return cachedDummyAdData;
+                                }
+                            } catch (eAdMake) {
+                                log("[-] [INBOX] ADControl.GetData fallback warn: " + eAdMake.message);
+                            }
+                            return NULL;
+                        }, "pointer", ["int", "pointer"])));
+
+                        // 4a. ExtraResourceControl.FindPath (0xD25670) -> disk-verified local icon fallback (1500->202, 1501->201)
+                        var origFindPathFn = new NativeFunction(baseAddr.add(0xD25670), "pointer", ["int16", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xD25670), keepCb(new NativeCallback(function (code, methodInfo) {
+                            var ic = code & 0xFFFF;
+                            var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
+                            if (ic === 1500) ic = 202;
+                            if (ic === 1501) ic = 201;
+                            var relBh = "asiudgasg/asodhsg/bhfbfhbf/" + ic + ".i.bytes";
+                            if (fileExists(filesRoot + relBh) || fileExists(filesRoot + relBh + ".png")) {
+                                return createDownloadPath(relBh);
+                            }
+                            var relQy = "asiudgasg/asodhsg/qywuqhquh/" + ic + ".i.bytes";
+                            if (fileExists(filesRoot + relQy) || fileExists(filesRoot + relQy + ".png")) {
+                                return createDownloadPath(relQy);
+                            }
+                            return origFindPathFn(code, methodInfo);
+                        }, "pointer", ["int16", "pointer"])));
+
+                        // 4b. Message Inbox hooks (LobbyScene.OnMessage, MessageControl, MessageAssist)
+                        Interceptor.attach(baseAddr.add(0xB4C924), {
+                            onEnter: function () {
+                                log("[✉️ INBOX] LobbyScene.OnMessage -> syncing offline messages...");
+                                syncOfflineMessagesToNative();
+                            }
+                        });
+                        Interceptor.replace(baseAddr.add(0xCB6304), keepCb(new NativeCallback(function (isForce, cbPtr, methodInfo) {
+                            syncOfflineMessagesToNative();
+                            pendingLobbyBadgeRefresh = true;
+                            safeInvokeActionInt(cbPtr, 1000);
+                        }, "void", ["bool", "pointer", "pointer"]))); // MessageControl.GetMessageList
+
+                        Interceptor.replace(baseAddr.add(0xCB78D8), keepCb(new NativeCallback(function (isInvenFull, objectId, isLimited, cbPtr, methodInfo) {
+                            try {
+                                var targetId = parseInt(objectId.toString(), 10);
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var entries = [];
+                                for (var i = 0; i < lo.messages.length; i++) {
+                                    var m = lo.messages[i];
+                                    if (m && m.id === targetId && m.status !== 2) {
+                                        m.status = 2; // DELETED / claimed
+                                        if (m.paymentCat !== undefined && m.paymentCat !== null) {
+                                            entries.push(grantOfflinePaymentCategory(p, m.paymentCat, m.quantity, "message"));
+                                        }
+                                        log("[✉️ INBOX] Claimed message id=" + targetId + " (" + m.subject + ", cat=" + m.paymentCat + ", qty=" + m.quantity + ")");
+                                        break;
+                                    }
+                                }
+                                savePlayerProfile(p);
+                                syncOfflineMessagesToNative();
+                                try { refreshTopViewAll(); } catch (eRt) {}
+                                pendingLobbyBadgeRefresh = true;
+                                var pList = entries.length > 0 ? createShopProvideList(entries) : NULL;
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eTake) {
+                                log("[-] [INBOX] TakeAttachment error: " + eTake.message);
+                                safeInvokeActionIntList(cbPtr, 1000, NULL);
+                            }
+                        }, "void", ["bool", "int64", "bool", "pointer", "pointer"]))); // MessageControl.TakeAttachment
+
+                        Interceptor.replace(baseAddr.add(0xCB72FC), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var entries = [];
+                                var claimedCount = 0;
+                                for (var i = 0; i < lo.messages.length; i++) {
+                                    var m = lo.messages[i];
+                                    if (!m || m.status === 2) continue;
+                                    if (m.paymentCat !== undefined && m.paymentCat !== null) {
+                                        m.status = 2;
+                                        entries.push(grantOfflinePaymentCategory(p, m.paymentCat, m.quantity, "message_all"));
+                                        claimedCount++;
+                                    }
+                                }
+                                savePlayerProfile(p);
+                                syncOfflineMessagesToNative();
+                                try { refreshTopViewAll(); } catch (eRtA) {}
+                                pendingLobbyBadgeRefresh = true;
+                                log("[✉️ INBOX] Receive All claimed " + claimedCount + " messages!");
+                                var pList = entries.length > 0 ? createShopProvideList(entries) : NULL;
+                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                            } catch (eTakeAll) {
+                                log("[-] [INBOX] TakeAttachmentAll error: " + eTakeAll.message);
+                                safeInvokeActionIntList(cbPtr, 1000, NULL);
+                            }
+                        }, "void", ["pointer", "pointer"]))); // MessageControl.TakeAttachmentAll
+
+                        Interceptor.replace(baseAddr.add(0xCB7E08), keepCb(new NativeCallback(function (objectId, cbPtr, methodInfo) {
+                            try {
+                                var targetId = parseInt(objectId.toString(), 10);
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                for (var i = 0; i < lo.messages.length; i++) {
+                                    if (lo.messages[i] && lo.messages[i].id === targetId) {
+                                        lo.messages[i].status = 2;
+                                        break;
+                                    }
+                                }
+                                savePlayerProfile(p);
+                                syncOfflineMessagesToNative();
+                                pendingLobbyBadgeRefresh = true;
+                                log("[✉️ INBOX] Deleted message id=" + targetId);
+                            } catch (eDel) {}
+                            safeInvokeActionInt(cbPtr, 1000);
+                        }, "void", ["int64", "pointer", "pointer"]))); // MessageControl.Delete
+
+                        Interceptor.replace(baseAddr.add(0xCB983C), keepCb(new NativeCallback(function (thisPtr, popupPtr, methodInfo) {
+                            try {
+                                if (popupPtr && !popupPtr.isNull()) {
+                                    var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
+                                    var btnAd = popupPtr.add(0x160).readPointer();
+                                    if (btnAd && !btnAd.isNull()) {
+                                        var adGo = btnAd.add(0x10).readPointer();
+                                        if (adGo && !adGo.isNull()) setActiveFn(adGo, 0);
+                                    }
+                                    var btnOw = popupPtr.add(0x170).readPointer();
+                                    if (btnOw && !btnOw.isNull()) {
+                                        var owGo = btnOw.add(0x10).readPointer();
+                                        if (owGo && !owGo.isNull()) setActiveFn(owGo, 0);
+                                    }
+                                }
+                            } catch (eAdBtn) {}
+                        }, "void", ["pointer", "pointer", "pointer"]))); // MessageAssist.RefreshAdButton
+                        Interceptor.replace(baseAddr.add(0xCB9394), keepCb(new NativeCallback(function () {
+                            showOfflineToast("Reward ads are disabled in offline mode.", 2.0);
+                        }, "void", ["pointer", "pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xCB9740), keepCb(new NativeCallback(function () {
+                            showOfflineToast("Offerwall is disabled in offline mode.", 2.0);
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 4c. Monthly 28-Day Attendance (KST UTC+9) -> fixes crash 0xE88D0C!
+                        Interceptor.attach(baseAddr.add(0xB4D2F0), { // LobbyScene.OnAttendance
+                            onEnter: function () {
+                                log("[📅 MONTHLY ATT] LobbyScene.OnAttendance -> hydrating KST Attendance tables...");
+                                ensureOfflineAttendanceTablesOpened();
+                            }
+                        });
+                        Interceptor.attach(baseAddr.add(0xE88688), { // AttendanceAssist.Open
+                            onEnter: function () {
+                                ensureOfflineAttendanceTablesOpened();
+                            }
+                        });
+                        Interceptor.replace(baseAddr.add(0xE86D84), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var att = lo.attendance;
+                                var infoCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "AttendanceInfo") ||
+                                              getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "AttendanceInfo");
+                                var infoObj = NULL;
+                                if (infoCls && !infoCls.isNull()) {
+                                    infoObj = il2cpp_object_new(infoCls);
+                                    try { new NativeFunction(baseAddr.add(0xE8C6E0), "void", ["pointer", "pointer"])(infoObj, NULL); } catch (eAiC) {}
+                                    for (var d = 1; d <= 31; d++) {
+                                        var claimed = (att.claimedDays.indexOf(d) !== -1) ? 1 : 0;
+                                        infoObj.add(0x10 + (d - 1)).writeU8(claimed);
+                                    }
+                                    infoObj.add(0x30).writeS16(att.consecutiveCount || att.claimedDays.length);
+                                    infoObj.add(0x32).writeS16(0);
+                                }
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[📅 MONTHLY ATT] getAttendanceInfo -> KST=" + getKstParts().dateKey + ", claimed=" + att.claimedDays.length + ", consec=" + att.consecutiveCount);
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", infoObj);
+                                return nh;
+                            } catch (eGai) {
+                                log("[-] [MONTHLY ATT] getAttendanceInfo error: " + eGai.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"]))); // Command.Attendance.getAttendanceInfo
+
+                        Interceptor.replace(baseAddr.add(0xE8AA88), keepCb(new NativeCallback(function (cbPtr, tagPtr, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var kst = getKstParts();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var att = lo.attendance;
+                                if (att.lastClaimKstDate === kst.dateKey || att.claimedDays.indexOf(kst.day) !== -1) {
+                                    log("[📅 MONTHLY ATT] Already claimed today (KST " + kst.dateKey + ")");
+                                    safeInvokeActionIntList(cbPtr, 1000, NULL);
+                                    return;
+                                }
+                                att.claimedDays.push(kst.day);
+                                att.lastClaimKstDate = kst.dateKey;
+                                att.consecutiveCount = att.claimedDays.length;
+
+                                var row = offlineAddRowsByMonthDay[kst.month + "-" + kst.day];
+                                var entries = [];
+                                if (row) {
+                                    for (var rk = 1; rk <= 8; rk++) {
+                                        var ic = row["icon" + rk];
+                                        var qt = row["quantity" + rk];
+                                        if (ic !== null && ic !== undefined && qt !== null && qt !== undefined && qt > 0) {
+                                            var rw = mapIconCodeToReward(ic, qt);
+                                            entries.push(grantOfflinePaymentCategory(p, rw.paymentCat, rw.quantity, "attendance"));
+                                        }
+                                    }
+                                }
+                                if (entries.length === 0) {
+                                    entries.push(grantOfflinePaymentCategory(p, 10, 5000, "attendance"));
+                                }
+                                savePlayerProfile(p);
+                                // Sync AttendanceSystemControl.Map item for today
+                                try {
+                                    var item = new NativeFunction(baseAddr.add(0xE8A508), "pointer", ["int", "pointer"])(kst.day, NULL);
+                                    if (item && !item.isNull()) {
+                                        new NativeFunction(baseAddr.add(0xB91B38), "void", ["pointer", "bool", "pointer"])(item, 1, NULL);
+                                    }
+                                    new NativeFunction(baseAddr.add(0xE90354), "void", ["int16", "pointer"])(att.consecutiveCount, NULL);
+                                } catch (eSyncAi) {}
+                                try { refreshTopViewAll(); } catch (eRtAtt) {}
+                                playLoonaLobbyVoice("attendance");
+                                pendingLobbyBadgeRefresh = true;
+                                log("[📅 MONTHLY ATT] Claimed KST day " + kst.day + " (" + kst.dateKey + "), rewards=" + entries.length + ", consec=" + att.consecutiveCount);
+                                safeInvokeActionIntList(cbPtr, 1000, createShopProvideList(entries));
+                            } catch (eCa) {
+                                log("[-] [MONTHLY ATT] CheckAttendance error: " + eCa.message);
+                                safeInvokeActionIntList(cbPtr, 1000, NULL);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"]))); // AttendanceSystemControl.CheckAttendance
+
+                        // 4d. Playtime Attendance (🕒, KST UTC+9)
+                        // Guarantee AttendanceManagementControl.FindPlaytimeTodayData (0xE8D5AC) returns code=2
+                        var origFindPlaytimeTodayFn = new NativeFunction(baseAddr.add(0xE8D5AC), "pointer", ["pointer"]);
+                        var findAmtByCodeFn = new NativeFunction(baseAddr.add(0xE8D3AC), "pointer", ["int16", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xE8D5AC), keepCb(new NativeCallback(function (methodInfo) {
+                            var res = NULL;
+                            try { res = origFindPlaytimeTodayFn(methodInfo); } catch (eFpt) {}
+                            if (res && !res.isNull()) return res;
+                            try {
+                                var f2 = findAmtByCodeFn(2, NULL);
+                                if (f2 && !f2.isNull()) return f2;
+                            } catch (eF2) {}
+                            return NULL;
+                        }, "pointer", ["pointer"])));
+
+                        function invokeSingleDelegate3(delPtr, t1, v1, t2, v2, t3, v3) {
+                            if (!delPtr || delPtr.isNull()) return false;
+                            try {
+                                var mPtr = delPtr.add(0x10).readPointer();
+                                if (!mPtr || mPtr.isNull()) return false;
+                                var mTarget = delPtr.add(0x20).readPointer();
+                                var mInfo = delPtr.add(0x28).readPointer();
+                                if (!mTarget || mTarget.isNull()) {
+                                    new NativeFunction(mPtr, "void", [t1, t2, t3, "pointer"])(v1, v2, v3, mInfo || NULL);
+                                } else {
+                                    new NativeFunction(mPtr, "void", ["pointer", t1, t2, t3, "pointer"])(mTarget, v1, v2, v3, mInfo || NULL);
+                                }
+                                return true;
+                            } catch (eInv3) {
+                                log("[-] invokeSingleDelegate3 error: " + eInv3.message);
+                                return false;
+                            }
+                        }
+
+                        Interceptor.replace(baseAddr.add(0xE9189C), keepCb(new NativeCallback(function (cbPtr, ptCode, popupCallCount, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var kst = getKstParts();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var ptCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "PlaytimeAttendance") ||
+                                            getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "PlaytimeAttendance");
+                                var ptObj = NULL;
+                                if (ptCls && !ptCls.isNull()) {
+                                    ptObj = il2cpp_object_new(ptCls);
+                                    try { new NativeFunction(baseAddr.add(0x113DEC4), "void", ["pointer", "pointer"])(ptObj, NULL); } catch (ePtC0) {}
+                                    for (var i = 0; i < 6; i++) {
+                                        ptObj.add(0x10 + i).writeU8(lo.playtime.claimedSteps[i] ? 1 : 0);
+                                    }
+                                    ptObj.add(0x18).writeS64(int64(String(Date.now())));
+                                }
+                                try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec || 0, NULL); } catch (eCs0) {}
+                                log("[🕒 PLAYTIME] GetPlaytimeAttendanceInfo -> KST=" + kst.dateKey + ", sec=" + lo.playtime.cumulativeSec + " (instant sync!)");
+                                invokeSingleDelegate3(cbPtr, "int", 1000, "pointer", ptObj, "bool", 1);
+                            } catch (eGpi) {
+                                log("[-] [PLAYTIME] GetPlaytimeAttendanceInfo error: " + eGpi.message);
+                                invokeSingleDelegate3(cbPtr, "int", 1000, "pointer", NULL, "bool", 0);
+                            }
+                        }, "void", ["pointer", "int16", "int", "pointer"]))); // AttendanceSystemControl.GetPlaytimeAttendanceInfo
+
+                        Interceptor.replace(baseAddr.add(0xB4421C), keepCb(new NativeCallback(function (viewThis, go, methodInfo) {
+                            log("[🕒 PLAYTIME] LobbyMyLobbyView.OnPlaytimeAttendance -> opening native PlaytimeAttendanceAssist!");
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfx) {}
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec || 0, NULL); } catch (eCs) {}
+                                new NativeFunction(baseAddr.add(0x113DECC), "void", ["pointer", "pointer"])(NULL, NULL); // PlaytimeAttendanceAssist.Open(null)
+                            } catch (ePtOpen) {
+                                log("[-] [PLAYTIME] Error opening PlaytimeAttendanceAssist: " + ePtOpen.message);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"]))); // LobbyMyLobbyView.OnPlaytimeAttendance
+
+                        Interceptor.replace(baseAddr.add(0xE8808C), keepCb(new NativeCallback(function (cbPtr, ptCode, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var kst = getKstParts();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var ptCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "PlaytimeAttendance") ||
+                                            getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "PlaytimeAttendance");
+                                var ptObj = NULL;
+                                if (ptCls && !ptCls.isNull()) {
+                                    ptObj = il2cpp_object_new(ptCls);
+                                    try { new NativeFunction(baseAddr.add(0x113DEC4), "void", ["pointer", "pointer"])(ptObj, NULL); } catch (ePtC) {}
+                                    for (var i = 0; i < 6; i++) {
+                                        ptObj.add(0x10 + i).writeU8(lo.playtime.claimedSteps[i] ? 1 : 0);
+                                    }
+                                    ptObj.add(0x18).writeS64(int64(String(Date.now())));
+                                }
+                                try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec || 0, NULL); } catch (eCs2) {}
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[🕒 PLAYTIME] getPlayTimeAttendanceInfo -> KST=" + kst.dateKey + ", sec=" + lo.playtime.cumulativeSec);
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", ptObj);
+                                return nh;
+                            } catch (eGpt) {
+                                log("[-] [PLAYTIME] getPlayTimeAttendanceInfo error: " + eGpt.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int16", "pointer"]))); // Command.Attendance.getPlayTimeAttendanceInfo
+
+                        Interceptor.replace(baseAddr.add(0xE919C0), keepCb(new NativeCallback(function (cbPtr, ptCode, rewardStep, tagPtr, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var stepIdx = Math.max(0, Math.min(5, (rewardStep & 0xFFFF) - 1));
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var reqMin = offlinePtaRow ? (parseInt(offlinePtaRow["runningTime" + (stepIdx + 1)], 10) || 5) : [5, 10, 20, 30, 40, 60][stepIdx];
+                                if (lo.playtime.claimedSteps[stepIdx] || (lo.playtime.cumulativeSec || 0) < reqMin * 60) {
+                                    safeInvokeActionIntList(cbPtr, -6001, NULL);
+                                    return;
+                                }
+                                lo.playtime.claimedSteps[stepIdx] = true;
+                                var ic = offlinePtaRow ? offlinePtaRow["rewardIcon" + (stepIdx + 1)] : 201;
+                                var qt = offlinePtaRow ? offlinePtaRow["rewardQuantity" + (stepIdx + 1)] : 1000;
+                                var rw = mapIconCodeToReward(ic, qt);
+                                var ent = grantOfflinePaymentCategory(p, rw.paymentCat, rw.quantity, "playtime");
+                                savePlayerProfile(p);
+                                try { refreshTopViewAll(); } catch (eRtPt) {}
+                                pendingLobbyBadgeRefresh = true;
+                                log("[🕒 PLAYTIME] Claimed tier " + (stepIdx + 1) + " (" + reqMin + "m) -> " + rw.label);
+                                safeInvokeActionIntList(cbPtr, 1000, createShopProvideList([ent]));
+                            } catch (ePtStep) {
+                                log("[-] [PLAYTIME] PlaytimeAttendance_Step1 error: " + ePtStep.message);
+                                safeInvokeActionIntList(cbPtr, 1000, NULL);
+                            }
+                        }, "void", ["pointer", "int16", "int16", "pointer", "pointer"]))); // AttendanceSystemControl.PlaytimeAttendance_Step1
+
+                        // 4e. Event Attendance (📅, KST UTC+9)
+                        Interceptor.replace(baseAddr.add(0xB441C8), keepCb(new NativeCallback(function (viewThis, go, methodInfo) {
+                            log("[📆 EVENT ATT] LobbyMyLobbyView.OnEventAttendance -> opening native EventAttendanceAssist!");
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxE) {}
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                new NativeFunction(baseAddr.add(0xE20ECC), "void", ["int", "bool", "pointer", "pointer"])(1, 1, NULL, NULL); // EventAttendanceAssist.Open(code=1, isEvent=true, cb=null)
+                            } catch (eEaOpen) {
+                                log("[-] [EVENT ATT] Error opening EventAttendanceAssist: " + eEaOpen.message);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"]))); // LobbyMyLobbyView.OnEventAttendance
+
+                        Interceptor.replace(baseAddr.add(0xE877F8), keepCb(new NativeCallback(function (cbPtr, attType, attGroup, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var kst = getKstParts();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var ea = lo.eventAttendance;
+                                var stCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "NewAndComebackStatus") ||
+                                            getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "NewAndComebackStatus");
+                                var stObj = NULL;
+                                if (stCls && !stCls.isNull()) {
+                                    stObj = il2cpp_object_new(stCls);
+                                    try { new NativeFunction(baseAddr.add(0xC09A80), "void", ["pointer", "pointer"])(stObj, NULL); } catch (eStC) {}
+                                    stObj.add(0x10).writeS16(ea.groupCode || 1);
+                                    for (var d = 1; d <= 30; d++) {
+                                        stObj.add(0x12 + (d - 1)).writeU8((ea.claimedDays.indexOf(d) !== -1) ? 1 : 0);
+                                    }
+                                    var canClaimToday = (ea.lastClaimKstDate !== kst.dateKey) ? 1 : 0;
+                                    var availDayCount = Math.min(10, ea.claimedDays.length + canClaimToday);
+                                    stObj.add(0x30).writeS16(availDayCount);
+                                    // End at end of current KST month (23:59:59 KST)
+                                    var endUtc = kstDateToUtcMs(kst.year, kst.month, kst.daysInMonth, 23, 59, 59);
+                                    stObj.add(0x38).writeS64(int64(String(endUtc)));
+                                    stObj.add(0x40).writeS16(canClaimToday);
+                                }
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[📆 EVENT ATT] getEventAttendanceInfo -> KST=" + kst.dateKey + ", claimed=" + ea.claimedDays.length);
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", stObj);
+                                return nh;
+                            } catch (eGea) {
+                                log("[-] [EVENT ATT] getEventAttendanceInfo error: " + eGea.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int", "int64", "pointer"]))); // Command.Attendance.getEventAttendanceInfo
+
+                        Interceptor.replace(baseAddr.add(0xE91350), keepCb(new NativeCallback(function (cbPtr, attType, attGroup, index, tagPtr, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var kst = getKstParts();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var ea = lo.eventAttendance;
+                                var dayNum = (index >= 1) ? index : (ea.claimedDays.length + 1);
+                                if (ea.lastClaimKstDate === kst.dateKey || ea.claimedDays.indexOf(dayNum) !== -1) {
+                                    safeInvokeActionIntList(cbPtr, 1000, NULL);
+                                    return;
+                                }
+                                ea.claimedDays.push(dayNum);
+                                ea.lastClaimKstDate = kst.dateKey;
+                                var row = offlineEatRowsByGroupDay[(ea.groupCode || 1) + "-" + dayNum];
+                                var entries = [];
+                                if (row) {
+                                    for (var rk = 1; rk <= 5; rk++) {
+                                        var ic = row["rewardIcon" + rk];
+                                        var qt = row["rewardQuantity" + rk];
+                                        if (ic !== null && ic !== undefined && qt !== null && qt !== undefined && qt > 0) {
+                                            var rw = mapIconCodeToReward(ic, qt);
+                                            entries.push(grantOfflinePaymentCategory(p, rw.paymentCat, rw.quantity, "event_attendance"));
+                                        }
+                                    }
+                                }
+                                if (entries.length === 0) {
+                                    entries.push(grantOfflinePaymentCategory(p, 10, 2000, "event_attendance"));
+                                }
+                                savePlayerProfile(p);
+                                try { refreshTopViewAll(); } catch (eRtEa) {}
+                                playLoonaLobbyVoice("attendance");
+                                pendingLobbyBadgeRefresh = true;
+                                log("[📆 EVENT ATT] Claimed Event Day " + dayNum + " (KST " + kst.dateKey + "), rewards=" + entries.length);
+                                safeInvokeActionIntList(cbPtr, 1000, createShopProvideList(entries));
+                            } catch (eNca) {
+                                log("[-] [EVENT ATT] NewAndComebackAttendance error: " + eNca.message);
+                                safeInvokeActionIntList(cbPtr, 1000, NULL);
+                            }
+                        }, "void", ["pointer", "int", "int64", "int", "pointer", "pointer"]))); // AttendanceSystemControl.NewAndComebackAttendance
+
+                        // Refresh EventAttendanceControl after claiming (fixes EventAttendanceAssist.TakeRewardStep2 spinner!)
+                        Interceptor.replace(baseAddr.add(0xE90A6C), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var ea = lo.eventAttendance;
+                                // Update EventAttendanceControl.IsEventRewardList & TodayEventCount in static fields
+                                var eacCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "EventAttendanceControl");
+                                if (eacCls && !eacCls.isNull()) {
+                                    var sf = eacCls.add(0xB8).readPointer();
+                                    if (sf && !sf.isNull()) {
+                                        var rewardList = sf.add(0x10).readPointer(); // List<bool> IsEventRewardList
+                                        if (rewardList && !rewardList.isNull()) {
+                                            var itemsArr = rewardList.add(0x10).readPointer();
+                                            var sz = rewardList.add(0x18).readS32();
+                                            if (itemsArr && !itemsArr.isNull()) {
+                                                for (var i = 0; i < sz && i < 30; i++) {
+                                                    itemsArr.add(0x20 + i).writeU8((ea.claimedDays.indexOf(i + 1) !== -1) ? 1 : 0);
+                                                }
+                                            }
+                                        }
+                                        var kst = getKstParts();
+                                        var canToday = (ea.lastClaimKstDate !== kst.dateKey) ? 1 : 0;
+                                        sf.add(0x18).writeS32(Math.min(10, ea.claimedDays.length + canToday));
+                                    }
+                                }
+                                log("[📆 EVENT ATT] GetNewAndComebackAttendanceInfo -> synced claimed=" + ea.claimedDays.length);
+                            } catch (eGnc) {
+                                log("[-] [EVENT ATT] GetNewAndComebackAttendanceInfo warn: " + eGnc.message);
+                            }
+                            safeInvokeActionInt(cbPtr, 1000);
+                        }, "void", ["pointer", "pointer"]))); // AttendanceSystemControl.GetNewAndComebackAttendanceInfo
+
+                        // 4f. News Banner click handler (LobbyScene.OnNewsItem 0xB4BE40) -> opens Offline Shop cleanly
+                        Interceptor.replace(baseAddr.add(0xB4BE40), keepCb(new NativeCallback(function (sceneThis, go, methodInfo) {
+                            log("[📰 LOBBY NEWS] OnNewsItem tapped -> opening Offline Shop (Artist Pack / Recommend)!");
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxN) {}
+                            try {
+                                ensureOfflineShopTablesOpened();
+                                // StoreAssist.Open(StorePopup.TYPE.ArtistPack = 10, ...)
+                                new NativeFunction(baseAddr.add(0xB6EE4C), "void", ["int", "pointer", "pointer", "int", "int", "bool", "int", "pointer"])(
+                                    10, NULL, NULL, 0, 0, 0, 0, NULL
+                                );
+                            } catch (eNewsShop) {
+                                log("[-] [LOBBY NEWS] Open Shop warn: " + eNewsShop.message);
+                                showOfflineToast("LOONA Offline News Banner preview!", 2.0);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 4g. TopView Currency Shortcuts -> pre-hydrate Offline Shop before opening tab
+                        [0xB2C674, 0xB2C6E0, 0xB2C74C].forEach(function (tvRva) {
+                            try {
+                                Interceptor.attach(baseAddr.add(tvRva), {
+                                    onEnter: function () {
+                                        ensureOfflineShopTablesOpened();
+                                    }
+                                });
+                            } catch (eTvH) {}
+                        });
+
+                        // 4h. LobbyScene.OnReady (0xB4D4A4) -> play equipped Artist Pack Ready voice
+                        Interceptor.attach(baseAddr.add(0xB4D4A4), {
+                            onEnter: function () {
+                                try {
+                                    var p = loadPlayerProfile();
+                                    if (p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null && parseInt(p.equippedArtistPack, 10) >= 0) {
+                                        playLoonaLobbyVoice("ready");
+                                    }
+                                } catch (eRv) {}
+                            }
+                        });
+
+                        log("[+] Offline Lobby Etapa 1 hooks installed cleanly (KST Clock, Inbox, News Banner, Monthly/Playtime/Event Attendance, Badges)!");
+                    } catch (eLobbyEtapa1) {
+                        log("[-] Error installing Offline Lobby Etapa 1 hooks: " + eLobbyEtapa1.message);
                     }
 
                     // 6. Diagnostic trace & Prefab Shield for SelectMusicScene & IngameLoadingScene & IngameScene & ResultScene
@@ -29557,6 +31089,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             pendingSceneCommand = null;
                             log("[🚀 MAIN THREAD DISPATCH] Executing '" + cmd + "' on active Scene: " + thisPtr);
                             executeSceneCommand(cmd, thisPtr);
+                        }
+                        if (globalSceneId === 3 && globalThis.tickOfflineLobbyMainThread) {
+                            var nowTickMs = Date.now();
+                            if (nowTickMs - lastLobbyHeartbeatMs >= 1000) {
+                                lastLobbyHeartbeatMs = nowTickMs;
+                                try { globalThis.tickOfflineLobbyMainThread(nowTickMs); } catch (eLt) {}
+                            }
                         }
                         try {
                             var klass = thisPtr.readPointer();
