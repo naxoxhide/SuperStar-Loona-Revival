@@ -1942,16 +1942,31 @@ function initIl2Cpp(module) {
                 profile.uiColorTop = profile.uiColorTop.replace(/^(0x|#)/i, "").slice(0, 6);
                 profile.uiColorBottom = profile.uiColorBottom.replace(/^(0x|#)/i, "").slice(0, 6);
                 if (profile.repThemeCode === undefined || profile.repThemeCode === null) profile.repThemeCode = 1001;
-                if (profile.repLobbyBgCode === undefined || profile.repLobbyBgCode === null) {
-                    var defBg = 1007;
-                    try {
-                        var bgPath = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/chosen_bg.txt";
-                        if (fileExists(bgPath)) {
-                            var bgRaw = parseInt((readTextFile(bgPath) || "").trim(), 10);
-                            if (!isNaN(bgRaw) && bgRaw >= 1001) defBg = bgRaw;
+                if (Array.isArray(profile.equipedLobbyBgList)) {
+                    var sanitizedBgList = [];
+                    var hadInvalidBg = false;
+                    for (var sbi = 0; sbi < profile.equipedLobbyBgList.length; sbi++) {
+                        var sbVal = parseInt(profile.equipedLobbyBgList[sbi], 10);
+                        if (!isNaN(sbVal) && sbVal >= 1001 && sbVal <= 1076) {
+                            if (sanitizedBgList.indexOf(sbVal) === -1) sanitizedBgList.push(sbVal);
+                        } else {
+                            hadInvalidBg = true;
                         }
-                    } catch (eBgDef) {}
+                    }
+                    if (hadInvalidBg) {
+                        profile.equipedLobbyBgList = sanitizedBgList;
+                    }
+                } else {
+                    profile.equipedLobbyBgList = (profile.repLobbyBgCode && profile.repLobbyBgCode >= 1001 && profile.repLobbyBgCode <= 1076)
+                        ? [parseInt(profile.repLobbyBgCode, 10)]
+                        : [1007];
+                }
+                if (profile.repLobbyBgCode === undefined || profile.repLobbyBgCode === null) {
+                    var defBg = (profile.equipedLobbyBgList.length > 0) ? profile.equipedLobbyBgList[0] : -1;
+                    if (defBg < 1001 && profile.equipedLobbyBgList.length > 0) defBg = 1007;
                     profile.repLobbyBgCode = defBg;
+                } else if (profile.repLobbyBgCode > 0 && (profile.repLobbyBgCode < 1001 || profile.repLobbyBgCode > 1076)) {
+                    profile.repLobbyBgCode = (profile.equipedLobbyBgList.length > 0) ? profile.equipedLobbyBgList[0] : -1;
                 }
                 if (!Array.isArray(profile.ownedProfiles)) profile.ownedProfiles = [];
                 if (!Array.isArray(profile.ownedLobbyBgs)) profile.ownedLobbyBgs = [];
@@ -4721,6 +4736,66 @@ function initIl2Cpp(module) {
                     loadAndApplySceneBackground(false, true);
                 }
 
+                var mainVideoOpenedVc = null;
+                var mainVideoActuallyOpened = false;
+
+                function resolveLocalVideoPath(isTitleVideo) {
+                    var baseFiles = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
+                    var candidates = isTitleVideo
+                        ? [baseFiles + "title_24.webm", baseFiles + "soidhskd/title_24.webm", baseFiles + "main_24.webm", baseFiles + "soidhskd/main_24.webm"]
+                        : [baseFiles + "main_24.webm", baseFiles + "soidhskd/main_24.webm", baseFiles + "asiudgasg/soidhskd/2.a.webm"];
+                    for (var vi = 0; vi < candidates.length; vi++) {
+                        try {
+                            if (fileExists(candidates[vi])) return candidates[vi];
+                        } catch (eVf) {}
+                    }
+                    return candidates[0];
+                }
+
+                function ensureMainVideoPlayingAndVisible() {
+                    try {
+                        var vcGetInst = new NativeFunction(baseAddr.add(0xABAE34), "pointer", []);
+                        var vc = vcGetInst();
+                        if (!vc || vc.isNull()) return false;
+
+                        var getCurMpFn = new NativeFunction(baseAddr.add(0xABB000), "pointer", ["pointer"]);
+                        var mp = getCurMpFn(vc);
+                        var display = vc.add(0x28).readPointer();
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
+
+                        if (display && !display.isNull()) {
+                            if (mp && !mp.isNull()) {
+                                display.add(0xD0).writePointer(mp);
+                            }
+                            var dispGo = getGoFn(display);
+                            if (dispGo && !dispGo.isNull()) setActiveFn(dispGo, 1);
+                        }
+
+                        if (mp && !mp.isNull()) {
+                            try { mp.add(0x2A).writeU8(1); } catch (eLp) {} // MediaPlayer.m_Loop = true
+                            var mpGo = getGoFn(mp);
+                            if (mpGo && !mpGo.isNull()) setActiveFn(mpGo, 1);
+                            if (mainVideoActuallyOpened) {
+                                try { new NativeFunction(baseAddr.add(0xABBDA8), "void", ["pointer"])(vc); } catch (eS1) {} // VideoControl.Show
+                                try { new NativeFunction(baseAddr.add(0xABCEC8), "void", ["pointer"])(vc); } catch (eS2) {} // VideoControl.ShowDisplay
+                                try { new NativeFunction(baseAddr.add(0xABBDC4), "void", ["pointer"])(vc); } catch (eS3) {} // VideoControl.Play
+                                try { new NativeFunction(baseAddr.add(0xCB0170), "void", ["pointer"])(mp); } catch (eS4) {} // MediaPlayer.Play
+                                try {
+                                    var bi = new NativeFunction(baseAddr.add(0xE93AAC), "pointer", [])();
+                                    if (bi && !bi.isNull()) {
+                                        new NativeFunction(baseAddr.add(0xE93E08), "void", ["pointer"])(bi); // BackgroundImage.HideBackgroundImage
+                                    }
+                                } catch (eHbi) {}
+                                return true;
+                            }
+                        }
+                    } catch (eEmv) {
+                        log("[-] Error in ensureMainVideoPlayingAndVisible: " + eEmv.message);
+                    }
+                    return false;
+                }
+
                 // Hook TopViewControl.UpdateScene (0xB2ECE4) to ensure background is applied on scene switches and TopView stays active
                 try {
                     Interceptor.attach(baseAddr.add(0xB2ECE4), {
@@ -4732,11 +4807,16 @@ function initIl2Cpp(module) {
                             } catch (eLog) {}
                         },
                         onLeave: function (retval) {
-                            if (this.scId === 3 || this.scId === 4 || this.scId === 5 || this.scId === 6 || this.scId === 7) {
+                            if (this.scId === 3 || this.scId === 4 || this.scId === 5 || this.scId === 6 || this.scId === 7 || this.scId === 8 || this.scId === 11) {
                                 globalSceneId = this.scId;
-                                // In video scenes (Lobby = 3, Inventory = 4), native AVPro Video handles background.
-                                // Only apply static background if on scenes that do not use video.
-                                if (this.scId !== 3 && this.scId !== 4) {
+                                // Video-enabled scenes: Lobby (3), Inventory (4), CardBook (5), SelectMusic (7), SelectMusicStar (8)
+                                var isVideoScene = (this.scId === 3 || this.scId === 4 || this.scId === 5 || this.scId === 7 || this.scId === 8);
+                                if (isVideoScene) {
+                                    var videoOk = ensureMainVideoPlayingAndVisible();
+                                    if (!videoOk) {
+                                        loadAndApplySceneBackground(true);
+                                    }
+                                } else {
                                     loadAndApplySceneBackground(true);
                                 }
                             }
@@ -4784,24 +4864,18 @@ function initIl2Cpp(module) {
                             log("[🎬 VC DIAG] VideoControl.Show called! this=" + args[0]);
                         }
                     });
-                    // Item 4.2: Guard VideoControl.OnOpenStep2 (0xABCC34) against redundant ExoPlayer NonOES
-                    // re-opens (MOVIE_TYPE.Easy=2 / Normal=3 / Hard=4 all resolve to main_24.webm in offline mode;
-                    // tearing down & recreating a second AVProVideo ExoPlayer surface triggers SIGSEGV in
-                    // artQuickGenericJniEndTrampoline on Android 17 / API 37 emulator).
+                    // Guard VideoControl.OnOpenStep2 (0xABCC34) against redundant ExoPlayer NonOES re-opens
+                    // ONLY after main_24.webm has actually opened successfully; resume Play + ShowDisplay + hide static bg.
                     var origVcOnOpenStep2 = new NativeFunction(baseAddr.add(0xABCC34), "void", ["pointer", "int", "int"]);
-                    var vcPlayFnGuard = new NativeFunction(baseAddr.add(0xABBDC4), "void", ["pointer"]);
-                    var vcShowDisplayFnGuard = new NativeFunction(baseAddr.add(0xABCEC8), "void", ["pointer"]);
-                    var mainVideoOpenedVc = null;
                     Interceptor.replace(baseAddr.add(0xABCC34), keepCb(new NativeCallback(function (vcPtr, key, isPrepare) {
-                        log("[🎬 VC DIAG] VideoControl.OnOpenStep2 called! key=" + key + ", isPrepare=" + isPrepare);
+                        log("[🎬 VC DIAG] VideoControl.OnOpenStep2 called! key=" + key + ", isPrepare=" + isPrepare + ", opened=" + mainVideoActuallyOpened);
                         try {
-                            if (mainVideoOpenedVc && !vcPtr.isNull() && mainVideoOpenedVc.equals(vcPtr)) {
-                                log("[🎬 AVPRO GUARD] Skipping redundant OnOpenStep2(key=" + key + ") — video already open; resuming Play()!");
-                                vcPlayFnGuard(vcPtr);
-                                vcShowDisplayFnGuard(vcPtr);
+                            if (mainVideoActuallyOpened && mainVideoOpenedVc && !vcPtr.isNull() && mainVideoOpenedVc.equals(vcPtr)) {
+                                log("[🎬 AVPRO GUARD] Skipping redundant OnOpenStep2(key=" + key + ") — video already open; resuming Play() & hiding static bg!");
+                                ensureMainVideoPlayingAndVisible();
                                 return;
                             }
-                            if (!vcPtr.isNull()) {
+                            if (!vcPtr.isNull() && key !== 11) {
                                 mainVideoOpenedVc = vcPtr;
                             }
                         } catch (eVcGuard) {
@@ -4811,21 +4885,40 @@ function initIl2Cpp(module) {
                     }, "void", ["pointer", "int", "int"])));
                     Interceptor.attach(baseAddr.add(0xCAEFC4), {
                         onEnter: function (args) {
+                            this.mpPtr = args[0];
                             var loc = args[1].toInt32();
                             var pathPtr = args[2];
                             var pStr = (!pathPtr.isNull()) ? readIl2CppString(pathPtr) : "null";
+                            this.pStr = pStr;
+                            try {
+                                if (this.mpPtr && !this.mpPtr.isNull()) {
+                                    this.mpPtr.add(0x2A).writeU8(1); // Enforce m_Loop = true before opening
+                                }
+                            } catch (eLpPre) {}
                             log("[🎬 MP DIAG] MediaPlayer.OpenVideoFromFile called! loc=" + loc + ", path=" + pStr + ", autoPlay=" + args[3].toInt32());
                         },
                         onLeave: function (retval) {
-                            log("[🎬 MP DIAG] MediaPlayer.OpenVideoFromFile returned: " + retval);
+                            var ok = retval.toInt32() !== 0;
+                            if (ok && this.pStr && this.pStr.indexOf("title_24") === -1) {
+                                mainVideoActuallyOpened = true;
+                            }
+                            if (ok && this.mpPtr && !this.mpPtr.isNull()) {
+                                try { this.mpPtr.add(0x2A).writeU8(1); } catch (eLpPost) {}
+                            }
+                            log("[🎬 MP DIAG] MediaPlayer.OpenVideoFromFile returned: " + retval + " (mainOpened=" + mainVideoActuallyOpened + ")");
                         }
                     });
                     Interceptor.attach(baseAddr.add(0xABCD70), {
                         onEnter: function (args) {
+                            var mp = args[1];
                             var et = args[2].toInt32();
                             var ec = args[3].toInt32();
                             log("[🎬 VC DIAG] VideoControl.OnVideoEvent! eventType=" + et + ", errorCode=" + ec);
-                            if (et === 3) {
+                            if (et === 3) { // FirstFrameReady
+                                mainVideoActuallyOpened = true;
+                                try {
+                                    if (mp && !mp.isNull()) mp.add(0x2A).writeU8(1);
+                                } catch (eLp3) {}
                                 try {
                                     var getBiFn = new NativeFunction(baseAddr.add(0xE93AAC), "pointer", []);
                                     var bi = getBiFn();
@@ -4835,6 +4928,15 @@ function initIl2Cpp(module) {
                                         log("[🎬 VIDEO SUCCESS] FirstFrameReady -> BackgroundImage hidden for native video!");
                                     }
                                 } catch (eHbg) {}
+                            } else if (et === 4) { // FinishedPlaying -> safety net rewind & replay for hardware decoders
+                                try {
+                                    if (mp && !mp.isNull()) {
+                                        mp.add(0x2A).writeU8(1);
+                                        new NativeFunction(baseAddr.add(0xCB049C), "void", ["pointer", "bool"])(mp, 0); // MediaPlayer.Rewind(false)
+                                        new NativeFunction(baseAddr.add(0xCB0170), "void", ["pointer"])(mp); // MediaPlayer.Play()
+                                        log("[🎬 VIDEO LOOP] FinishedPlaying -> Rewind(false) + Play() safety loop triggered!");
+                                    }
+                                } catch (eLoop4) {}
                             }
                         }
                     });
@@ -5248,13 +5350,14 @@ function initIl2Cpp(module) {
                                 }
                                 log("[🎬 AVPRO] MediaPlayer.OpenVideoFromFile location=" + location + " path=" + pathStr);
 
-                                var newPath = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/main_24.webm";
-                                if (pathStr && pathStr.indexOf("title") !== -1) {
-                                    newPath = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/title_24.webm";
-                                }
+                                var isTitleVid = !!(pathStr && pathStr.indexOf("title") !== -1);
+                                var newPath = resolveLocalVideoPath(isTitleVid);
                                 this.newStr = createIl2CppString(newPath);
                                 args[1] = ptr(0); // MediaPlayer.FileLocation.AbsolutePathOrURL = 0
                                 args[2] = this.newStr;
+                                try {
+                                    if (args[0] && !args[0].isNull()) args[0].add(0x2A).writeU8(1); // m_Loop = true
+                                } catch (eLpR) {}
                                 log("[🎬 AVPRO] Redirected video to AbsolutePath: " + newPath);
                             } catch (e) {
                                 log("[-] Error in OpenVideoFromFile hook: " + e.message);
@@ -5283,6 +5386,98 @@ function initIl2Cpp(module) {
                     log("[🎓 TUTORIAL] Hooked TutorialControl methods to report completed tutorial");
                 } catch (te) {
                     log("[-] Error hooking TutorialControl: " + te.message);
+                }
+
+                function applyLobbyWallpaperState(profileOpt, memberViewOpt) {
+                    try {
+                        var mv = memberViewOpt || globalMemberView;
+                        if (!mv || mv.isNull()) return;
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
+                        var memberImg = mv.add(0x50).readPointer();
+                        if (!memberImg || memberImg.isNull()) return;
+                        var memberImgGo = getGoFn(memberImg);
+
+                        var p = profileOpt || loadPlayerProfile();
+                        if (p) ensureProfileUserFields(p);
+                        var eqList = (p && Array.isArray(p.equipedLobbyBgList)) ? p.equipedLobbyBgList : [];
+                        var chosenBgId = -1;
+                        if (eqList.length > 0) {
+                            var rep = (p && p.repLobbyBgCode !== undefined && p.repLobbyBgCode !== null) ? parseInt(p.repLobbyBgCode, 10) : -1;
+                            if (!isNaN(rep) && rep >= 1001 && rep <= 1076 && eqList.indexOf(rep) !== -1) {
+                                chosenBgId = rep;
+                            } else {
+                                chosenBgId = parseInt(eqList[0], 10) || -1;
+                            }
+                        }
+
+                        if (chosenBgId < 1001 || chosenBgId > 1076) {
+                            // No wallpaper equipped -> hide memberImg so animated Lobby video shows cleanly
+                            if (memberImgGo && !memberImgGo.isNull()) {
+                                setActiveFn(memberImgGo, 0);
+                            }
+                            try {
+                                new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 0, NULL);
+                            } catch (eDisImg) {}
+                            try { ensureMainVideoPlayingAndVisible(); } catch (eVidShow) {}
+                            log("[🎨 LOBBY BG] No equipped wallpaper (equipedLobbyBgList=[]); memberImage hidden -> animated background video visible!");
+                            return;
+                        }
+
+                        var weoihxdDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/weoihxd/";
+                        var bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes";
+                        if (!fileExists(bgFilePath)) {
+                            bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes.png";
+                        }
+                        var readAllBytesMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllBytes", 1);
+                        var pathIl2cppStr = createIl2CppString(bgFilePath);
+                        var argsRead = Memory.alloc(Process.pointerSize);
+                        argsRead.writePointer(pathIl2cppStr);
+                        var exc = Memory.alloc(Process.pointerSize);
+                        exc.writePointer(NULL);
+                        var bytesObj = il2cpp_runtime_invoke(readAllBytesMethod, NULL, argsRead, exc);
+
+                        if (bytesObj && !bytesObj.isNull()) {
+                            var texObj = createCrispTextureFromBytes(bytesObj, true);
+                            var loadSuccess = (texObj && !texObj.isNull()) ? 1 : 0;
+                            log("[🎨 LOBBY BG] Official weoihxd background (" + chosenBgId + ") loaded: " + loadSuccess + " (tex: " + texObj + ", mipChain=false, Aniso=8)");
+                            if (loadSuccess) {
+                                var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
+                                setTextureFn(memberImg, texObj, NULL);
+                                memberImg.add(0xD0).writePointer(texObj);
+                                try {
+                                    var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
+                                    setColorFn(memberImg, 1.0, 1.0, 1.0, 1.0, NULL);
+                                } catch (ce) {}
+                                try {
+                                    var setRaycastTargetFn = new NativeFunction(baseAddr.add(0x16147BC), "void", ["pointer", "int", "pointer"]);
+                                    setRaycastTargetFn(memberImg, 0, NULL);
+                                } catch (re) {}
+                                try {
+                                    var getTransformFn = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer"]);
+                                    var memberViewRt = getTransformFn(mv);
+                                    var memberRt = getTransformFn(memberImg);
+                                    var r4 = Memory.alloc(16);
+                                    var gRect = new NativeFunction(baseAddr.add(0x180D73C), "void", ["pointer", "pointer"]);
+                                    gRect(memberViewRt, r4);
+                                    var cWidth = r4.add(8).readFloat();
+                                    var cHeight = r4.add(12).readFloat();
+                                    var targetSize = (cWidth > 100.0) ? Math.max(cWidth, cHeight) : 1137.78;
+                                    applyCenterCoverTransform(memberRt, targetSize, targetSize);
+                                } catch (re) {
+                                    log("[-] Error sizing memberRt: " + re.message);
+                                }
+                                try {
+                                    new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 1, NULL);
+                                } catch (eEnImg) {}
+                                if (memberImgGo && !memberImgGo.isNull()) {
+                                    setActiveFn(memberImgGo, 1);
+                                }
+                            }
+                        }
+                    } catch (eAlw) {
+                        log("[-] Error in applyLobbyWallpaperState: " + eAlw.message);
+                    }
                 }
 
                 var lobbyUIActivated = false;
@@ -5421,120 +5616,9 @@ function initIl2Cpp(module) {
                                         log("[🎨 LOBBY ACTIVATOR] Activated memberView GameObject: " + memberGo);
                                     }
 
-                                    // Load official Lobby Background from asiudgasg/asodhsg/weoihxd/
-                                    try {
-                                        var memberImg = memberView.add(0x50).readPointer();
-                                        if (!memberImg.isNull()) {
-                                            var weoihxdDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/weoihxd/";
-                                            // Default: JinSoul Wallpaper (1007)
-                                            var chosenBgId = 1007;
-                                            try {
-                                                var bgCfgPath = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/chosen_bg.txt";
-                                                var readAllTextMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllText", 1);
-                                                var existsMethod = findMethod("mscorlib", "System.IO", "File", "Exists", 1);
-                                                var cfgPathStr = createIl2CppString(bgCfgPath);
-                                                var aCheck = Memory.alloc(Process.pointerSize);
-                                                aCheck.writePointer(cfgPathStr);
-                                                var exc = Memory.alloc(Process.pointerSize);
-                                                exc.writePointer(NULL);
-                                                var cfgExists = il2cpp_runtime_invoke(existsMethod, NULL, aCheck, exc);
-                                                if (cfgExists.toInt32() !== 0) {
-                                                    var aRead = Memory.alloc(Process.pointerSize);
-                                                    aRead.writePointer(cfgPathStr);
-                                                    var txtObj = il2cpp_runtime_invoke(readAllTextMethod, NULL, aRead, exc);
-                                                    if (!txtObj.isNull()) {
-                                                        var rawTxt = readIl2CppString(txtObj).trim();
-                                                        var parsed = parseInt(rawTxt);
-                                                        if (!isNaN(parsed) && parsed >= 1001 && parsed <= 1076) {
-                                                            chosenBgId = parsed;
-                                                            log("[🎨 LOBBY BG] Loaded custom chosenBgId: " + chosenBgId);
-                                                        }
-                                                    }
-                                                }
-                                            } catch (cfge) {}
-                                            try {
-                                                var pLobbyBg = loadPlayerProfile();
-                                                if (pLobbyBg && pLobbyBg.repLobbyBgCode >= 1001 && pLobbyBg.repLobbyBgCode <= 1076) {
-                                                    chosenBgId = pLobbyBg.repLobbyBgCode;
-                                                    log("[🎨 LOBBY BG] Synced chosenBgId from player_profile.repLobbyBgCode: " + chosenBgId);
-                                                }
-                                            } catch (ePlbg) {}
-
-                                            var bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes";
-
-                                            var readAllBytesMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllBytes", 1);
-                                            var existsMethod = findMethod("mscorlib", "System.IO", "File", "Exists", 1);
-                                            var pathIl2cppStr = createIl2CppString(bgFilePath);
-                                            var argsCheck = Memory.alloc(Process.pointerSize);
-                                            argsCheck.writePointer(pathIl2cppStr);
-                                            var exc = Memory.alloc(Process.pointerSize);
-                                            exc.writePointer(NULL);
-                                            var fileExists = il2cpp_runtime_invoke(existsMethod, NULL, argsCheck, exc);
-
-                                            if (fileExists.toInt32() === 0) {
-                                                bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes.png";
-                                                pathIl2cppStr = createIl2CppString(bgFilePath);
-                                            }
-
-                                            var argsRead = Memory.alloc(Process.pointerSize);
-                                            argsRead.writePointer(pathIl2cppStr);
-                                            var bytesObj = il2cpp_runtime_invoke(readAllBytesMethod, NULL, argsRead, exc);
-
-                                            if (!bytesObj.isNull()) {
-                                                var texObj = createCrispTextureFromBytes(bytesObj, true);
-                                                var loadSuccess = (texObj && !texObj.isNull()) ? 1 : 0;
-                                                log("[🎨 LOBBY BG] Official weoihxd background (" + chosenBgId + ") loaded: " + loadSuccess + " (tex: " + texObj + ", mipChain=false, Aniso=8)");
-
-                                                if (loadSuccess) {
-                                                    // RawImage.set_texture(tex) at RVA 0x194C074
-                                                    var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
-                                                    setTextureFn(memberImg, texObj, NULL);
-                                                    memberImg.add(0xD0).writePointer(texObj);
-
-                                                    // Graphic.set_color(Color.white) at RVA 0x161476C
-                                                    try {
-                                                        var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
-                                                        setColorFn(memberImg, 1.0, 1.0, 1.0, 1.0, NULL);
-                                                    } catch (ce) {}
-
-                                                    // Disable raycastTarget on memberImg so it doesn't block UI button clicks
-                                                    try {
-                                                        var setRaycastTargetFn = new NativeFunction(baseAddr.add(0x16147BC), "void", ["pointer", "int", "pointer"]);
-                                                        setRaycastTargetFn(memberImg, 0, NULL);
-                                                        log("[🎨 LOBBY BG] Disabled raycastTarget on memberImg!");
-                                                    } catch (re) {}
-
-                                                    // Adjust RectTransform dimensions cleanly via shared applyCenterCoverTransform
-                                                    try {
-                                                        var getTransformFn = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer"]);
-                                                        var memberViewRt = getTransformFn(memberView);
-                                                        var memberRt = getTransformFn(memberImg);
-
-                                                        var r4 = Memory.alloc(16);
-                                                        var gRect = new NativeFunction(baseAddr.add(0x180D73C), "void", ["pointer", "pointer"]);
-                                                        gRect(memberViewRt, r4);
-                                                        var cWidth = r4.add(8).readFloat();
-                                                        var cHeight = r4.add(12).readFloat();
-                                                        log("[🎨 LOBBY BG] memberViewRt canvas dimensions: " + cWidth + " x " + cHeight);
-
-                                                        var targetSize = (cWidth > 100.0) ? Math.max(cWidth, cHeight) : 1137.78;
-                                                        applyCenterCoverTransform(memberRt, targetSize, targetSize);
-                                                        log("[🎨 LOBBY BG] memberRt calibrated to: " + targetSize + " x " + targetSize + " in Canvas Units (zero side gaps, 1:1 cover)!");
-                                                    } catch (re) {
-                                                        log("[-] Error sizing memberRt: " + re.message);
-                                                    }
-
-                                                    var memberImgGo = getGoFn(memberImg);
-                                                    if (!memberImgGo.isNull()) {
-                                                        setActiveFn(memberImgGo, 1);
-                                                        log("[🎨 LOBBY BG] Activated memberImage GameObject: " + memberImgGo);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } catch (bge) {
-                                        log("[-] Error applying lobby background image: " + bge.message);
-                                    }
+                                    // Load official Lobby Background from asiudgasg/asodhsg/weoihxd/ (or hide cleanly if none equipped)
+                                    globalMemberView = memberView;
+                                    applyLobbyWallpaperState(loadPlayerProfile(), memberView);
                                 }
 
                                 // Initialize side menus with left and right menus open (InitMenus at RVA 0xCEF608)
@@ -5611,7 +5695,7 @@ function initIl2Cpp(module) {
                             if (!vc.isNull()) {
                                 log("[🎬 VIDEO ACTIVATOR] VideoControl instance: " + vc);
 
-                                var videoPath = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/main_24.webm";
+                                var videoPath = resolveLocalVideoPath(false);
                                 var strIl2CppUri = createIl2CppString(videoPath);
                                 var strIl2CppFile = createIl2CppString("main_24.webm");
 
@@ -5662,13 +5746,14 @@ function initIl2Cpp(module) {
                                 }
 
                                 if (!mp.isNull()) {
+                                    try { mp.add(0x2A).writeU8(1); } catch (eLpAct) {} // MediaPlayer.m_Loop = true
                                     var mpGo = getGoFn(mp);
                                     if (!mpGo.isNull()) {
                                         setActiveFn(mpGo, 1);
                                     }
                                     var playFn = new NativeFunction(baseAddr.add(0xCB0170), "void", ["pointer"]);
                                     playFn(mp);
-                                    log("[🎬 VIDEO ACTIVATOR] MediaPlayer active & Play() called (single-open, no redundant OpenVideoFromFile)!");
+                                    log("[🎬 VIDEO ACTIVATOR] MediaPlayer active (m_Loop=1) & Play() called (single-open, no redundant OpenVideoFromFile)!");
                                 }
                             }
                         } catch (ve) {
@@ -6595,6 +6680,76 @@ function initIl2Cpp(module) {
                         var raw = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/data/card_metadata_map.json");
                         if (raw) {
                             globalMetadataMap = JSON.parse(raw);
+                            // Defensive enrichment: if an older cached card_metadata_map.json lacks artists[].nameImagePath
+                            // or themeTypes[].emblemPosition, hydrate them on-the-fly from sdisgkdc tables + url_shared_map.json.
+                            try {
+                                var sdisE = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/";
+                                var needArtistNames = false;
+                                if (globalMetadataMap.artists) {
+                                    for (var akCheck in globalMetadataMap.artists) {
+                                        if (!globalMetadataMap.artists[akCheck].nameImagePath) {
+                                            needArtistNames = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (needArtistNames) {
+                                    var rawAtdE = readTextFile(sdisE + "atd.json");
+                                    if (rawAtdE) {
+                                        var atdArrE = JSON.parse(rawAtdE);
+                                        for (var aiE = 0; aiE < atdArrE.length; aiE++) {
+                                            var arE = atdArrE[aiE];
+                                            if (!arE || arE.code === undefined) continue;
+                                            var aKeyE = String(parseInt(arE.code, 10));
+                                            if (globalMetadataMap.artists[aKeyE] && !globalMetadataMap.artists[aKeyE].nameImagePath) {
+                                                globalMetadataMap.artists[aKeyE].nameImagePath = resolveSharedUrlRelPath(
+                                                    arE.nameImage,
+                                                    "asiudgasg/asodhsg/vhydigygvd/" + aKeyE + ".i.bytes"
+                                                );
+                                            }
+                                        }
+                                        log("[📦 METADATA] Enriched artists[].nameImagePath from atd.json + url_shared_map.json");
+                                    }
+                                }
+                                var needTtPos = false;
+                                if (globalMetadataMap.themeTypes) {
+                                    for (var ttkCheck in globalMetadataMap.themeTypes) {
+                                        if (!globalMetadataMap.themeTypes[ttkCheck].emblemPosition) {
+                                            needTtPos = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (needTtPos) {
+                                    var rawTtdE = readTextFile(sdisE + "ttd.json");
+                                    if (rawTtdE) {
+                                        var ttdArrE = JSON.parse(rawTtdE);
+                                        var parsePosE = function (posStr) {
+                                            if (!posStr) return { x: 0.0, y: 0.0 };
+                                            try {
+                                                var o = (typeof posStr === "string") ? JSON.parse(posStr) : posStr;
+                                                return {
+                                                    x: (o && o.x !== undefined) ? (parseFloat(o.x) || 0.0) : 0.0,
+                                                    y: (o && o.y !== undefined) ? (parseFloat(o.y) || 0.0) : 0.0
+                                                };
+                                            } catch (eP) { return { x: 0.0, y: 0.0 }; }
+                                        };
+                                        for (var ttiE = 0; ttiE < ttdArrE.length; ttiE++) {
+                                            var ttrE = ttdArrE[ttiE];
+                                            if (!ttrE || ttrE.code === undefined) continue;
+                                            var ttKeyE = String(parseInt(ttrE.code, 10));
+                                            if (globalMetadataMap.themeTypes[ttKeyE]) {
+                                                globalMetadataMap.themeTypes[ttKeyE].emblemPosition = parsePosE(ttrE.emblemPosition);
+                                                globalMetadataMap.themeTypes[ttKeyE].namePosition = parsePosE(ttrE.namePosition);
+                                                globalMetadataMap.themeTypes[ttKeyE].themePosition = parsePosE(ttrE.themePosition);
+                                            }
+                                        }
+                                        log("[📦 METADATA] Enriched themeTypes[] overlay positions from ttd.json");
+                                    }
+                                }
+                            } catch (eEnrich) {
+                                log("[-] Non-fatal metadata enrichment error: " + eEnrich.message);
+                            }
                             log("[📦 METADATA] Loaded card_metadata_map.json! Playable groups: " + (globalMetadataMap.playableGroups ? globalMetadataMap.playableGroups.length : 0));
                             return globalMetadataMap;
                         }
@@ -9825,129 +9980,215 @@ function initIl2Cpp(module) {
                         }
 
                         // 5. Authentic Group Emblem (0xE0), Theme Name Logo (0xE8) & Member Name Image (0xF0) with official ttd.json positions
-                        try {
-                            var embImg = card.add(0xE0).readPointer();
-                            var thmImg = card.add(0xE8).readPointer();
-                            var artImg = card.add(0xF0).readPointer();
-
-                            function hideOverlayRawImg(rawImg) {
-                                if (!rawImg || rawImg.isNull()) return;
-                                setEnabledFn(rawImg, 0, NULL);
-                                var gO = getGoFn(rawImg, NULL);
-                                if (!gO.isNull()) setActiveFn(gO, 0, NULL);
-                            }
-
-                            function applyOverlayRawImg(rawImg, relPath, defOffX, offVec) {
-                                if (!rawImg || rawImg.isNull()) return;
-                                var tex = relPath ? loadLocalTexture2D(relPath) : NULL;
-                                if (!tex || tex.isNull()) {
-                                    hideOverlayRawImg(rawImg);
-                                    return;
-                                }
-                                setTextureFn(rawImg, tex, NULL);
-                                setEnabledFn(rawImg, 1, NULL);
-                                try {
-                                    rawImg.add(0x20).writeFloat(1.0);
-                                    rawImg.add(0x24).writeFloat(1.0);
-                                    rawImg.add(0x28).writeFloat(1.0);
-                                    rawImg.add(0x2C).writeFloat(1.0);
-                                } catch (eOCol) {}
-                                try { setNativeSizeFn(rawImg, NULL); } catch (eONs) {}
-                                var gO = getGoFn(rawImg, NULL);
-                                if (!gO.isNull()) setActiveFn(gO, 1, NULL);
-
-                                // Replicate CardLargeView.OnRefresh (0x1388714..0x138889c): lazy-init defaultPos then apply defaultPos + ttMeta offset
-                                try {
-                                    var rt = getRectTrFn(rawImg, NULL);
-                                    if (!rt.isNull()) {
-                                        var dX = card.add(defOffX).readFloat();
-                                        var dY = card.add(defOffX + 4).readFloat();
-                                        if (Math.abs(dX) < 0.0001 && Math.abs(dY) < 0.0001) {
-                                            var curPos = getAnchoredPosFn(rt, NULL);
-                                            dX = curPos[0];
-                                            dY = curPos[1];
-                                            card.add(defOffX).writeFloat(dX);
-                                            card.add(defOffX + 4).writeFloat(dY);
-                                        }
-                                        var ox = (offVec && offVec.x) ? parseFloat(offVec.x) : 0.0;
-                                        var oy = (offVec && offVec.y) ? parseFloat(offVec.y) : 0.0;
-                                        setAnchoredPosFn(rt, dX + ox, dY + oy, NULL);
-                                    }
-                                } catch (eOPos) {}
-
-                                // Keep overlays in front of tier frame
-                                try {
-                                    var oTr = getTrFn(rawImg, NULL);
-                                    if (!oTr.isNull()) setAsLastSiblingFn(oTr, NULL);
-                                } catch (eOSib) {}
-                            }
-
-                            if (isMatLarge) {
-                                hideOverlayRawImg(embImg);
-                                hideOverlayRawImg(thmImg);
-                                hideOverlayRawImg(artImg);
-                            } else {
-                                var cMetaO = getCardMetadata(cId);
-                                var gCodeO = (cMetaO && (cMetaO.groupID || cMetaO.group)) ? (cMetaO.groupID || cMetaO.group) : 1001;
-                                var aCodeO = (cMetaO && cMetaO.artistID) ? cMetaO.artistID : 0;
-                                var tCodeO = (cMetaO && (cMetaO.themeID || cMetaO.theme)) ? (cMetaO.themeID || cMetaO.theme) : 0;
-                                var tMetaO = (tCodeO > 0) ? getThemeMetadata(tCodeO) : null;
-                                var metaAllO = getGlobalMetadata();
-                                var gMetaO = (metaAllO && metaAllO.groups) ? (metaAllO.groups[gCodeO] || metaAllO.groups[String(gCodeO)]) : null;
-                                var aMetaO = (metaAllO && metaAllO.artists && aCodeO > 0) ? (metaAllO.artists[aCodeO] || metaAllO.artists[String(aCodeO)]) : null;
-                                var ttCodeO = (tMetaO && (tMetaO.themeTypeCode || tMetaO.themeType)) ? (parseInt(tMetaO.themeTypeCode || tMetaO.themeType, 10) || 0) : 0;
-                                var ttMetaO = (metaAllO && metaAllO.themeTypes) ? (metaAllO.themeTypes[ttCodeO] || metaAllO.themeTypes[String(ttCodeO)]) : null;
-
-                                var embRelO = (gMetaO && gMetaO.emblemPath) ? gMetaO.emblemPath : ("asiudgasg/asodhsg/aweoijs/" + gCodeO + ".i.bytes");
-                                var thmRelO = (tCodeO > 0) ? ((tMetaO && tMetaO.smallImagePath) ? tMetaO.smallImagePath : ("asiudgasg/asodhsg/agewfcbxhaa/" + tCodeO + "_s.i.bytes")) : null;
-                                var artRelO = (aMetaO && aMetaO.nameImagePath) ? aMetaO.nameImagePath : ((aCodeO > 0) ? ("asiudgasg/asodhsg/vhydigygvd/" + aCodeO + ".i.bytes") : null);
-
-                                applyOverlayRawImg(embImg, embRelO, 0x10C, ttMetaO ? ttMetaO.emblemPosition : null);
-                                applyOverlayRawImg(thmImg, thmRelO, 0x11C, ttMetaO ? ttMetaO.themePosition : null);
-                                applyOverlayRawImg(artImg, artRelO, 0x114, ttMetaO ? ttMetaO.namePosition : null);
-                            }
-                        } catch (eOvApply) {
-                            log("[-] Error applying CardLargeView overlays: " + eOvApply.message);
-                        }
+                        applyCardLargeOverlaysAndOrder(card, cId, gr, isMatLarge);
 
                         // 6. Apply unified level display (stars / R number) and keep Level container in front of tier & overlays
                         applyCardLevelDisplay(card, cId, gr, lvl);
-                        try {
-                            var dChildCount = new NativeFunction(baseAddr.add(0x181ECF0), "int", ["pointer", "pointer"]);
-                            var dGetChild = new NativeFunction(baseAddr.add(0x181F128), "pointer", ["pointer", "int", "pointer"]);
-                            var dName = new NativeFunction(baseAddr.add(0x1DC5A54), "pointer", ["pointer", "pointer"]);
-                            var cardTr = getTrFn(card, NULL);
-                            if (!cardTr.isNull()) {
-                                var cc = dChildCount(cardTr, NULL);
-                                for (var ci = 0; ci < cc; ci++) {
-                                    var chTr = dGetChild(cardTr, ci, NULL);
-                                    if (chTr.isNull()) continue;
-                                    var chGo = getGoFn(chTr, NULL);
-                                    if (chGo.isNull()) continue;
-                                    var chName = readIl2CppString(dName(chGo, NULL)) || "";
-                                    if (chName === "Level") {
-                                        setAsLastSiblingFn(chTr, NULL);
-                                        break;
-                                    }
-                                }
-                            }
-                            if (!isMatLarge && gr === 4) {
-                                var numLevel = card.add(0x80).readPointer();
-                                if (!numLevel.isNull()) {
-                                    var nlTr = getTrFn(numLevel, NULL);
-                                    if (!nlTr.isNull()) setAsLastSiblingFn(nlTr, NULL);
-                                }
-                            } else if (!isMatLarge && gr < 4) {
-                                var starLevel = card.add(0x78).readPointer();
-                                if (!starLevel.isNull()) {
-                                    var slTr = getTrFn(starLevel, NULL);
-                                    if (!slTr.isNull()) setAsLastSiblingFn(slTr, NULL);
-                                }
-                            }
-                        } catch (eNl) {}
+                        ensureCardLargeLevelOnTop(card, gr, isMatLarge);
                     } catch (eVis) {
                         log("[-] Error in applyCardLargeVisuals: " + eVis.message);
                     }
+                }
+
+                function ensureCardLargeLevelOnTop(card, gr, isMatLarge) {
+                    try {
+                        if (!card || card.isNull()) return;
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var getTrFn = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer", "pointer"]);
+                        var setAsLastSiblingFn = new NativeFunction(baseAddr.add(0x181ED70), "void", ["pointer", "pointer"]);
+                        var dChildCount = new NativeFunction(baseAddr.add(0x181ECF0), "int", ["pointer", "pointer"]);
+                        var dGetChild = new NativeFunction(baseAddr.add(0x181F128), "pointer", ["pointer", "int", "pointer"]);
+                        var dName = new NativeFunction(baseAddr.add(0x1DC5A54), "pointer", ["pointer", "pointer"]);
+                        var cardTr = getTrFn(card, NULL);
+                        if (!cardTr.isNull()) {
+                            var cc = dChildCount(cardTr, NULL);
+                            for (var ci = 0; ci < cc; ci++) {
+                                var chTr = dGetChild(cardTr, ci, NULL);
+                                if (chTr.isNull()) continue;
+                                var chGo = getGoFn(chTr, NULL);
+                                if (chGo.isNull()) continue;
+                                var chName = readIl2CppString(dName(chGo, NULL)) || "";
+                                if (chName === "Level") {
+                                    setAsLastSiblingFn(chTr, NULL);
+                                    break;
+                                }
+                            }
+                        }
+                        if (!isMatLarge && gr === 4) {
+                            var numLevel = card.add(0x80).readPointer();
+                            if (!numLevel.isNull()) {
+                                var nlTr = getTrFn(numLevel, NULL);
+                                if (!nlTr.isNull()) setAsLastSiblingFn(nlTr, NULL);
+                            }
+                        } else if (!isMatLarge && gr < 4) {
+                            var starLevel = card.add(0x78).readPointer();
+                            if (!starLevel.isNull()) {
+                                var slTr = getTrFn(starLevel, NULL);
+                                if (!slTr.isNull()) setAsLastSiblingFn(slTr, NULL);
+                            }
+                        }
+                    } catch (eNl) {}
+                }
+
+                function applyCardLargeOverlaysAndOrder(card, cId, grOpt, isMatOpt) {
+                    try {
+                        if (!card || card.isNull()) return;
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var getTrFn = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer", "pointer"]);
+                        var getRectTrFn = new NativeFunction(baseAddr.add(0x1614EF0), "pointer", ["pointer", "pointer"]);
+                        var getAnchoredPosFn = new NativeFunction(baseAddr.add(0x180DA24), ["float", "float"], ["pointer", "pointer"]);
+                        var setAnchoredPosFn = new NativeFunction(baseAddr.add(0x180DACC), "void", ["pointer", "float", "float", "pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
+                        var setEnabledFn = new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"]);
+                        var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
+                        var setAsLastSiblingFn = new NativeFunction(baseAddr.add(0x181ED70), "void", ["pointer", "pointer"]);
+                        var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
+
+                        var isMatLarge = (isMatOpt !== undefined) ? !!isMatOpt : isPowerUpMaterialCard(cId);
+                        var embImg = card.add(0xE0).readPointer();
+                        var thmImg = card.add(0xE8).readPointer();
+                        var artImg = card.add(0xF0).readPointer();
+
+                        function hideOverlayRawImg(rawImg) {
+                            if (!rawImg || rawImg.isNull()) return;
+                            setEnabledFn(rawImg, 0, NULL);
+                            var gO = getGoFn(rawImg, NULL);
+                            if (!gO.isNull()) setActiveFn(gO, 0, NULL);
+                        }
+
+                        function applyOverlayRawImg(rawImg, relPath, defOffX, offVec) {
+                            if (!rawImg || rawImg.isNull()) return;
+                            var tex = relPath ? loadLocalTexture2D(relPath) : NULL;
+                            if (!tex || tex.isNull()) {
+                                hideOverlayRawImg(rawImg);
+                                return;
+                            }
+                            setTextureFn(rawImg, tex, NULL);
+                            setEnabledFn(rawImg, 1, NULL);
+                            try {
+                                rawImg.add(0x20).writeFloat(1.0);
+                                rawImg.add(0x24).writeFloat(1.0);
+                                rawImg.add(0x28).writeFloat(1.0);
+                                rawImg.add(0x2C).writeFloat(1.0);
+                            } catch (eOCol) {}
+                            try { setNativeSizeFn(rawImg, NULL); } catch (eONs) {}
+                            var gO = getGoFn(rawImg, NULL);
+                            if (!gO.isNull()) setActiveFn(gO, 1, NULL);
+
+                            // Replicate CardLargeView.OnRefresh (0x1388714..0x138889c): lazy-init defaultPos then apply defaultPos + ttMeta offset
+                            try {
+                                var rt = getRectTrFn(rawImg, NULL);
+                                if (!rt.isNull()) {
+                                    var dX = card.add(defOffX).readFloat();
+                                    var dY = card.add(defOffX + 4).readFloat();
+                                    if (Math.abs(dX) < 0.0001 && Math.abs(dY) < 0.0001) {
+                                        var curPos = getAnchoredPosFn(rt, NULL);
+                                        dX = curPos[0];
+                                        dY = curPos[1];
+                                        card.add(defOffX).writeFloat(dX);
+                                        card.add(defOffX + 4).writeFloat(dY);
+                                    }
+                                    var ox = (offVec && offVec.x) ? parseFloat(offVec.x) : 0.0;
+                                    var oy = (offVec && offVec.y) ? parseFloat(offVec.y) : 0.0;
+                                    setAnchoredPosFn(rt, dX + ox, dY + oy, NULL);
+                                }
+                            } catch (eOPos) {}
+
+                            // Keep overlays in front of tier frame
+                            try {
+                                var oTr = getTrFn(rawImg, NULL);
+                                if (!oTr.isNull()) setAsLastSiblingFn(oTr, NULL);
+                            } catch (eOSib) {}
+                        }
+
+                        if (isMatLarge) {
+                            hideOverlayRawImg(embImg);
+                            hideOverlayRawImg(thmImg);
+                            hideOverlayRawImg(artImg);
+                        } else {
+                            var cMetaO = getCardMetadata(cId);
+                            var gCodeO = (cMetaO && (cMetaO.groupID || cMetaO.group)) ? (cMetaO.groupID || cMetaO.group) : 1001;
+                            var aCodeO = (cMetaO && cMetaO.artistID) ? cMetaO.artistID : 0;
+                            var tCodeO = (cMetaO && (cMetaO.themeID || cMetaO.theme)) ? (cMetaO.themeID || cMetaO.theme) : 0;
+                            var tMetaO = (tCodeO > 0) ? getThemeMetadata(tCodeO) : null;
+                            var metaAllO = getGlobalMetadata();
+                            var gMetaO = (metaAllO && metaAllO.groups) ? (metaAllO.groups[gCodeO] || metaAllO.groups[String(gCodeO)]) : null;
+                            var aMetaO = (metaAllO && metaAllO.artists && aCodeO > 0) ? (metaAllO.artists[aCodeO] || metaAllO.artists[String(aCodeO)]) : null;
+                            var ttCodeO = (tMetaO && (tMetaO.themeTypeCode || tMetaO.themeType)) ? (parseInt(tMetaO.themeTypeCode || tMetaO.themeType, 10) || 0) : 0;
+                            var ttMetaO = (metaAllO && metaAllO.themeTypes) ? (metaAllO.themeTypes[ttCodeO] || metaAllO.themeTypes[String(ttCodeO)]) : null;
+
+                            var embRelO = (gMetaO && gMetaO.emblemPath) ? gMetaO.emblemPath : ("asiudgasg/asodhsg/aweoijs/" + gCodeO + ".i.bytes");
+                            var thmRelO = (tCodeO > 0) ? ((tMetaO && tMetaO.smallImagePath) ? tMetaO.smallImagePath : ("asiudgasg/asodhsg/agewfcbxhaa/" + tCodeO + "_s.i.bytes")) : null;
+                            var artRelO = (aMetaO && aMetaO.nameImagePath) ? aMetaO.nameImagePath : ((aCodeO > 0) ? ("asiudgasg/asodhsg/vhydigygvd/" + aCodeO + ".i.bytes") : null);
+
+                            applyOverlayRawImg(embImg, embRelO, 0x10C, ttMetaO ? ttMetaO.emblemPosition : null);
+                            applyOverlayRawImg(thmImg, thmRelO, 0x11C, ttMetaO ? ttMetaO.themePosition : null);
+                            applyOverlayRawImg(artImg, artRelO, 0x114, ttMetaO ? ttMetaO.namePosition : null);
+                        }
+                    } catch (eOvApply) {
+                        log("[-] Error applying CardLargeView overlays: " + eOvApply.message);
+                    }
+                }
+
+                // Global safety net: CardLargeView.OnRefresh (0x1388488) -> guarantee authentic emblem, theme logo & artist name
+                // across ALL scenes (Card Pack Opening / AppearCardUnitView, CardSellPopup, ThemeExchangePopup,
+                // PointRewardCardSelectView, EventCardSelectView, MyStoreItem, CardBook, Inventory, PowerUp, Info, Lupa).
+                var inGlobalCardLargeOnRefresh = false;
+                try {
+                    Interceptor.attach(baseAddr.add(0x1388488), {
+                        onEnter: function (args) {
+                            this.clvPtr = args[0];
+                        },
+                        onLeave: function (retval) {
+                            if (inGlobalCardLargeOnRefresh) return;
+                            inGlobalCardLargeOnRefresh = true;
+                            try {
+                                var clv = this.clvPtr;
+                                if (!clv || clv.isNull()) return;
+                                var pBuf = clv.add(0x48).readPointer();
+                                if (!pBuf || pBuf.isNull()) return;
+                                var isMatP = (pBuf.add(0x4C).readU8() === 1);
+                                var tierGr = pBuf.add(0x3C).readS32();
+                                var photoDp = pBuf.add(0x10).readPointer();
+                                var cId = 0;
+                                if (photoDp && !photoDp.isNull()) {
+                                    var fpPtr = photoDp.add(0x18).readPointer();
+                                    var urlPtr = photoDp.add(0x10).readPointer();
+                                    var fpStr = (!fpPtr.isNull()) ? (readIl2CppString(fpPtr) || "") : "";
+                                    var urlStr = (!urlPtr.isNull()) ? (readIl2CppString(urlPtr) || "") : "";
+                                    // Skip unowned EmptyCard placeholders (sdhgauwehdnu/)
+                                    if (fpStr.indexOf("sdhgauwehdnu/") !== -1 || urlStr.indexOf("sdhgauwehdnu/") !== -1) {
+                                        return;
+                                    }
+                                    var mFp = fpStr.match(/wadceg\/(\d+)_[ls]/i) || fpStr.match(/(\d+)_[ls]\.i\.bytes/i);
+                                    if (mFp) {
+                                        cId = parseInt(mFp[1], 10) || 0;
+                                    } else if (urlStr) {
+                                        var cleanU = urlStr.split("?")[0];
+                                        if (typeof urlToCardMap !== "undefined" && urlToCardMap && urlToCardMap[cleanU]) {
+                                            cId = parseInt(urlToCardMap[cleanU].cId, 10) || 0;
+                                        } else {
+                                            var sharedU = resolveSharedUrlRelPath(cleanU, "");
+                                            var mSh = sharedU ? sharedU.match(/wadceg\/(\d+)_[ls]/i) : null;
+                                            if (mSh) cId = parseInt(mSh[1], 10) || 0;
+                                        }
+                                    }
+                                }
+                                if (cId > 0) {
+                                    var isMatFinal = isMatP || isPowerUpMaterialCard(cId);
+                                    applyCardLargeOverlaysAndOrder(clv, cId, tierGr, isMatFinal);
+                                    ensureCardLargeLevelOnTop(clv, tierGr, isMatFinal);
+                                }
+                            } catch (eGclv) {
+                                log("[-] Error in global CardLargeView.OnRefresh hook: " + eGclv.message);
+                            } finally {
+                                inGlobalCardLargeOnRefresh = false;
+                            }
+                        }
+                    });
+                    log("[+] Installed global CardLargeView.OnRefresh (0x1388488) overlay hook for ALL scenes!");
+                } catch (eHookClv) {
+                    log("[-] Error hooking CardLargeView.OnRefresh: " + eHookClv.message);
                 }
 
                 // 9c2. InvenCardSelectView.Refresh (0xF22C34) -> Bulletproof replacement to prevent any NullReferenceException
@@ -24592,6 +24833,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var listAddInfo = readGotMetadata(0x314B0C0);
                                 if (listClearInfo && !listClearInfo.isNull()) {
                                     new NativeFunction(baseAddr.add(0x2495FAC), "void", ["pointer", "pointer"])(slideList, listClearInfo);
+                                } else {
+                                    // Direct List<int>._size = 0 fallback if Clear MethodInfo is not initialized yet
+                                    slideList.add(0x18).writeS32(0);
+                                    try { slideList.add(0x1C).writeS32((slideList.add(0x1C).readS32() || 0) + 1); } catch (eVer) {}
                                 }
                                 if (Array.isArray(codesArr) && listAddInfo && !listAddInfo.isNull()) {
                                     var listAddIntFn = new NativeFunction(baseAddr.add(0x2495BA0), "void", ["pointer", "int", "pointer"]);
@@ -24608,15 +24853,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     };
 
                     Interceptor.replace(baseAddr.add(0xFF5688), keepCb(new NativeCallback(function (cbPtr, code, methodInfo) {
-                        var bgCode = (code & 0xFFFF);
+                        var bgCode = (code << 16) >> 16; // Preserve signed int16 (-1 = clear leader BG)
                         try {
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                             ensureProfileUserFields(p);
-                            p.repLobbyBgCode = bgCode;
-                            p.equipedLobbyBgList = [bgCode];
+                            if (!Array.isArray(p.equipedLobbyBgList)) p.equipedLobbyBgList = [];
+                            if (bgCode <= 0) {
+                                p.repLobbyBgCode = -1;
+                                log("[🖼️ LOBBY BG] Cleared leader wallpaper repLobbyBgCode=-1 (equipped=" + JSON.stringify(p.equipedLobbyBgList) + ")");
+                            } else {
+                                p.repLobbyBgCode = bgCode;
+                                if (p.equipedLobbyBgList.indexOf(bgCode) === -1) {
+                                    p.equipedLobbyBgList.push(bgCode);
+                                }
+                                log("[🖼️ LOBBY BG] Set leader wallpaper repLobbyBgCode=" + bgCode + " (equipped=" + JSON.stringify(p.equipedLobbyBgList) + ")");
+                            }
                             savePlayerProfile(p);
                             syncUserLobbySlide(p.equipedLobbyBgList);
-                            log("[🖼️ LOBBY BG] Equipped offline wallpaper repLobbyBgCode=" + bgCode);
+                            try { new NativeFunction(baseAddr.add(0xFF47A0), "void", ["pointer"])(NULL); } catch (eRfd1) {} // MyLobbyControl.RefreshDisplay
+                            try { applyLobbyWallpaperState(p); } catch (eAlw1) {}
                         } catch (eCbg) {
                             log("[-] Error in offline changeMyLobbyBg: " + eCbg.message);
                         }
@@ -24627,10 +24882,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         try {
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                             ensureProfileUserFields(p);
-                            var eq = (Array.isArray(p.equipedLobbyBgList) && p.equipedLobbyBgList.length > 0)
-                                ? p.equipedLobbyBgList
-                                : [p.repLobbyBgCode || 1001];
+                            // Respect empty equipedLobbyBgList = [] when user has unequipped all wallpapers
+                            var eq = Array.isArray(p.equipedLobbyBgList) ? p.equipedLobbyBgList : [];
                             syncUserLobbySlide(eq);
+                            log("[🖼️ LOBBY BG] getMyLobbyBgList synced " + eq.length + " equipped wallpaper(s): " + JSON.stringify(eq));
                         } catch (eGbg) {}
                         safeInvokeActionInt(cbPtr, 1000);
                     }, "void", ["pointer", "pointer"])));
@@ -24639,16 +24894,54 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         try {
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                             ensureProfileUserFields(p);
-                            if (equip && newBgCode > 0) {
-                                p.repLobbyBgCode = newBgCode;
-                                if (!Array.isArray(p.equipedLobbyBgList)) p.equipedLobbyBgList = [];
-                                if (p.equipedLobbyBgList.indexOf(newBgCode) === -1) p.equipedLobbyBgList.push(newBgCode);
+                            if (!Array.isArray(p.equipedLobbyBgList)) p.equipedLobbyBgList = [];
+                            var isEquip = (equip !== 0);
+                            var targetCode = parseInt(newBgCode, 10) || 0;
+                            if (isEquip && targetCode > 0) {
+                                if (p.equipedLobbyBgList.indexOf(targetCode) === -1) {
+                                    p.equipedLobbyBgList.push(targetCode);
+                                }
+                                if (!p.repLobbyBgCode || p.repLobbyBgCode <= 0) {
+                                    p.repLobbyBgCode = targetCode;
+                                }
+                                log("[🖼️ LOBBY BG] Equipped wallpaper code=" + targetCode + " -> equipedLobbyBgList=" + JSON.stringify(p.equipedLobbyBgList) + ", rep=" + p.repLobbyBgCode);
+                            } else if (!isEquip && targetCode > 0) {
+                                // UNEQUIP: remove targetCode cleanly from equipedLobbyBgList
+                                p.equipedLobbyBgList = p.equipedLobbyBgList.filter(function (c) {
+                                    return (parseInt(c, 10) || 0) !== targetCode;
+                                });
+                                if ((parseInt(p.repLobbyBgCode, 10) || 0) === targetCode) {
+                                    p.repLobbyBgCode = (p.equipedLobbyBgList.length > 0) ? p.equipedLobbyBgList[0] : -1;
+                                }
+                                log("[🖼️ LOBBY BG] Unequipped wallpaper code=" + targetCode + " -> equipedLobbyBgList=" + JSON.stringify(p.equipedLobbyBgList) + ", rep=" + p.repLobbyBgCode);
                             }
                             savePlayerProfile(p);
                             syncUserLobbySlide(p.equipedLobbyBgList);
-                        } catch (eClb) {}
+                            try { new NativeFunction(baseAddr.add(0xFF47A0), "void", ["pointer"])(NULL); } catch (eRfd2) {} // MyLobbyControl.RefreshDisplay
+                            try { applyLobbyWallpaperState(p); } catch (eAlw2) {}
+                        } catch (eClb) {
+                            log("[-] Error in offline changeLobbyBgList: " + eClb.message);
+                        }
                         safeInvokeActionInt(cbPtr, 1000);
                     }, "void", ["pointer", "int", "bool", "pointer"])));
+
+                    // Refresh live Lobby wallpaper & video visibility whenever MyLobbyStorePopup closes (0xFF8EC0)
+                    try {
+                        Interceptor.attach(baseAddr.add(0xFF8EC0), {
+                            onLeave: function () {
+                                try {
+                                    var pClose = loadPlayerProfile();
+                                    if (pClose) {
+                                        ensureProfileUserFields(pClose);
+                                        syncUserLobbySlide(pClose.equipedLobbyBgList);
+                                        applyLobbyWallpaperState(pClose);
+                                    }
+                                    try { new NativeFunction(baseAddr.add(0xB0900C), "void", ["pointer"])(NULL); } catch (eMlr) {} // MyLobbyAssist.MyLobbyRefresh
+                                } catch (eClsBg) {}
+                            }
+                        });
+                        log("[+] Hooked MyLobbyStorePopup.OnClose (0xFF8EC0) for live Lobby wallpaper refresh!");
+                    } catch (eHookMlsp) {}
 
                     Interceptor.replace(baseAddr.add(0xFF5760), keepCb(new NativeCallback(function (cbPtr, code, methodInfo) {
                         try {

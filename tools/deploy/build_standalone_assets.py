@@ -66,6 +66,8 @@ ACTIVE_FILES_DIRS = [
     ("asiudgasg/aweid", False),         # Beatmaps (.seq)
     ("asiudgasg/dslkjfsdalhh", False),  # Music, previews, voice audio (.a.bytes)
     ("asiudgasg/sdisgkdc", False),      # Decrypted .json & native .bin/.ver tables
+    ("asiudgasg/soidhskd", False),      # Difficulty-specific background videos (2/3/4.a.webm)
+    ("soidhskd", False),                # Main & title background videos (main_24.webm, title_24.webm)
     ("oiuio", False),                   # Tutorial audio & chart
     ("ehdhxnm", False),                 # Touch sync audio & chart
 ]
@@ -74,6 +76,8 @@ ACTIVE_ROOT_FILES = [
     ("asiudgasg/background_main.png", "asiudgasg/background_main.png"),
     ("asiudgasg/loona_loading_logo.png", "asiudgasg/loona_loading_logo.png"),
     ("asiudgasg/pedestal_watermark.png", "asiudgasg/pedestal_watermark.png"),
+    ("soidhskd/main_24.webm", "main_24.webm"),
+    ("soidhskd/title_24.webm", "title_24.webm"),
 ]
 
 COMPRESSED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".webm", ".ogg", ".mp3", ".mp4"}
@@ -197,18 +201,19 @@ def find_android_build_tool(tool_name: str) -> str:
     return found
 
 
-def package_standalone_apk_from_dev(keep_zip: bool = False):
-    """Assemble and debug-sign app-standalone-debug.apk from app-dev-debug.apk cleanly."""
-    dev_apk = os.path.join(PROJECT_ROOT, "app/build/outputs/apk/dev/debug/app-dev-debug.apk")
+def package_standalone_apk_from_dev(keep_zip: bool = False, build_type: str = "release"):
+    """Assemble and sign app-standalone-<build_type>.apk from app-dev-<build_type>.apk cleanly."""
+    dev_apk = os.path.join(PROJECT_ROOT, f"app/build/outputs/apk/dev/{build_type}/app-dev-{build_type}.apk")
     if not os.path.isfile(dev_apk):
-        raise FileNotFoundError(f"Dev APK not found: {dev_apk}. Run 'gradle assembleDevDebug' first.")
+        task_name = "assembleDevRelease" if build_type == "release" else "assembleDevDebug"
+        raise FileNotFoundError(f"Dev APK not found: {dev_apk}. Run './gradlew {task_name}' first.")
     if not os.path.isfile(OUT_ZIP) or not os.path.isfile(OUT_VERSION):
         raise FileNotFoundError("Missing standalone_files.zip; run without --skip-zip first.")
 
-    out_dir = os.path.join(PROJECT_ROOT, "app/build/outputs/apk/standalone/debug")
+    out_dir = os.path.join(PROJECT_ROOT, f"app/build/outputs/apk/standalone/{build_type}")
     os.makedirs(out_dir, exist_ok=True)
-    unaligned_apk = os.path.join(out_dir, "app-standalone-debug-unaligned.apk")
-    final_apk = os.path.join(out_dir, "app-standalone-debug.apk")
+    unaligned_apk = os.path.join(out_dir, f"app-standalone-{build_type}-unaligned.apk")
+    final_apk = os.path.join(out_dir, f"app-standalone-{build_type}.apk")
 
     zipalign = find_android_build_tool("zipalign")
     apksigner = find_android_build_tool("apksigner")
@@ -252,7 +257,8 @@ def package_standalone_apk_from_dev(keep_zip: bool = False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Print stats without writing output files.")
-    parser.add_argument("--package-apk", action="store_true", help="Package app-standalone-debug.apk from app-dev-debug.apk.")
+    parser.add_argument("--package-apk", action="store_true", help="Package app-standalone-<build-type>.apk from app-dev-<build-type>.apk.")
+    parser.add_argument("--build-type", choices=("release", "debug"), default="release", help="APK build type (default: release).")
     parser.add_argument("--skip-zip", action="store_true", help="Reuse existing standalone_files.zip when packaging APK.")
     parser.add_argument("--keep-zip", action="store_true", help="Keep standalone_files.zip after packaging APK.")
     args = parser.parse_args()
@@ -280,7 +286,7 @@ def main():
         print(f"Wrote {OUT_ZIP} ({zip_mb:.2f} MB) and version marker {OUT_VERSION}")
 
     if args.package_apk and not args.dry_run:
-        package_standalone_apk_from_dev(keep_zip=args.keep_zip)
+        package_standalone_apk_from_dev(keep_zip=args.keep_zip, build_type=args.build_type)
 
 
 if __name__ == "__main__":

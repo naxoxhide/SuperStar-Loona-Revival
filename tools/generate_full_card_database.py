@@ -4,6 +4,7 @@ Generate Full Card Database and Player Profile for SSLO Standalone Offline.
 Author: Antigravity Multi-Agent Architecture
 """
 
+import argparse
 import json
 import os
 import random
@@ -35,7 +36,50 @@ def clean_path(path):
         return "asiudgasg/" + path
     return "asiudgasg/" + path
 
+def parse_pos_json(pos_val):
+    if not pos_val:
+        return {"x": 0.0, "y": 0.0}
+    try:
+        obj = json.loads(pos_val) if isinstance(pos_val, str) else pos_val
+        return {
+            "x": float(obj.get("x", 0.0)) if isinstance(obj, dict) else 0.0,
+            "y": float(obj.get("y", 0.0)) if isinstance(obj, dict) else 0.0,
+        }
+    except Exception:
+        return {"x": 0.0, "y": 0.0}
+
+
+def build_usm_resolvers(usm):
+    usm_clean = {}
+    usm_by_fn = {}
+    for k, v in usm.items():
+        clean = k.split("?")[0]
+        usm_clean[clean] = v
+        fn = clean.rsplit("/", 1)[-1]
+        if fn and fn not in usm_by_fn:
+            usm_by_fn[fn] = v
+    return usm_clean, usm_by_fn
+
+
+def resolve_usm(usm, usm_clean, usm_by_fn, url, fallback):
+    if not url:
+        return clean_path(fallback)
+    if url in usm:
+        return clean_path(usm[url])
+    clean = url.split("?")[0]
+    if clean in usm_clean:
+        return clean_path(usm_clean[clean])
+    fn = clean.rsplit("/", 1)[-1]
+    if fn in usm_by_fn:
+        return clean_path(usm_by_fn[fn])
+    return clean_path(fallback)
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Generate card_metadata_map.json (and optionally player_profile.json).")
+    parser.add_argument("--metadata-only", action="store_true", help="Only regenerate app/src/main/assets/data/card_metadata_map.json without touching player_profile.json.")
+    args = parser.parse_args()
+
     print("[1/5] Loading Dalcomsoft JSON databases...")
     cdd = load_json("cdd.json")
     tmd = load_json("tmd.json")
@@ -44,6 +88,7 @@ def main():
     atd = load_json("atd.json")
     lcd = load_json("lcd.json")
     usm = load_json("url_shared_map.json")
+    usm_clean, usm_by_fn = build_usm_resolvers(usm)
 
     lcd_map = {item["code"]: item for item in lcd}
 
@@ -62,7 +107,7 @@ def main():
             loc = lcd_map.get(g.get("localeName", 0), {})
             name = loc.get("enUS") or g.get("analyticsData") or f"Group {code}"
             emb_url = g.get("emblemImage")
-            emb_path = clean_path(usm.get(emb_url, f"asodhsg/aweoijs/{code}.i.bytes"))
+            emb_path = resolve_usm(usm, usm_clean, usm_by_fn, emb_url, f"asodhsg/aweoijs/{code}.i.bytes")
             groups_dict[str(code)] = {
                 "code": code,
                 "name": name,
@@ -81,14 +126,19 @@ def main():
         if grp in playable_groups:
             loc = lcd_map.get(a.get("localeName", 0), {})
             name = loc.get("enUS") or a.get("analyticsData") or f"Artist {code}"
-            em_s = clean_path(usm.get(a.get("emptyImageSmall"), f"asodhsg/sdhgauwehdnu/{code}_s.i.bytes"))
-            em_l = clean_path(usm.get(a.get("emptyImageLarge"), f"asodhsg/sdhgauwehdnu/{code}_l.i.bytes"))
+            name_img = resolve_usm(usm, usm_clean, usm_by_fn, a.get("nameImage"), f"asodhsg/vhydigygvd/{code}.i.bytes")
+            em_s = resolve_usm(usm, usm_clean, usm_by_fn, a.get("emptyImageSmall"), f"asodhsg/sdhgauwehdnu/{code}_s.i.bytes")
+            em_l = resolve_usm(usm, usm_clean, usm_by_fn, a.get("emptyImageLarge"), f"asodhsg/sdhgauwehdnu/{code}_l.i.bytes")
             artists_dict[str(code)] = {
                 "code": code,
                 "group": grp,
+                "localeName": a.get("localeName", 0),
+                "birthday": a.get("birthday", 0),
+                "artistType": a.get("artistType", 1),
                 "name": name,
                 "analyticsData": a.get("analyticsData"),
                 "orderIndex": a.get("orderIndex", 0),
+                "nameImagePath": name_img,
                 "emptyImageSmall": em_s,
                 "emptyImageLarge": em_l,
             }
@@ -107,11 +157,14 @@ def main():
         code = tt["code"]
         theme_types_dict[str(code)] = {
             "code": code,
-            "gradeC": clean_path(usm.get(tt.get("gradeC"), f"asodhsg/aoeiwhslc/uhex/{code}_c_s.i.bytes")),
-            "gradeB": clean_path(usm.get(tt.get("gradeB"), f"asodhsg/aoeiwhslc/uhex/{code}b_s.i.bytes")),
-            "gradeA": clean_path(usm.get(tt.get("gradeA"), f"asodhsg/aoeiwhslc/uhex/{code}_a_s.i.bytes")),
-            "gradeS": clean_path(usm.get(tt.get("gradeS"), f"asodhsg/aoeiwhslc/uhex/{code}_s_s.i.bytes")),
-            "gradeR": clean_path(usm.get(tt.get("gradeR"), f"asodhsg/aoeiwhslc/uhex/{code}_r_s.i.bytes")),
+            "gradeC": resolve_usm(usm, usm_clean, usm_by_fn, tt.get("gradeC"), f"asodhsg/aoeiwhslc/uhex/{code}_c_s.i.bytes"),
+            "gradeB": resolve_usm(usm, usm_clean, usm_by_fn, tt.get("gradeB"), f"asodhsg/aoeiwhslc/uhex/{code}b_s.i.bytes"),
+            "gradeA": resolve_usm(usm, usm_clean, usm_by_fn, tt.get("gradeA"), f"asodhsg/aoeiwhslc/uhex/{code}_a_s.i.bytes"),
+            "gradeS": resolve_usm(usm, usm_clean, usm_by_fn, tt.get("gradeS"), f"asodhsg/aoeiwhslc/uhex/{code}_s_s.i.bytes"),
+            "gradeR": resolve_usm(usm, usm_clean, usm_by_fn, tt.get("gradeR"), f"asodhsg/aoeiwhslc/uhex/{code}_r_s.i.bytes"),
+            "emblemPosition": parse_pos_json(tt.get("emblemPosition")),
+            "namePosition": parse_pos_json(tt.get("namePosition")),
+            "themePosition": parse_pos_json(tt.get("themePosition")),
         }
 
     themes_dict = {}
@@ -121,14 +174,15 @@ def main():
         name = loc.get("enUS") or t.get("analyticsData") or f"Theme {code}"
         s_url = t.get("nameImageSmall")
         l_url = t.get("nameImageLarge")
-        s_path = clean_path(usm.get(s_url, f"asodhsg/agewfcbxhaa/{code}_s.i.bytes"))
-        l_path = clean_path(usm.get(l_url, f"asodhsg/agewfcbxhaa/{code}_l.i.bytes"))
+        s_path = resolve_usm(usm, usm_clean, usm_by_fn, s_url, f"asodhsg/agewfcbxhaa/{code}_s.i.bytes")
+        l_path = resolve_usm(usm, usm_clean, usm_by_fn, l_url, f"asodhsg/agewfcbxhaa/{code}_l.i.bytes")
         themes_dict[str(code)] = {
             "code": code,
             "name": name,
             "analyticsData": t.get("analyticsData"),
             "limitedType": t.get("limitedType", 0),
             "themeTypeCode": t.get("themeTypeCode", 0),
+            "effectType": t.get("effectType", 0),
             "themePercentage": t.get("themePercentage", 20),
             "smallImagePath": s_path,
             "largeImagePath": l_path,
@@ -143,8 +197,8 @@ def main():
         g_code = c.get("groupID")
         s_url = c.get("cardImageSmall")
         l_url = c.get("cardImageLarge")
-        s_path = clean_path(usm.get(s_url, f"asodhsg/wadceg/{code}_s.i.bytes"))
-        l_path = clean_path(usm.get(l_url, f"asodhsg/wadceg/{code}_l.i.bytes"))
+        s_path = resolve_usm(usm, usm_clean, usm_by_fn, s_url, f"asodhsg/wadceg/{code}_s.i.bytes")
+        l_path = resolve_usm(usm, usm_clean, usm_by_fn, l_url, f"asodhsg/wadceg/{code}_l.i.bytes")
         # Fix CDN anomaly where Olivia Hye cards 17013-17018 pointed large image to _s
         if code in [17013, 17014, 17015, 17016, 17017, 17018] or "_s." in l_path:
             l_path = f"asiudgasg/asodhsg/wadceg/{code}_l.i.bytes"
@@ -180,7 +234,11 @@ def main():
     out_map_path = os.path.join(ASSETS_DATA, "card_metadata_map.json")
     with open(out_map_path, "w", encoding="utf-8") as f:
         json.dump(metadata_map, f, indent=2, ensure_ascii=False)
-    print(f"  -> Generated {out_map_path} ({len(cards_dict)} cards, {len(themes_dict)} themes, {len(groups_dict)} groups)")
+    print(f"  -> Generated {out_map_path} ({len(cards_dict)} cards, {len(themes_dict)} themes, {len(groups_dict)} groups, {len(artists_dict)} artists, {len(theme_types_dict)} themeTypes)")
+
+    if args.metadata_only:
+        print("[SUCCESS] Metadata-only regeneration completed (player_profile.json untouched).")
+        return
 
     print("[5/5] Generating offline player_profile.json...")
     # USER CRITICAL RULE: "evita las cartas limited como las que aparezcan que se van a tener como obtenidas en la cuenta"
