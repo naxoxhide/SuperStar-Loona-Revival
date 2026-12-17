@@ -5984,3 +5984,35 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
   - **Persistencia verificada tras reinicio completo del APK:** Star Badge `2`, Tier 1 `✓`, Tier 2 `✓`, `Dia = 970`, `RP = 309,000`.
 * **Event Mission Detail (`qa_lobby_e2_30_event_detail_ok.png`, `qa_lobby_e2_31_event_detail_tab1.png`):** `Music Play Challenge Event` abre `Custom/Popup_MissionEvent_Detail` con pestañas `Show All`, `Mission 1..5`, banner LOONA, timer KST y filas reales (`Clear '[Flip That]' group song 5 times... → RP 2,500`, `Clear '[x x]'...`) con cero crashes ni NRE.
 
+
+---
+
+### ✅ CHECKPOINT 61 — Restauración de Banners Nativos `1136×260` (`Mission → Event`) y Capas Gráficas Oficiales `tgnbf` de `Popup_MissionEvent_Detail` (2026-12-17)
+
+#### 1. Auditoría de Prefabs Unity y Hallazgo del Repositorio de Gráficos Oficiales (`tgnbf/`)
+* **Prefab `Popup_Mission` (`app/src/main/assets/bin/Data/9de02d94ed9240a4b8b1434436511932`):**
+  - `2_Event/Contents/Items/ItemType/BannerArea/ImageAreaMask`: **`1010 × 260`** (`3.885 : 1`).
+  - `Image` (`RawImage`): **`1136 × 260`** (`4.369 : 1`).
+  - Causa de la deformación previa: se habían asignado banners de Store Home (`wehgswoi/hufevcz/us/{4,2,1}.i.bytes` de `860 × 483`, ratio `1.781 : 1`), sufriendo un estiramiento horizontal de **2.45× (+145%)**.
+* **Prefab `Popup_MissionEvent_Detail` (`app/src/main/assets/bin/Data/a96278589bc30e6479a7783adf7f33b8`):**
+  - Referencia 4 capas gráficas distintas (confirmadas en `emt.json`, `emd.json` y `app/src/files/asiudgasg/sdisgkdc/url_shared_map.json`):
+    1. `Header/Image` (`1136 × 260`, `eventImageHead`) → `tgnbf/<evCode>_{en|ko}.i.bytes`
+    2. `Background` (`fixedBackground`, `1136 × 640`, `eventImageTailbg`) → `tgnbf/<evCode>_t_bg_{en|ko}.i.bytes` (estaba en blanco porque el hook previo devolvía `NULL`)
+    3. `Footer/Image` (`1136 × 260`, `eventImageTail`) → `tgnbf/<evCode>_t_{en|ko}.i.bytes` (estaba oculto porque el hook previo devolvía `NULL`)
+    4. `BGImage` por grupo de misiones (`1136 × H`, `EventMissionData.backgroundImage`) → `tgnbf/yhgr<code_N>.i.bytes` (fallaba con `File not found` en el emulador porque `tgnbf/` no estaba sincronizada, ocultando además los títulos blancos de `TitleArea` sobre fondo blanco).
+* **Inventario Verificado en [`app/src/files/asiudgasg/asodhsg/tgnbf/`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/tgnbf/):**
+  - Existen **1,058 archivos PNG originales** (`.i.bytes.png`), incluyendo el **100%** de los 25 archivos (2.13 MB) requeridos por los 3 eventos activos (EN + KO + 11 paneles `yhgr`):
+    - Evento 3 (`STAR PASS`): `3_{en,ko}.i.bytes` (`1136 × 260`)
+    - Evento 1 (`LOONA Music Play Challenge`): `1_{en,ko}.i.bytes` (`1136 × 260`), `1_t_{en,ko}.i.bytes` (`1136 × 260`), `1_t_bg_{en,ko}.i.bytes` (`1136 × 640`), `yhgr{1,12,24,35,47,56}.i.bytes` (`1136 × 234..1224`)
+    - Evento 2 (`LOONA Card Collection Challenge Event`): `2_{en,ko}.i.bytes` (`1136 × 260`), `2_t_{en,ko}.i.bytes` (`1136 × 260`), `2_t_bg_{en,ko}.i.bytes` (`1136 × 640`), `yhgr{58,70,81,92,103}.i.bytes` (`1136 × 234..1224`).
+
+#### 2. Cambios Aplicados & Validación Visual (`emulator-5554`, `app-dev-debug.apk`, Sign-Off `PASS ✅`)
+* Commit checkpoint previo: `05eb5b25`.
+* Sincronizados los 25 archivos oficiales normalizados a `.i.bytes` en `/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/tgnbf/` en `emulator-5554`.
+* Actualizados los 4 getters de `EventManagementControl.Data` (`0xC9700C`, `0xC97298`, `0xC97534`, `0xC977D0`) en [`app/src/main/assets/libscript.js`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js#L29722-L29768) (sincronizado a `arm64-v8a`/`armeabi-v7a`) para resolver los archivos oficiales `tgnbf/` respetando idioma (`en`/`ko`) y devolviendo `NULL` para Tail/TailBg únicamente en `STAR PASS` (`evCode=3`).
+* **QA Visual `PASS ✅`:**
+  - `Mission → Event` (`qa_lobby_e2_32_event_banners_1136x260.png`, `qa_lobby_e2_33_event_banners_scroll.png`): Banners oficiales `STAR PASS`, `LOONA Music Play Challenge` y `LOONA Card Collection Challenge Event` a escala exacta `1136 × 260` (0% deformación).
+  - `Music Play Challenge Event` (`qa_lobby_e2_34_ev1_detail_top.png`, `qa_lobby_e2_35_ev1_detail_mid.png`, `qa_lobby_e2_36_ev1_detail_footer.png`): Fondo completo teal ecualizador (`1_t_bg_en`), header `1136 × 260` (`1_en`), paneles índigo/violeta por grupo (`yhgr1..56`) mostrando `Mission 1` + subtítulo blanco legibles, y footer `Clear each mission for the final reward!` (`1_t_en`).
+  - `Card Collection Challenge Event` (`qa_lobby_e2_37_ev2_detail.png`): Fondo índigo/magenta (`2_t_bg_en`), header `1136 × 260` (`2_en`), panel degradado morado/rosa `Mission 1` (`yhgr58`) y tarjetas blancas limpias con 0 archivos faltantes en logcat.
+
+

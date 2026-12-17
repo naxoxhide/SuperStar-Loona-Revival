@@ -29719,29 +29719,53 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         };
 
-                        // 2a. Local LOONA artwork hooks for EventManagementControl.Data (zero blank white banners!)
-                        function getLocalEventBannerRel(evDataPtr) {
+                        // 2a. Genuine native 1136x260 / 1136x640 LOONA event artwork hooks (asiudgasg/asodhsg/tgnbf/)
+                        function getEventAssetLangTag() {
+                            try {
+                                var pLang = loadPlayerProfile();
+                                if (pLang && parseInt(pLang.language, 10) === 0) return "ko";
+                            } catch (eEl) {}
+                            return "en";
+                        }
+                        function getEventManagementCode(evDataPtr) {
                             try {
                                 if (evDataPtr && !evDataPtr.isNull()) {
                                     var model = evDataPtr.add(0x10).readPointer();
                                     if (model && !model.isNull()) {
-                                        var evCode = model.add(0x10).readS16(); // IAsset.code
-                                        if (evCode === 3) return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/4.i.bytes"; // STAR PASS -> Starlight banner
-                                        if (evCode === 1) return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/2.i.bytes"; // Music Play Challenge -> Make you mine
-                                        if (evCode === 2) return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/1.i.bytes"; // Card Collection -> Collect all themes
+                                        return model.add(0x10).readS16(); // IAsset.code
                                     }
                                 }
-                            } catch (eEb) {}
-                            return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/0.i.bytes";
+                            } catch (eEc) {}
+                            return 0;
                         }
-                        [0xC9700C, 0xC97298].forEach(function (rvaPath) { // get_EventMainPath, get_EventHeadPath
-                            Interceptor.replace(baseAddr.add(rvaPath), keepCb(new NativeCallback(function (thiz, methodInfo) {
-                                return createDownloadPath(getLocalEventBannerRel(thiz));
-                            }, "pointer", ["pointer", "pointer"])));
-                        });
-                        [0xC97534, 0xC977D0].forEach(function (rvaTail) { // get_EventTailPath, get_EventTailBgPath
-                            Interceptor.replace(baseAddr.add(rvaTail), keepCb(new NativeCallback(function () {
-                                return NULL;
+                        function getLocalEventTgnbfRel(evDataPtr, kind) {
+                            var evCode = getEventManagementCode(evDataPtr);
+                            var lang = getEventAssetLangTag();
+                            if (evCode === 3) {
+                                // STAR PASS (eventType=3): 1136x260 main banner only, opens StarPassAssist
+                                return (kind === "main") ? ("asiudgasg/asodhsg/tgnbf/3_" + lang + ".i.bytes") : null;
+                            }
+                            if (evCode === 1 || evCode === 2) {
+                                if (kind === "main" || kind === "head") return "asiudgasg/asodhsg/tgnbf/" + evCode + "_" + lang + ".i.bytes";
+                                if (kind === "tail") return "asiudgasg/asodhsg/tgnbf/" + evCode + "_t_" + lang + ".i.bytes";
+                                if (kind === "tailbg") return "asiudgasg/asodhsg/tgnbf/" + evCode + "_t_bg_" + lang + ".i.bytes";
+                            }
+                            if (evCode > 0) {
+                                if (kind === "main" || kind === "head") return "asiudgasg/asodhsg/tgnbf/" + evCode + "_" + lang + ".i.bytes";
+                                if (kind === "tail") return "asiudgasg/asodhsg/tgnbf/" + evCode + "_t_" + lang + ".i.bytes";
+                                if (kind === "tailbg") return "asiudgasg/asodhsg/tgnbf/" + evCode + "_t_bg_" + lang + ".i.bytes";
+                            }
+                            return (kind === "main" || kind === "head") ? ("asiudgasg/asodhsg/tgnbf/1_" + lang + ".i.bytes") : null;
+                        }
+                        [
+                            { rva: 0xC9700C, kind: "main" },   // get_EventMainPath (1136x260)
+                            { rva: 0xC97298, kind: "head" },   // get_EventHeadPath (1136x260)
+                            { rva: 0xC97534, kind: "tail" },   // get_EventTailPath (1136x260)
+                            { rva: 0xC977D0, kind: "tailbg" }  // get_EventTailBgPath (1136x640)
+                        ].forEach(function (ep) {
+                            Interceptor.replace(baseAddr.add(ep.rva), keepCb(new NativeCallback(function (thiz, methodInfo) {
+                                var rel = getLocalEventTgnbfRel(thiz, ep.kind);
+                                return rel ? createDownloadPath(rel) : NULL;
                             }, "pointer", ["pointer", "pointer"])));
                         });
 
