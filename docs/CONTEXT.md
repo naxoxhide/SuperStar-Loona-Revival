@@ -5908,3 +5908,38 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Event Attendance (`📅`):** Tablero de 10 días con íconos RP/Diamonds, cobro Día 1 (`+2,000 RP`) con voz de LOONA (`6_a0.a.bytes`) marcado `✓ Complete`, cuenta regresiva exacta a fin de mes KST (`15:05:09:29`).
 * **Prueba de Independencia de Zona Horaria:** Cambiado el emulador a `America/Santiago` (`UTC-3`, `06:54 AM`, 12 horas detrás de Seúl); confirmado visualmente en `Play Time Event` que el reinicio diario siguió marcando **`05:05:19` hasta medianoche KST** (no 17h), y restaurada la zona horaria del emulador a `Asia/Seoul`.
 * **News Banner + TopView Currencies + Voice Bubble:** Carousel de 5 banners verificado, tap en banner abre Shop, tap en Diamonds de `TopView` abre `Currency → Diamonds`, tap en ídolo reproduce clip de voz `6_o0.a.bytes`.
+
+
+---
+
+### ✅ CHECKPOINT 59 — Ajuste de Dimensiones del Lobby News Banner (`260×146`) y Auditoría/Limpieza del `VoiceBubble` Heredado (2026-12-17)
+
+#### 1. Investigación Forense de `LobbyNewsView` (Unity `level3` + `libil2cpp.so` + Assets en Disco)
+* **Geometría nativa del prefab en [`app/src/main/assets/bin/Data/level3`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/bin/Data/level3) (`GO: News`, pid `120`):**
+  - `News` `RectTransform`: `sizeDelta = (330.0, 120.0)`, `anchoredPosition = (12.0, -128.0)`, `anchor = (0, 1)`, `pivot = (0.0, 0.5)` (borde superior exacto en `y = -68`).
+  - `areaFrame`: `(334.0, 124.0)` (+4 px de marco blanco).
+  - `newsAreaMask`: `(330.0, 120.0)`, `pos = (165.0, 0.0)`, `anchor = (0, 0.5)`, `pivot = (0.5, 0.5)`.
+  - `Scroller`: `(330.0, 120.0)` y `PageIndicator`: `pos = (0.0, -52.0)`.
+  - `LobbyNewsView.space` (`+0x58`, retornado por `LobbyNewsView.GetCellViewSize` `0xB450A0`): `330.0f`. Ratio nativo del contenedor: **`2.75 : 1`** (diseñado para banners dinámicos del servidor `News` que se descargaban en vivo por evento, no incluidos estáticamente en `asodhsg/`).
+* **Causa raíz de la deformación:** Los banners promocionales oficiales de LOONA disponibles en disco (`asiudgasg/asodhsg/wehgswoi/hufevcz/us/0..8.i.bytes`, provenientes de Store Home `shomep.json`) miden **`860 × 483` (`1.7805 : 1`)**. Al inyectarse en `330 × 120` (`2.75 : 1`), `EnhancedScroller` los estiraba horizontalmente **+54.5%** (aplastándolos verticalmente).
+* **Solución aplicada en [`app/src/main/assets/libscript.js`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js) (`populateOfflineLobbyNewsBanner`):**
+  - Ajuste sincronizado de toda la jerarquía de `LobbyNewsView` vía `RectTransform.set_sizeDelta_Injected` (`0x180DC6C`) y `set_anchoredPosition_Injected` (`0x180DB20`) a **`260 × 146`** (ratio **`1.7808 : 1`**, error `0.017%` respecto a `860 × 483`):
+    - `News`: `size = (260, 146)`, `pos = (12, -141)` (mantiene borde superior idéntico en `y = -68` y amplio margen sobre el diamante `Mission`).
+    - `areaFrame`: `size = (264, 150)`.
+    - `newsAreaMask`: `size = (260, 146)`, `pos = (130, 0)`.
+    - `Scroller`: `size = (260, 146)` + `PageIndicator`: `pos = (0, -64)`.
+    - `LobbyNewsView.space` (`newsView + 0x58`): `260.0f` para snapping exacto en `EnhancedScroller`.
+
+#### 2. Investigación Forense del Texto Flotante `"Orbit, 오늘도 좋은 하루 보내요!"` (`LobbyMemberView` / `VoiceBubble`)
+* **Qué es nativamente (`level3` `GO: Member/Bubble/VoiceBubble`, pid `90` + `LobbyScene.OnMember` `0xB4E2AC`):**
+  - Es el componente heredado **Lobby Member Voice Bubble** de Dalcomsoft (`VoiceBubble` `280×92` con animación `voice_bubble`, hijo `Bg` con sprite `03_common_P_talkballoon_3` en `sharedassets3.assets` pid `29` e hijo `Text`).
+  - Originalmente, `LobbyScene.OnMember` (`0xB4E2AC`) consultaba `VoiceControl.IsVoiceUse(VoiceType.voiceLobbyTouch = 3000)` (`0xCCFCC4`), reproducía la voz (`0xCCFE84`), mostraba el texto vía `LobbyMemberView.OnMemberTouch` (`0xB42B48`) y al terminar el audio (`LobbyScene.VoiceCheck` `0xE779B4`) lo cerraba con `LobbyMemberView.OnMemberEnd` (`0xB42CA8`).
+  - **En SuperStar LOONA específicamente**, Dalcomsoft reemplazó los recortes 2D con **My Lobby Wallpapers** a pantalla completa (`weoihxd/`): `LobbyScene.SetMember` (`0xB4A534`) es un stub que salta directo a `SetReadyBtn` (`0xB4B9EC`), `LobbyMemberView.Refresh` (`0xB42ACC`) desactiva `MyMember`/`VoiceBubble`/`Text`, `level3` trae `VoiceBubble/Bg` y `VoiceBubble/Text` con `active = False` por defecto, y `atp.json` **no incluye** clips `voiceLobbyTouch (3000)` ni textos/subtítulos localizados de burbuja.
+* **Por qué aparecía texto coreano suelto y fijo:** Un bloque heredado en `libscript.js` (`loonaQuotes` + llamada automática `triggerMemberBubble(false)` al cargar el Lobby) encendía `VoiceBubble/Text` sin activar `VoiceBubble/Bg` y sin llamar jamás a `OnMemberEnd()`, dejando `"Orbit, 오늘도 좋은 하루 보내요!"` congelado permanentemente sin globo de diálogo.
+* **Solución aplicada en [`app/src/main/assets/libscript.js`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js):**
+  - Eliminado el arreglo `loonaQuotes` y el disparo automático al entrar al Lobby; agregado `hideMemberVoiceBubble()` que garantiza `VoiceBubble`, `Bg` y `Text` inactivos (comportamiento 100% fiel al SuperStar LOONA original).
+  - Conservada la reproducción de clips de voz oficiales de LOONA (`playLoonaLobbyVoice("lobby")`, ej. `6_p0.a.bytes`) al tocar el área central del ídolo sin pintar texto flotante falso.
+
+#### 3. QA Visual en `emulator-5554` (`app-dev-debug.apk`, Sign-Off `PASS ✅`)
+* Verificadas múltiples diapositivas del News Banner (`Make you mine Package` y `ViVi Birthday Special Package Offers!`, con puntos de paginación alineados): **0% deformación**, snapping perfecto y sin solapamiento con `TopView` ni `Mission`.
+* Verificado Lobby limpio sin texto coreano flotante al cargar y tras tocar al ídolo central (`1200, 540`, audio `6_p0.a.bytes` reproducido limpiamente).

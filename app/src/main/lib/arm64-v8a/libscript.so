@@ -5251,16 +5251,7 @@ function initIl2Cpp(module) {
 
                 var globalMemberView = NULL;
                 var globalLobbyView = NULL;
-                var loonaQuotes = [
-                    "Orbit, 오늘도 좋은 하루 보내요! 🌙",
-                    "이달의 소녀와 함께 달려볼까요? ✨",
-                    "우리의 특별한 이야기, 지금 시작해요! 💫",
-                    "오빛을 위해 항상 노래할게요 💖",
-                    "SuperStar LOONA에 오신 것을 환영해요! 🌟",
-                    "Hi High! 오늘도 힘차게 출발해 볼까요? 🚀",
-                    "달콤한 음악과 함께 행복한 하루 되세요! 🎶"
-                ];
-                var quoteIndex = 0;
+                var voiceClipCycleIdx = 0;
 
                 function isAnyPopupOpen() {
                     try {
@@ -5290,7 +5281,7 @@ function initIl2Cpp(module) {
                             if (repBg >= 1001 && repBg <= 1011) {
                                 packCode = repBg - 1001;
                             } else {
-                                packCode = quoteIndex % 11;
+                                packCode = voiceClipCycleIdx % 11;
                             }
                         }
                         var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
@@ -5305,7 +5296,8 @@ function initIl2Cpp(module) {
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
                         } else {
                             var suffixes = ["_p0.a.bytes", "_a0.a.bytes", "_o0.a.bytes", "_s0.a.bytes", "_e0.a.bytes"];
-                            var chosenSuf = suffixes[quoteIndex % suffixes.length];
+                            var chosenSuf = suffixes[voiceClipCycleIdx % suffixes.length];
+                            voiceClipCycleIdx++;
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + chosenSuf);
                             relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
                         }
@@ -5326,38 +5318,39 @@ function initIl2Cpp(module) {
                     }
                 }
 
-                function triggerMemberBubble(playAudio) {
-                    if (globalMemberView && !globalMemberView.isNull()) {
-                        try {
-                            var vbRt = globalMemberView.add(0x48).readPointer();
-                            var vbText = globalMemberView.add(0x58).readPointer();
-                            var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
-                            var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
-                            if (!vbRt.isNull()) {
-                                var vbGo = getGoFn(vbRt);
-                                if (!vbGo.isNull()) {
-                                    setActiveFn(vbGo, 1);
-                                }
+                // Native SSLO LobbyMemberView keeps VoiceBubble/Bg and VoiceBubble/Text inactive (level3 + Refresh 0xB42ACC),
+                // because SSLO uses full-screen My Lobby wallpapers and atp.json ships no voiceLobbyTouch (3000) subtitle scripts.
+                function hideMemberVoiceBubble(memberViewOpt) {
+                    var mv = memberViewOpt || globalMemberView;
+                    if (!mv || mv.isNull()) return;
+                    try {
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
+                        var findTfFn = new NativeFunction(baseAddr.add(0x181EE98), "pointer", ["pointer", "pointer", "pointer"]);
+                        var vbRt = mv.add(0x48).readPointer();
+                        var vbText = mv.add(0x58).readPointer();
+                        if (vbRt && !vbRt.isNull()) {
+                            var bgTf = findTfFn(vbRt, createIl2CppString("Bg"), NULL);
+                            if (bgTf && !bgTf.isNull()) {
+                                var bgGo = getGoFn(bgTf, NULL);
+                                if (bgGo && !bgGo.isNull()) setActiveFn(bgGo, 0, NULL);
                             }
-                            if (!vbText.isNull()) {
-                                var txtGo = getGoFn(vbText);
-                                if (!txtGo.isNull()) {
-                                    setActiveFn(txtGo, 1);
-                                }
-                            }
-
-                            var onMemberTouchFn = new NativeFunction(baseAddr.add(0xB42B48), "void", ["pointer", "pointer", "pointer"]);
-                            var qText = loonaQuotes[quoteIndex % loonaQuotes.length];
-                            quoteIndex++;
-                            var msgStr = createIl2CppString(qText);
-                            onMemberTouchFn(globalMemberView, msgStr, NULL);
-                            if (playAudio) {
-                                playLoonaLobbyVoice("lobby");
-                            }
-                            log("[💬 BUBBLE] Voice bubble displayed with quote: " + qText + " (audio=" + (!!playAudio) + ")");
-                        } catch (eMb) {
-                            log("[-] Error displaying member bubble: " + eMb.message);
+                            var vbGo = getGoFn(vbRt, NULL);
+                            if (vbGo && !vbGo.isNull()) setActiveFn(vbGo, 0, NULL);
                         }
+                        if (vbText && !vbText.isNull()) {
+                            var txtGo = getGoFn(vbText, NULL);
+                            if (txtGo && !txtGo.isNull()) setActiveFn(txtGo, 0, NULL);
+                        }
+                        log("[💬 BUBBLE] VoiceBubble cleanly hidden (native SSLO My Lobby mode)");
+                    } catch (eHb) {
+                        log("[-] Error hiding member voice bubble: " + eHb.message);
+                    }
+                }
+
+                function triggerMemberBubble(playAudio) {
+                    if (playAudio) {
+                        playLoonaLobbyVoice("lobby");
                     }
                 }
 
@@ -5715,9 +5708,13 @@ function initIl2Cpp(module) {
                         if (!lv || lv.isNull()) return;
                         var newsView = lv.add(0x50).readPointer();
                         if (!newsView || newsView.isNull()) return;
-                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer"]);
-                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int"]);
-                        var newsGo = getGoFn(newsView);
+                        var getGoFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var getTfFn = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer", "pointer"]);
+                        var findTfFn = new NativeFunction(baseAddr.add(0x181EE98), "pointer", ["pointer", "pointer", "pointer"]);
+                        var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
+                        var setSizeDeltaFn = new NativeFunction(baseAddr.add(0x180DC6C), "void", ["pointer", "pointer", "pointer"]);
+                        var setAnchoredPosFn = new NativeFunction(baseAddr.add(0x180DB20), "void", ["pointer", "pointer", "pointer"]);
+                        var newsGo = getGoFn(newsView, NULL);
                         if (!newsGo || newsGo.isNull()) return;
 
                         var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
@@ -5729,15 +5726,53 @@ function initIl2Cpp(module) {
                             }
                         }
                         if (existing.length === 0) {
-                            setActiveFn(newsGo, 0);
+                            setActiveFn(newsGo, 0, NULL);
                             return;
                         }
                         var dpList = createDownloadPathList(existing);
                         if (!dpList || dpList.isNull()) {
-                            setActiveFn(newsGo, 0);
+                            setActiveFn(newsGo, 0, NULL);
                             return;
                         }
-                        setActiveFn(newsGo, 1);
+
+                        // Match LobbyNewsView geometry to the exact native 860x483 (1.7805:1) aspect ratio of wehgswoi/hufevcz/us/*.i.bytes.
+                        // Prefab defaults in level3 are 330x120 (2.75:1, top edge y=-68, pivot=(0,0.5)), which stretched 860x483 by +54.5%.
+                        // Target 260x146 (ratio 1.7808:1, 0.017% error) keeps the exact same top edge y=-68 and clean clearance above Mission.
+                        try {
+                            var targetW = 260.0;
+                            var targetH = 146.0;
+                            var v2Buf = Memory.alloc(8);
+                            var setVec2 = function (fn, rt, x, y) {
+                                if (!rt || rt.isNull()) return;
+                                v2Buf.writeFloat(x);
+                                v2Buf.add(4).writeFloat(y);
+                                fn(rt, v2Buf, NULL);
+                            };
+                            var newsRt = getTfFn(newsView, NULL);
+                            if (newsRt && !newsRt.isNull()) {
+                                setVec2(setSizeDeltaFn, newsRt, targetW, targetH);
+                                // Keep native top edge at -68 (was pos.y=-128 with h=120 -> -128+60=-68; now -68-73=-141)
+                                setVec2(setAnchoredPosFn, newsRt, 12.0, -68.0 - (targetH * 0.5));
+                                var frameRt = findTfFn(newsRt, createIl2CppString("areaFrame"), NULL);
+                                setVec2(setSizeDeltaFn, frameRt, targetW + 4.0, targetH + 4.0);
+                                var maskRt = findTfFn(newsRt, createIl2CppString("newsAreaMask"), NULL);
+                                if (maskRt && !maskRt.isNull()) {
+                                    setVec2(setSizeDeltaFn, maskRt, targetW, targetH);
+                                    setVec2(setAnchoredPosFn, maskRt, targetW * 0.5, 0.0);
+                                    var scrollerRt = findTfFn(maskRt, createIl2CppString("Scroller"), NULL);
+                                    setVec2(setSizeDeltaFn, scrollerRt, targetW, targetH);
+                                    var pageIndRt = findTfFn(maskRt, createIl2CppString("PageIndicator"), NULL);
+                                    setVec2(setAnchoredPosFn, pageIndRt, 0.0, -(targetH * 0.5) + 9.0);
+                                }
+                            }
+                            // Update LobbyNewsView.space (+0x58) so GetCellViewSize (0xB450A0) & EnhancedScroller snap cleanly to targetW
+                            newsView.add(0x58).writeFloat(targetW);
+                            log("[📰 LOBBY NEWS] Adjusted LobbyNewsView geometry to " + targetW + "x" + targetH + " (exact 860x483 aspect ratio 1.78:1)");
+                        } catch (eGeom) {
+                            log("[-] [LOBBY NEWS] Geometry adjustment warn: " + eGeom.message);
+                        }
+
+                        setActiveFn(newsGo, 1, NULL);
                         // LobbyNewsView.SetNews(List<WWWFile.DownloadPath> pathArray, float refreshTime) at 0xB448AC
                         new NativeFunction(baseAddr.add(0xB448AC), "void", ["pointer", "pointer", "float", "pointer"])(
                             newsView, dpList, 5.0, NULL
@@ -5839,14 +5874,13 @@ function initIl2Cpp(module) {
                                     log("[-] Error in InitMenus: " + ime.message);
                                 }
 
-                                // Store references and trigger initial LOONA Voice Bubble (silent on scene load, plays audio on tap)
+                                // Store references and ensure legacy VoiceBubble remains cleanly hidden on load (native SSLO behavior)
                                 globalLobbyView = lobbyView;
                                 globalMemberView = memberView;
                                 try {
-                                    triggerMemberBubble(false);
-                                    log("[🎨 LOBBY] Initial LOONA Member Voice Bubble triggered!");
+                                    hideMemberVoiceBubble(memberView);
                                 } catch (eBtrig) {
-                                    log("[-] Error triggering initial member bubble: " + eBtrig.message);
+                                    log("[-] Error hiding member voice bubble: " + eBtrig.message);
                                 }
                                 pendingLobbyBadgeRefresh = true;
 
