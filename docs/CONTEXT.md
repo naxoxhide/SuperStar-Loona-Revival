@@ -5943,3 +5943,44 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 #### 3. QA Visual en `emulator-5554` (`app-dev-debug.apk`, Sign-Off `PASS ✅`)
 * Verificadas múltiples diapositivas del News Banner (`Make you mine Package` y `ViVi Birthday Special Package Offers!`, con puntos de paginación alineados): **0% deformación**, snapping perfecto y sin solapamiento con `TopView` ni `Mission`.
 * Verificado Lobby limpio sin texto coreano flotante al cargar y tras tocar al ídolo central (`1200, 540`, audio `6_p0.a.bytes` reproducido limpiamente).
+
+
+---
+
+### ✅ CHECKPOINT 60 — Lobby Offline Restoration Etapa 2: Misiones Diarias/Semanales, Star Pass (Free Tier 0 Costo) y Event Hub + Event Missions (2026-12-17)
+
+#### 1. Arquitectura Nativa Implementada en [`app/src/main/assets/libscript.js`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js) (sincronizado a `app/src/main/lib/{arm64-v8a,armeabi-v7a}/libscript.so`)
+* **10 Tablas Oficiales de `Storage<T>` Hidratadas Nativamente (`ensureOfflineEtapa2TablesOpened`):**
+  - `LocalePopupData` (`lpd.json` — 210 títulos/mensajes oficiales de popups hidratados vía `LocalePopupControl.Close/Open` `0xCF2E54`/`0xCF2C44`, restaurando cabeceras `MISSION`, `EVENT`, `STAR PASS`, etc.).
+  - `MissionDetailData` (`mdd.json`), `MissionData` (`mss.json`), `EventManagementData` (`emt.json` — 3 eventos LOONA activos anclados al mes KST actual: `STAR PASS`, `Music Play Challenge Event` con 57 misiones y `Card Collection Challenge Event` con 47 misiones), `EventMissionData` (`emd.json`).
+  - `StarPassData` (`sps.json` — `starPassID=0`, ventana mensual KST dinámica), `StarPassStoreData` (`spi.json`), `FreePassRewardData` (`fpr.json` — 60 Tiers gratuitos), `PremiumPassRewardData` (`ppr.json` — fila Premium bloqueada), `PassMissionData` (`pms.json` — Daily + Week 1..4).
+  - Se removieron `StarPassData` y `StarPassStoreData` de `ensureOfflineShopTablesOpened()` para evitar que Shop precargara fechas vencidas de 2022 antes de que Etapa 2 inyectara la ventana KST actual.
+  - Se invocaron `ensureOfflineGroupControlOpened()` y `ensureOfflineMusicCatalogOpened()` dentro de `ensureOfflineEtapa2TablesOpened()` para que `MusicControl.GetData` (`0xAF73BC`) resuelva nombres reales de grupos y canciones LOONA (`Clear any song by [&]`, `Clear PTT (Paint The Town)[Verse 1] by [&]`) directamente desde el Lobby sin NRE en `MissionAssist.OnCreateItem` (`0xCCBEC8`).
+* **Hallazgo Crítico de Frida (`thread_ignore_level > 0`) & Solución Directa:**
+  - Invocar `NativeFunction` desde dentro de un callback de `Interceptor.attach`/`replace` (como `LobbyScene.OnOpen.onLeave`) omite todos los hooks de Frida en ese mismo hilo.
+  - **Solución:**
+    1. Sincronización directa en memoria de los campos estáticos de `TimeControl` (`+0x08..+0x60`) a hora real KST (`UTC+9`) para que `TimeControl.CurrentTime` y `MissionControl.SetTime()` funcionen con el reinicio oficial Dalcomsoft (`02:00 KST` diario y lunes `02:00 KST` semanal) independientemente de la zona horaria del dispositivo.
+    2. Hidratadores directos por DisplayClass nativa (`MissionControl.<GetMissionList>b__0` `0xF01B80`, `EventMissionControl.<GetEventMissionList>b__0` `0xC98DE8`, `StarPassControl.<GetStarPassState>b__0` `0xEA6590`, `StarPassControl.<GetMissionList>b__0` `0xEA68A0`, y `AttendanceSystemControl.<GetPlaytimeAttendanceInfo>b__0` `0xB914FC` — eliminando también el NRE de los 60 segundos en `PlaytimeAttendanceControl.<CumulativeTimeCalc>d__49` `0xEFBC24`).
+    3. Llamada explícita a `EventManagementControl.UpdateDisplayList` (`0xE298FC`) tras hidratar `StarPassControl` y `EventMissionControl`, logrando `Post-init check: Daily=5, Weekly=5, Ev1=57, IsEvent=1, IsStarPassOpen=1`.
+* **9 Command RPCs Interceptados + Deserialización Nativa (`JToken.ToObject<T>` `0x10B7A9C`):**
+  - GOT metadata slots verificados: `0x314AA10` (`List<MissionInfo>`), `0x3120390` (`List<StarPassStateInfo>`), `0x30F2420` (`StarPassStateInfo`), `0x30FA788` (`List<RecentProvide>` — requerido por todos los RPCs de recompensa de Etapa 2 para mostrar `Popup_Reward` nativo sin `access violation`).
+  - Misiones & Eventos: `Command.Mission.getMissionList` (`0xCC8678`), `getEventMissionList` (`0xCC88C4`), `clearMission` (`0xCC8B10`).
+  - Star Pass Free Tier (0 costo, `premium = false`): `Command.StarPass.getStarPassStatus` (`0xD11660`), `getMissionList` (`0xD11B48`), `clearMission` (`0xD118AC`), `getTierReward` (`0xD11D94`), `getTierRewardAll` (`0xD120DC`), `buyTier` (`0xD1135C`).
+  - Guardia Offline IAP: `StarPassControl.buyStarPass_IAP` (`0xD194AC`) interceptado limpiamente sin hang ni crash (Premium bloqueado permanentemente).
+* **Navegación & Estabilidad de Eventos:**
+  - `LobbyMyLobbyView.OnEvent` (`0xB44108`), `OnEventBanner` (`0xB44168`) y `EventBannersAssist.Open` (`0xE25D0C`) redirigidos a `MissionAssist.Open(null, TAP.Event = 2)` (`0xCC9270`), abriendo directamente la pestaña moderna `Mission → Event` con banners locales LOONA (`EventManagementControl.Data` `0xC9700C`/`0xC97298`/`0xC97534`/`0xC977D0`).
+  - `EventMissionDataControl.FindGroupData` (`0xE302FC`) protegido con fallback null-safe (`grpCode → grpCode + 1 → 1`) para índices 0-based de `EventMissionAssist.CallbackCreateMenu` (`0xE30B84`), reparando `Custom/Popup_MissionEvent_Detail`.
+* **Tracking Real de Progreso & Persistencia (`player_profile.json`):**
+  - `globalThis.recordOfflineMissionProgress` conectado a Song Clear, Card PowerUp y Shop Card Purchase, actualizando dinámicamente misiones Daily, Weekly, Event y Star Pass, más badges `missionNewMark` y `eventMark` en el Lobby.
+
+#### 2. QA Visual Completo en `emulator-5554` (`app-dev-debug.apk`, Sign-Off `PASS ✅`)
+* **Misiones Daily & Weekly (`qa_lobby_e2_11_mission_daily.png`, `qa_lobby_e2_12_mission_weekly.png`):** Cabecera `MISSION` oficial (`lpd.json`), 5 misiones diarias con canciones reales de LOONA (`[&]`, `PTT (Paint The Town)[Verse 1]`), 5 misiones semanales (`5,000 RP`, `10,000 RP`, `A Card`, `S Card`, `50 Diamonds`), cuentas regresivas KST reales (`02:00 KST`).
+* **Lobby `EVENT` Diamond → `Mission → Event` (`qa_lobby_e2_28_event_tab_from_diamond.png`):** Abre directo la pestaña `Event` con cabecera `MISSION`, banners LOONA locales y cuenta regresiva `Time Left 14d ... | Until Dec 31 (Thu) KST` (cero textos coreanos heredados).
+* **Star Pass — Free Tier 0 Costo (`qa_lobby_e2_14_starpass.png`, `qa_lobby_e2_18..25`, `qa_lobby_e2_29_sp_persisted.png`):**
+  - Cobro individual Tier 1 (`Reward +10 Diamonds`, `Dia 960 → 970`, check `✓`).
+  - Cobro de Pass Mission `Attendance (1/1 → +50 TP)`: Star Badge subió `1 → 2` y desbloqueó Tier 2.
+  - `Receive All` cobró Tier 2 (`Reward +1,000 RP`, `RP 308,000 → 309,000`, check `✓`).
+  - `Buy $35.99` bloqueado limpiamente por guardia offline (`0xD194AC`), fila Premium bloqueada (`premium: false`).
+  - **Persistencia verificada tras reinicio completo del APK:** Star Badge `2`, Tier 1 `✓`, Tier 2 `✓`, `Dia = 970`, `RP = 309,000`.
+* **Event Mission Detail (`qa_lobby_e2_30_event_detail_ok.png`, `qa_lobby_e2_31_event_detail_tab1.png`):** `Music Play Challenge Event` abre `Custom/Popup_MissionEvent_Detail` con pestañas `Show All`, `Mission 1..5`, banner LOONA, timer KST y filas reales (`Clear '[Flip That]' group song 5 times... → RP 2,500`, `Clear '[x x]'...`) con cero crashes ni NRE.
+

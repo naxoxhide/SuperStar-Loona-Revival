@@ -2972,6 +2972,7 @@ function initIl2Cpp(module) {
                             minute: mm,
                             second: ss,
                             dow: dow,
+                            dayOfWeek: dow,
                             daysInMonth: daysInMonth,
                             dayNumber: Math.floor(kstMs / 86400000),
                             dateKey: y + "-" + pad2(m) + "-" + pad2(day),
@@ -3906,15 +3907,12 @@ function initIl2Cpp(module) {
             }, "int", ["pointer"]));
             log("[+] NetworkHandler.isSuccess null-safe check active");
 
-            // Guard non-essential lobby RPC commands that expect complex online responses
+            // Guard non-essential lobby RPC commands that expect online-only admin/ad responses
+            // (Mission.* & StarPass.* are now implemented natively offline in Lobby Etapa 2!)
             var bypassedRpcMethods = [
-                { rva: 0xCC8678, name: "Mission.getMissionList", retNull: true },
-                { rva: 0xCC88C4, name: "Mission.getEventMissionList", retNull: true },
                 { rva: 0xDF04D4, name: "Promotion.getAdminInfo", retNull: true },
                 { rva: 0xDF0F74, name: "Promotion.getGMEvent", retNull: true },
-                { rva: 0x1223704, name: "ADControl.GetAdminInfo", retNull: false },
-                { rva: 0xD11660, name: "StarPass.getPassStatus", retNull: true },
-                { rva: 0xD11B48, name: "StarPass.getMissionList", retNull: true }
+                { rva: 0x1223704, name: "ADControl.GetAdminInfo", retNull: false }
             ];
 
             var rpcLogCounts = {};
@@ -19716,6 +19714,7 @@ function initIl2Cpp(module) {
                             }
                         } catch (eGt) {}
                         if (lastMissedLocalePopupCode === 21) return createIl2CppString("Locked Profile");
+                        if (lastMissedLocalePopupCode === 33) return createIl2CppString("Mission");
                         if (lastMissedLocalePopupCode === 59) return createIl2CppString("Sell All");
                         if (lastMissedLocalePopupCode === 58) return createIl2CppString("Sell All");
                         if (lastMissedLocalePopupCode === 57) return createIl2CppString("Sell All");
@@ -20532,6 +20531,15 @@ function initIl2Cpp(module) {
                                 isMaxLevelReached: (currentLvl >= maxLevel)
                             });
                         }
+                        try {
+                            if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                globalThis.recordOfflineMissionProgress("card_powerup", {
+                                    attempts: materials.length,
+                                    successes: successes,
+                                    isRCard: (currentGrade >= 4)
+                                });
+                            }
+                        } catch (eMpPu) {}
                     }
 
                     activePopupSession = {
@@ -25821,6 +25829,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (isNewRec) rec.highscore = totalScore;
                             rec.playCount = (parseInt(rec.playCount, 10) || 0) + 1;
                             rec.updatedAt = Date.now();
+                            try {
+                                if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                    var mMetaProg = (typeof musicMetaByCode !== "undefined") ? musicMetaByCode[musicCode] : null;
+                                    globalThis.recordOfflineMissionProgress("song_clear", {
+                                        musicCode: musicCode,
+                                        groupCode: mMetaProg ? (parseInt(mMetaProg.groupData, 10) || 0) : 0,
+                                        stars: starCnt,
+                                        difficult: difficult
+                                    });
+                                }
+                            } catch (eMpSc) {}
 
                             var newGrade = computeScoreGradeEnum(difficult, starCnt);
                             if (difficult === 0) {
@@ -26219,7 +26238,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 "RecommendStoreData", "ArtistPackData", "ArtistStoreData", "MyStoreData",
                                 "MyStoreInfoData", "LobbyBgData", "LobbyBgStoreData", "PopupStoreData",
                                 "PointRewardData", "SelectCardData", "CashPurchaseEventData",
-                                "StarPassData", "StarPassStoreData",
                                 "CardBalanceData", "CardSellData", "CardIntensifyData",
                                 "CardGradeBonusData", "PrismData"
                             ];
@@ -26384,7 +26402,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 "CardInvenExpandStoreControl", "DiamondStoreControl", "FreeDiamondStoreControl",
                                 "SpecialStoreControl", "RecommendStoreControl", "ArtistPackDataControl", "ArtistStoreDataControl",
                                 "MyStoreControl", "MyStoreInfoControl", "LobbyBgStoreDataControl",
-                                "MyLobbyControl", "PopupListStoreControl", "StarPassStoreControl"
+                                "MyLobbyControl", "PopupListStoreControl"
                             ];
                             for (var ci = 0; ci < ctrlNames.length; ci++) {
                                 try {
@@ -27164,6 +27182,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     profile.inventoryCards.push(generated[gi]);
                                 }
                                 savePlayerProfile(profile);
+                                try {
+                                    if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                        var srCntBuy = 0;
+                                        for (var gbi = 0; gbi < generated.length; gbi++) {
+                                            if (generated[gbi] && generated[gbi].grade >= 3) srCntBuy++;
+                                        }
+                                        globalThis.recordOfflineMissionProgress("card_buy", { count: totalCards, srCount: srCntBuy });
+                                    }
+                                } catch (eMpCb) {}
                                 try { syncAccountOwnedCards(); } catch (eSyncPack) {}
                                 try { isCardBookDataEnsured = false; } catch (eCbPack) {}
                                 refreshStorePopupCurrencies();
@@ -27631,6 +27658,128 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             changed = true;
                         }
 
+                        // Compute KST Monday-based week key (resets every Monday 00:00 KST)
+                        var kstMondayOffset = (kst.dow === 0) ? 6 : (kst.dow - 1);
+                        var kstMondayUtcMs = kstDateToUtcMs(kst.year, kst.month, kst.day, 0, 0, 0) - kstMondayOffset * 86400000;
+                        var kstMon = getKstParts(kstMondayUtcMs);
+                        var kstWeekKey = kstMon.dateKey;
+
+                        // Daily & Weekly Missions (KST 00:00 daily / KST Monday 00:00 weekly)
+                        var loonaDailyGroups = [
+                            { group: 1001, music: 1001 }, // [+ +] Hi High
+                            { group: 2001, music: 2001 }, // [x x] Butterfly
+                            { group: 3001, music: 3001 }, // [#] So What
+                            { group: 4001, music: 4001 }, // [12:00] Why Not?
+                            { group: 5001, music: 5001 }, // [&] PTT
+                            { group: 6001, music: 6001 }  // [Flip That] Flip That
+                        ];
+                        var dayPick = loonaDailyGroups[(kst.day - 1) % loonaDailyGroups.length];
+                        if (!lo.missions || typeof lo.missions !== "object") {
+                            lo.missions = {
+                                dailyKstDate: kst.dateKey,
+                                weeklyKstKey: kstWeekKey,
+                                dailyGroupCode: dayPick.group,
+                                dailyMusicCode: dayPick.music,
+                                daily: {},
+                                weekly: {}
+                            };
+                            changed = true;
+                        }
+                        if (lo.missions.dailyKstDate !== kst.dateKey) {
+                            lo.missions.dailyKstDate = kst.dateKey;
+                            lo.missions.dailyGroupCode = dayPick.group;
+                            lo.missions.dailyMusicCode = dayPick.music;
+                            lo.missions.daily = {};
+                            changed = true;
+                        }
+                        if (lo.missions.weeklyKstKey !== kstWeekKey) {
+                            lo.missions.weeklyKstKey = kstWeekKey;
+                            lo.missions.weekly = {};
+                            changed = true;
+                        }
+                        if (!lo.missions.daily || typeof lo.missions.daily !== "object") { lo.missions.daily = {}; changed = true; }
+                        if (!lo.missions.weekly || typeof lo.missions.weekly !== "object") { lo.missions.weekly = {}; changed = true; }
+                        [1, 2, 3, 4, 5].forEach(function (mc) {
+                            var mk = String(mc);
+                            if (!lo.missions.daily[mk]) { lo.missions.daily[mk] = { progress: 0, status: 0 }; changed = true; }
+                        });
+                        [11, 12, 13, 14, 15].forEach(function (mc) {
+                            var mk = String(mc);
+                            if (!lo.missions.weekly[mk]) { lo.missions.weekly[mk] = { progress: 0, status: 0 }; changed = true; }
+                        });
+
+                        // Star Pass Free Tier (starPassID = 0, 60 Tiers, 100% Free — KST month cycle)
+                        if (!lo.starPass || typeof lo.starPass !== "object") {
+                            lo.starPass = {
+                                monthKey: kst.monthKey,
+                                starPassID: 0,
+                                tier: 1,
+                                experience: 0,
+                                premium: false,
+                                claimedFreeTiers: [],
+                                dailyKstDate: kst.dateKey,
+                                weeklyKstKey: kstWeekKey,
+                                missions: {}
+                            };
+                            changed = true;
+                        }
+                        if (lo.starPass.monthKey !== kst.monthKey) {
+                            lo.starPass.monthKey = kst.monthKey;
+                            lo.starPass.tier = 1;
+                            lo.starPass.experience = 0;
+                            lo.starPass.premium = false;
+                            lo.starPass.claimedFreeTiers = [];
+                            lo.starPass.dailyKstDate = kst.dateKey;
+                            lo.starPass.weeklyKstKey = kstWeekKey;
+                            lo.starPass.missions = {};
+                            changed = true;
+                        }
+                        if (!Array.isArray(lo.starPass.claimedFreeTiers)) { lo.starPass.claimedFreeTiers = []; changed = true; }
+                        if (!lo.starPass.missions || typeof lo.starPass.missions !== "object") { lo.starPass.missions = {}; changed = true; }
+                        // Daily Star Pass missions reset at KST 00:00 (codes 0..34 are wType=0 daily by dayOfWeek)
+                        if (lo.starPass.dailyKstDate !== kst.dateKey) {
+                            lo.starPass.dailyKstDate = kst.dateKey;
+                            for (var dpc = 0; dpc <= 34; dpc++) {
+                                delete lo.starPass.missions[String(dpc)];
+                            }
+                            changed = true;
+                        }
+                        // Today's KST day-of-week daily Star Pass mission base code:
+                        // pms.json: dType=0(Sun)->30..34, 1(Mon)->0..4, 2(Tue)->5..9, 3(Wed)->10..14, 4(Thu)->15..19, 5(Fri)->20..24, 6(Sat)->25..29
+                        var spDailyBase = (kst.dow === 0) ? 30 : ((kst.dow - 1) * 5);
+                        for (var sdi = 0; sdi < 5; sdi++) {
+                            var spKey = String(spDailyBase + sdi);
+                            if (!lo.starPass.missions[spKey]) {
+                                // sdi === 0 is Daily Attendance -> immediately ready to claim (+50 XP -> unlocks Tier 2!)
+                                lo.starPass.missions[spKey] = (sdi === 0)
+                                    ? { progress: 1, status: 1 }
+                                    : { progress: 0, status: 0 };
+                                changed = true;
+                            }
+                        }
+                        for (var wpc = 35; wpc <= 62; wpc++) {
+                            var wKey = String(wpc);
+                            if (!lo.starPass.missions[wKey]) {
+                                lo.starPass.missions[wKey] = { progress: 0, status: 0 };
+                                changed = true;
+                            }
+                        }
+
+                        // Event Missions (eventCode 1 = Music Play Challenge, eventCode 2 = Card Collection Challenge)
+                        if (!lo.eventMissions || typeof lo.eventMissions !== "object") {
+                            lo.eventMissions = { monthKey: kst.monthKey, progress: {} };
+                            changed = true;
+                        }
+                        if (lo.eventMissions.monthKey !== kst.monthKey) {
+                            lo.eventMissions.monthKey = kst.monthKey;
+                            lo.eventMissions.progress = {};
+                            changed = true;
+                        }
+                        if (!lo.eventMissions.progress || typeof lo.eventMissions.progress !== "object") {
+                            lo.eventMissions.progress = {};
+                            changed = true;
+                        }
+
                         if (changed) {
                             try { savePlayerProfile(profile); } catch (eSaveLo) {}
                         }
@@ -28028,8 +28177,33 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 try { il2cpp_gchandle_free(gcHandle); } catch (eGf) {}
                             }
 
-                            // Guarantee TimeControl.IsOpened & TimeControl.IsSynced backing fields are true in memory
-                            // so PlaytimeAttendanceControl.CumulativeTimeCalc never busy-spins on [TimeControl+0x38]!
+                            // Guarantee TimeControl native static fields hold real 2026 KST time even when Frida's
+                            // thread_ignore_level > 0 (inside Interceptor callbacks), so StarPass/Event/Playtime
+                            // term checks and CumulativeTimeCalc always read real KST timestamps!
+                            try {
+                                var tcClsK = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "TimeControl");
+                                if (tcClsK && !tcClsK.isNull()) {
+                                    ensureIl2CppClassInit(tcClsK);
+                                    var tcStat = tcClsK.add(0xB8).readPointer();
+                                    if (tcStat && !tcStat.isNull()) {
+                                        var nowMsSync = Date.now();
+                                        var kstTicksSync = utcMsToKstDateTimeInt64(nowMsSync);
+                                        var monoMs = int64("0");
+                                        try { monoMs = new NativeFunction(baseAddr.add(0xB1C6E4), "int64", ["pointer"])(NULL); } catch (eMono) {}
+                                        tcStat.add(0x08).writeU8(1);                      // IsOpened = true
+                                        tcStat.add(0x10).writeS64(int64(String(nowMsSync))); // ServerRealTimeMs
+                                        tcStat.add(0x18).writeS64(kstTicksSync);          // ServerRealTime (KST DateTime)
+                                        tcStat.add(0x20).writeS64(monoMs);                // BaseCpuTimeMs
+                                        tcStat.add(0x28).writeS64(kstTicksSync);          // BaseCpuTime
+                                        tcStat.add(0x38).writeU8(1);                      // IsSynced = true
+                                        tcStat.add(0x50).writeS64(monoMs);                // CurrentLocalTimeMs_
+                                        tcStat.add(0x58).writeS64(int64(String(nowMsSync))); // CurrentTimeMs_
+                                        tcStat.add(0x60).writeS64(kstTicksSync);          // CurrentTime_ (KST DateTime)
+                                    }
+                                }
+                            } catch (eTcSync) {
+                                log("[-] [KST CLOCK] Native TimeControl static sync warn: " + eTcSync.message);
+                            }
                             try { new NativeFunction(baseAddr.add(0xB1C6EC), "void", ["bool", "pointer"])(1, NULL); } catch (eTo) {}
                             try { new NativeFunction(baseAddr.add(0xB1CFA0), "void", ["bool", "pointer"])(1, NULL); } catch (eTs) {}
 
@@ -28078,6 +28252,31 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 new NativeFunction(baseAddr.add(0x113EC64), "void", ["pointer", "pointer"])(ptData, NULL); // set_TodayPlaytimeData
                                 new NativeFunction(baseAddr.add(0x113EE00), "void", ["bool", "pointer"])(1, NULL);        // set_IsEnablePlaytimeIcon(true)
                                 new NativeFunction(baseAddr.add(0x113ED30), "void", ["bool", "pointer"])(1, NULL);        // set_IsCumulTimeStart(true)
+                                try {
+                                    // Directly invoke AttendanceSystemControl.<GetPlaytimeAttendanceInfo>b__0 (0xB914FC)
+                                    // to hydrate PlaytimeAttendanceControl.IsPlaytimeRewardInfo (bool[6]) even inside Interceptor callbacks!
+                                    var pPtH = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                    var loPtH = ensureLobbyOfflineState(pPtH);
+                                    var ptClsH = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "PlaytimeAttendance") ||
+                                                 getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "PlaytimeAttendance");
+                                    if (ptClsH && !ptClsH.isNull()) {
+                                        var ptObjH = il2cpp_object_new(ptClsH);
+                                        try { new NativeFunction(baseAddr.add(0x113DEC4), "void", ["pointer", "pointer"])(ptObjH, NULL); } catch (ePtCh) {}
+                                        for (var piH = 0; piH < 6; piH++) {
+                                            ptObjH.add(0x10 + piH).writeU8(loPtH.playtime.claimedSteps[piH] ? 1 : 0);
+                                        }
+                                        ptObjH.add(0x18).writeS64(int64(String(Date.now())));
+                                        try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(loPtH.playtime.cumulativeSec || 0, NULL); } catch (eCsH) {}
+                                        var dcPt = Memory.alloc(0x40);
+                                        dcPt.writeByteArray(new Array(0x40).fill(0));
+                                        dcPt.add(0x20).writeS16(1); // playtimeCode = 1
+                                        var nhPt = createOfflineSuccessNetworkHandler();
+                                        new NativeFunction(baseAddr.add(0xB914FC), "void", ["pointer", "pointer", "pointer", "pointer"])(dcPt, nhPt, ptObjH, NULL);
+                                        log("[📅 ATTENDANCE] PlaytimeAttendanceControl.IsPlaytimeRewardInfo hydrated directly!");
+                                    }
+                                } catch (ePtHyd) {
+                                    log("[-] [ATTENDANCE] Playtime direct hydrate warn: " + ePtHyd.message);
+                                }
                             }
                             var ascOpen = new NativeFunction(baseAddr.add(0xE901CC), "bool", ["pointer"])(NULL);
                             log("[📅 ATTENDANCE] AttendanceSystemControl.IsOpened=" + ascOpen);
@@ -28129,6 +28328,36 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var hasEventAtt = !!(lo && lo.eventAttendance && lo.eventAttendance.lastClaimKstDate !== kst.dateKey && (lo.eventAttendance.claimedDays || []).length < 10);
                             var hasPlaytime = hasClaimablePlaytimeStep(p);
 
+                            // Real Mission & Event / StarPass claimable checks (Etapa 2)
+                            var hasMissionClaim = false;
+                            if (lo && lo.missions) {
+                                var dMap = lo.missions.daily || {};
+                                for (var dk in dMap) { if (dMap[dk] && dMap[dk].status === 1) { hasMissionClaim = true; break; } }
+                                if (!hasMissionClaim) {
+                                    var wMap = lo.missions.weekly || {};
+                                    for (var wk in wMap) { if (wMap[wk] && wMap[wk].status === 1) { hasMissionClaim = true; break; } }
+                                }
+                            }
+                            var hasEventOrPassClaim = false;
+                            if (lo && lo.starPass) {
+                                var spTier = parseInt(lo.starPass.tier, 10) || 1;
+                                var spClaimed = lo.starPass.claimedFreeTiers || [];
+                                for (var ti = 1; ti <= spTier; ti++) {
+                                    // Tiers 5,10,15,20... in SP0 have no free reward (freePassItemIcon=null); others are claimable!
+                                    var fprRow = (typeof offlineFreePassRewardsByTier !== "undefined") ? offlineFreePassRewardsByTier[ti] : null;
+                                    var hasFreeRew = fprRow ? (fprRow.freePassItemIcon !== null && fprRow.freePassItemIcon !== undefined) : ((ti % 5) !== 0);
+                                    if (hasFreeRew && spClaimed.indexOf(ti) === -1) { hasEventOrPassClaim = true; break; }
+                                }
+                                if (!hasEventOrPassClaim && lo.starPass.missions) {
+                                    var spM = lo.starPass.missions;
+                                    for (var sk in spM) { if (spM[sk] && spM[sk].status === 1) { hasEventOrPassClaim = true; break; } }
+                                }
+                            }
+                            if (!hasEventOrPassClaim && lo && lo.eventMissions && lo.eventMissions.progress) {
+                                var evM = lo.eventMissions.progress;
+                                for (var ek in evM) { if (evM[ek] && evM[ek].status === 1) { hasEventOrPassClaim = true; break; } }
+                            }
+
                             // TopView Message N badge
                             try {
                                 var getTopCtrlFn = new NativeFunction(baseAddr.add(0xB13204), "pointer", ["pointer"]);
@@ -28142,9 +28371,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             } catch (eTm) {}
 
                             if (globalLobbyView && !globalLobbyView.isNull()) {
-                                // Clear stuck Mission / Event / Shop / FREE / CardBook marks accurately
-                                try { new NativeFunction(baseAddr.add(0xCEF888), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM1) {} // SetMissionNewMark(false)
-                                try { new NativeFunction(baseAddr.add(0xCEF830), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM2) {} // OnRefreshMissionEventButton(false)
+                                // Sync Mission / Event / Shop / FREE / CardBook marks accurately
+                                try { new NativeFunction(baseAddr.add(0xCEF888), "void", ["pointer", "bool", "pointer"])(globalLobbyView, hasMissionClaim ? 1 : 0, NULL); } catch (eM1) {} // SetMissionNewMark
+                                try { new NativeFunction(baseAddr.add(0xCEF830), "void", ["pointer", "bool", "pointer"])(globalLobbyView, hasEventOrPassClaim ? 1 : 0, NULL); } catch (eM2) {} // OnRefreshMissionEventButton
                                 try { new NativeFunction(baseAddr.add(0xCEF8C4), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM3) {} // SetStoreNewMark(false)
                                 try { new NativeFunction(baseAddr.add(0xCEF810), "void", ["pointer", "bool", "pointer"])(globalLobbyView, 0, NULL); } catch (eM4) {} // OnRefreshStoreFreeButton(false)
                                 try {
@@ -28787,6 +29016,1125 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         log("[+] Offline Lobby Etapa 1 hooks installed cleanly (KST Clock, Inbox, News Banner, Monthly/Playtime/Event Attendance, Badges)!");
                     } catch (eLobbyEtapa1) {
                         log("[-] Error installing Offline Lobby Etapa 1 hooks: " + eLobbyEtapa1.message);
+                    }
+
+                    // =========================================================================
+                    // OFFLINE LOBBY ETAPA 2: DAILY/WEEKLY MISSIONS, EVENT MISSIONS & STAR PASS (FREE TIER)
+                    // =========================================================================
+                    var offlineEtapa2TablesLoaded = false;
+                    var offlineMssRowsByCode = {};          // code -> mss.json row
+                    var offlineEmdRowsByCode = {};          // code -> emd.json row (eventCode 1 & 2)
+                    var offlineEmdList = [];                // array of emd.json rows (eventCode 1 & 2)
+                    var offlineFreePassRewardsByTier = {};  // passTier -> fpr.json row (starPassID 0)
+                    var offlinePassMissionsByCode = {};     // code -> pms.json row (starPassID 0)
+
+                    try {
+                        function getKstMonthWindowUtcMs() {
+                            var kst = getKstParts();
+                            var startMs = kstDateToUtcMs(kst.year, kst.month, 1, 0, 0, 0);
+                            var nextY = (kst.month === 12) ? (kst.year + 1) : kst.year;
+                            var nextM = (kst.month === 12) ? 1 : (kst.month + 1);
+                            var endMs = kstDateToUtcMs(nextY, nextM, 1, 0, 0, 0);
+                            return { startMs: startMs, endMs: endMs, kst: kst };
+                        }
+
+                        function recomputeStarPassTierFromExp(sp) {
+                            if (!sp) return 1;
+                            var exp = Math.max(0, parseInt(sp.experience, 10) || 0);
+                            var bestTier = 1;
+                            for (var t = 1; t <= 60; t++) {
+                                var row = offlineFreePassRewardsByTier[t];
+                                var cumReq = row ? (parseInt(row.passCumulativeExperience, 10) || 0) : ((t - 1) * 50);
+                                if (exp >= cumReq) {
+                                    bestTier = t;
+                                } else {
+                                    break;
+                                }
+                            }
+                            if (bestTier > (parseInt(sp.tier, 10) || 1)) {
+                                sp.tier = bestTier;
+                            }
+                            return sp.tier;
+                        }
+
+                        function grantMissionItemReward(profile, itemCode, iconCode, quantity, tagStr) {
+                            ensureProfileUserFields(profile);
+                            var ic = parseInt(itemCode, 10);
+                            var qty = Math.max(1, parseInt(quantity, 10) || 1);
+                            // Official mss.json / emd.json "item" enum mapping verified against lcd.json:
+                            // 2=Diamonds, 4=RP, 6=Headphones, 10=C Card, 11=B Card, 12=A Card, 13=S Card, 14=R Card
+                            if (ic === 2) {
+                                return grantOfflinePaymentCategory(profile, 9, qty, tagStr);
+                            } else if (ic === 4) {
+                                return grantOfflinePaymentCategory(profile, 10, qty, tagStr);
+                            } else if (ic === 6) {
+                                return grantOfflinePaymentCategory(profile, 11, qty, tagStr);
+                            } else if (ic >= 10 && ic <= 14) {
+                                var targetGrade = ic - 10; // 0=C, 1=B, 2=A, 3=S, 4=R
+                                var cards = generateOfflineRewardCards(Math.min(30, qty), targetGrade, targetGrade, profile);
+                                for (var ci = 0; ci < cards.length; ci++) profile.inventoryCards.push(cards[ci]);
+                                try { syncAccountOwnedCards(); } catch (eScM) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbM) {}
+                                var entry = { tag: tagStr || "mission", item: 1, quantity: cards.length, providableItemCode: 1, cards: cards };
+                                try {
+                                    var jParseM = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                    entry.contextPtr = jParseM(createIl2CppString(JSON.stringify(cards)), NULL);
+                                } catch (eJpM) {}
+                                return entry;
+                            } else if (ic === 19) {
+                                return { tag: tagStr || "starpass_xp", item: 60, quantity: qty, providableItemCode: 0 };
+                            }
+                            // Fallback via official iconCode (201..214, 226..233, etc.)
+                            var mapped = mapIconCodeToReward(iconCode, qty);
+                            if (mapped.minG !== undefined && mapped.maxG !== undefined) {
+                                var gCards = generateOfflineRewardCards(Math.min(30, mapped.quantity), mapped.minG, mapped.maxG, profile);
+                                for (var gi = 0; gi < gCards.length; gi++) profile.inventoryCards.push(gCards[gi]);
+                                try { syncAccountOwnedCards(); } catch (eScG) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbG) {}
+                                var gEntry = { tag: tagStr || "reward", item: 1, quantity: gCards.length, providableItemCode: 1, cards: gCards };
+                                try {
+                                    var jParseG = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                    gEntry.contextPtr = jParseG(createIl2CppString(JSON.stringify(gCards)), NULL);
+                                } catch (eJpG) {}
+                                return gEntry;
+                            }
+                            return grantOfflinePaymentCategory(profile, mapped.paymentCat, mapped.quantity, tagStr);
+                        }
+
+                        function grantStarPassFreeTierReward(profile, tierNum) {
+                            var row = offlineFreePassRewardsByTier[tierNum];
+                            if (!row || row.freePassItemIcon === null || row.freePassItemIcon === undefined) return null;
+                            var qty = Math.max(1, parseInt(row.freePassRewardQuantity, 10) || 1);
+                            var mapped = mapIconCodeToReward(row.freePassItemIcon, qty);
+                            if (mapped.minG !== undefined && mapped.maxG !== undefined) {
+                                var cards = generateOfflineRewardCards(Math.min(30, mapped.quantity), mapped.minG, mapped.maxG, profile);
+                                for (var ci = 0; ci < cards.length; ci++) profile.inventoryCards.push(cards[ci]);
+                                try { syncAccountOwnedCards(); } catch (eScSp) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbSp) {}
+                                var entry = { tag: "starpass_t" + tierNum, item: 1, quantity: cards.length, providableItemCode: 1, cards: cards };
+                                try {
+                                    var jParseSp = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                    entry.contextPtr = jParseSp(createIl2CppString(JSON.stringify(cards)), NULL);
+                                } catch (eJpSp) {}
+                                return entry;
+                            }
+                            return grantOfflinePaymentCategory(profile, mapped.paymentCat, mapped.quantity, "starpass_t" + tierNum);
+                        }
+
+                        function toNativeRecentProvideList(entries) {
+                            try {
+                                var wire = [];
+                                for (var i = 0; i < (entries || []).length; i++) {
+                                    var e = entries[i];
+                                    if (!e) continue;
+                                    wire.push({
+                                        tag: e.tag || "",
+                                        item: (e.item !== undefined && e.item !== null) ? e.item : null,
+                                        quantity: parseInt(e.quantity, 10) || 0,
+                                        context: Array.isArray(e.cards) ? e.cards : null,
+                                        providableItemCode: parseInt(e.providableItemCode, 10) || 0
+                                    });
+                                }
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                var toObjMI = readGotMetadata(0x30FA788); // JToken.ToObject<List<RecentProvide>>
+                                if (!toObjMI || toObjMI.isNull()) {
+                                    log("[-] [ETAPA2] Missing ToObject<List<RecentProvide>> metadata (0x30FA788)!");
+                                    return NULL;
+                                }
+                                var jt = jParse(createIl2CppString(JSON.stringify(wire)), NULL);
+                                if (!jt || jt.isNull()) return NULL;
+                                return new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                            } catch (eRp) {
+                                log("[-] [ETAPA2] toNativeRecentProvideList error: " + eRp.message);
+                                return NULL;
+                            }
+                        }
+
+                        function toNativeMissionInfoList(wireArr) {
+                            try {
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                var toObjMI = readGotMetadata(0x314AA10); // JToken.ToObject<List<MissionInfo>>
+                                if (!toObjMI || toObjMI.isNull()) {
+                                    log("[-] [ETAPA2] Missing ToObject<List<MissionInfo>> metadata (0x314AA10)!");
+                                    return NULL;
+                                }
+                                var jt = jParse(createIl2CppString(JSON.stringify(wireArr || [])), NULL);
+                                if (!jt || jt.isNull()) return NULL;
+                                return new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                            } catch (eTm) {
+                                log("[-] [ETAPA2] toNativeMissionInfoList error: " + eTm.message);
+                                return NULL;
+                            }
+                        }
+
+                        function buildStarPassStateWire(profile) {
+                            var lo = ensureLobbyOfflineState(profile);
+                            var sp = lo.starPass;
+                            recomputeStarPassTierFromExp(sp);
+                            var win = getKstMonthWindowUtcMs();
+                            var trArr = [];
+                            var claimed = sp.claimedFreeTiers || [];
+                            for (var t = 1; t <= 60; t++) {
+                                trArr.push({
+                                    tier: t,
+                                    freePassReward: (claimed.indexOf(t) !== -1),
+                                    premiumPassReward: false
+                                });
+                            }
+                            return {
+                                starPassID: 0,
+                                tier: parseInt(sp.tier, 10) || 1,
+                                experience: parseInt(sp.experience, 10) || 0,
+                                premium: false,
+                                createdAt: win.startMs,
+                                tierRewards: trArr
+                            };
+                        }
+
+                        function toNativeStarPassStatusList(profile) {
+                            try {
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                var toObjMI = readGotMetadata(0x3120390); // JToken.ToObject<List<StarPassStateInfo>>
+                                if (!toObjMI || toObjMI.isNull()) {
+                                    log("[-] [STARPASS] Missing ToObject<List<StarPassStateInfo>> metadata (0x3120390)!");
+                                    return NULL;
+                                }
+                                var wire = [buildStarPassStateWire(profile)];
+                                var jt = jParse(createIl2CppString(JSON.stringify(wire)), NULL);
+                                if (!jt || jt.isNull()) return NULL;
+                                return new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                            } catch (eSpL) {
+                                log("[-] [STARPASS] toNativeStarPassStatusList error: " + eSpL.message);
+                                return NULL;
+                            }
+                        }
+
+                        function toNativeStarPassStatusSingle(profile) {
+                            try {
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                var toObjMI = readGotMetadata(0x30F2420); // JToken.ToObject<StarPassStateInfo>
+                                if (!toObjMI || toObjMI.isNull()) return NULL;
+                                var wire = buildStarPassStateWire(profile);
+                                var jt = jParse(createIl2CppString(JSON.stringify(wire)), NULL);
+                                if (!jt || jt.isNull()) return NULL;
+                                return new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                            } catch (eSpS) {
+                                log("[-] [STARPASS] toNativeStarPassStatusSingle error: " + eSpS.message);
+                                return NULL;
+                            }
+                        }
+
+                        function buildDailyWeeklyMissionWire(profile) {
+                            var lo = ensureLobbyOfflineState(profile);
+                            var ms = lo.missions;
+                            var kst = getKstParts();
+                            var todayStart = kstDateToUtcMs(kst.year, kst.month, kst.day, 0, 0, 0);
+                            var todayEnd = todayStart + 86400000;
+                            var monOff = (kst.dow === 0) ? 6 : (kst.dow - 1);
+                            var weekStart = todayStart - monOff * 86400000;
+                            var weekEnd = weekStart + 7 * 86400000;
+                            var wire = [];
+
+                            [1, 2, 3, 4, 5].forEach(function (code) {
+                                var st = ms.daily[String(code)] || { progress: 0, status: 0 };
+                                var condScript = null;
+                                if (code === 1) {
+                                    condScript = { group: ms.dailyGroupCode || 1001 };
+                                } else if (code === 2) {
+                                    condScript = { group: ms.dailyGroupCode || 1001, music: ms.dailyMusicCode || 1001, difficult: 0 };
+                                }
+                                wire.push({
+                                    code: code,
+                                    category: 0, // Daily
+                                    status: st.status || 0,
+                                    progress: st.progress || 0,
+                                    progressId: 1000 + code,
+                                    createdAt: todayStart,
+                                    conditionScript: condScript,
+                                    eventCode: 0,
+                                    groupCode: 0,
+                                    startedAt: todayStart,
+                                    endedAt: todayEnd,
+                                    starPassID: 0
+                                });
+                            });
+
+                            [11, 12, 13, 14, 15].forEach(function (code) {
+                                var st = ms.weekly[String(code)] || { progress: 0, status: 0 };
+                                wire.push({
+                                    code: code,
+                                    category: 1, // Weekly
+                                    status: st.status || 0,
+                                    progress: st.progress || 0,
+                                    progressId: 2000 + code,
+                                    createdAt: weekStart,
+                                    conditionScript: null,
+                                    eventCode: 0,
+                                    groupCode: 0,
+                                    startedAt: weekStart,
+                                    endedAt: weekEnd,
+                                    starPassID: 0
+                                });
+                            });
+                            return wire;
+                        }
+
+                        function buildEventMissionWire(profile) {
+                            var lo = ensureLobbyOfflineState(profile);
+                            var evProg = lo.eventMissions.progress || {};
+                            var win = getKstMonthWindowUtcMs();
+                            var wire = [];
+                            for (var i = 0; i < offlineEmdList.length; i++) {
+                                var row = offlineEmdList[i];
+                                if (!row) continue;
+                                var key = String(row.code);
+                                var st = evProg[key] || { progress: 0, status: 0 };
+                                wire.push({
+                                    code: row.code,
+                                    category: 2, // Event
+                                    status: st.status || 0,
+                                    progress: st.progress || 0,
+                                    progressId: 3000 + row.code,
+                                    createdAt: win.startMs,
+                                    conditionScript: null,
+                                    eventCode: row.eventCode,
+                                    groupCode: row.groupCode,
+                                    startedAt: win.startMs,
+                                    endedAt: win.endMs,
+                                    starPassID: 0
+                                });
+                            }
+                            return wire;
+                        }
+
+                        function buildStarPassMissionWire(profile) {
+                            var lo = ensureLobbyOfflineState(profile);
+                            var sp = lo.starPass;
+                            var kst = getKstParts();
+                            var todayStart = kstDateToUtcMs(kst.year, kst.month, kst.day, 0, 0, 0);
+                            var todayEnd = todayStart + 86400000;
+                            var win = getKstMonthWindowUtcMs();
+                            var spDailyBase = (kst.dow === 0) ? 30 : ((kst.dow - 1) * 5);
+                            var wire = [];
+
+                            // Today's 5 Daily Star Pass Missions (category = 3)
+                            for (var i = 0; i < 5; i++) {
+                                var dCode = spDailyBase + i;
+                                var dSt = (sp.missions && sp.missions[String(dCode)]) ? sp.missions[String(dCode)] : { progress: 0, status: 0 };
+                                wire.push({
+                                    code: dCode,
+                                    category: 3, // StarPass_Daily
+                                    status: dSt.status || 0,
+                                    progress: dSt.progress || 0,
+                                    progressId: 4000 + dCode,
+                                    createdAt: todayStart,
+                                    conditionScript: null,
+                                    eventCode: 0,
+                                    groupCode: 0,
+                                    startedAt: todayStart,
+                                    endedAt: todayEnd,
+                                    starPassID: 0
+                                });
+                            }
+
+                            // Weekly Star Pass Missions (Weeks 1..4: codes 35..62, category = 4)
+                            for (var wCode = 35; wCode <= 62; wCode++) {
+                                var wSt = (sp.missions && sp.missions[String(wCode)]) ? sp.missions[String(wCode)] : { progress: 0, status: 0 };
+                                wire.push({
+                                    code: wCode,
+                                    category: 4, // StarPass_Weekly
+                                    status: wSt.status || 0,
+                                    progress: wSt.progress || 0,
+                                    progressId: 4000 + wCode,
+                                    createdAt: win.startMs,
+                                    conditionScript: null,
+                                    eventCode: 0,
+                                    groupCode: 0,
+                                    startedAt: win.startMs,
+                                    endedAt: win.endMs,
+                                    starPassID: 0
+                                });
+                            }
+                            return wire;
+                        }
+
+                        function ensureOfflineEtapa2TablesOpened() {
+                            if (offlineEtapa2TablesLoaded) return;
+                            try {
+                                ensureOfflineAttendanceTablesOpened();
+                                try { ensureOfflineGroupControlOpened(); } catch (eEg2) {}
+                                try { ensureOfflineMusicCatalogOpened(); } catch (eEm2) {}
+                                var win = getKstMonthWindowUtcMs();
+
+                                var adCls = getClass("Assembly-CSharp", "common.SuperStar.Application.Util", "AssetDownloader") ||
+                                            getClass("Assembly-CSharp", "", "AssetDownloader");
+                                if (!adCls || adCls.isNull()) return;
+                                var ad = il2cpp_object_new(adCls);
+                                var gcHandle = 0;
+                                if (il2cpp_gchandle_new && !ad.isNull()) {
+                                    try { gcHandle = il2cpp_gchandle_new(ad, 0); } catch (eGch2) {}
+                                }
+                                new NativeFunction(baseAddr.add(0xAD8EA8), "void", ["pointer", "pointer"])(ad, NULL);
+                                new NativeFunction(baseAddr.add(0xAE3660), "void", ["pointer", "pointer"])(ad, NULL);
+
+                                var dic = ad.add(0x48).readPointer();
+                                var entries = dic.add(0x18).readPointer();
+                                var count = dic.add(0x20).readS32();
+                                var targetNames = [
+                                    "LocalePopupData",
+                                    "MissionDetailData", "MissionData",
+                                    "EventManagementData", "EventMissionData",
+                                    "StarPassData", "StarPassStoreData",
+                                    "FreePassRewardData", "PremiumPassRewardData", "PassMissionData"
+                                ];
+                                var hits = [];
+                                for (var i = 0; i < count; i++) {
+                                    var ent = entries.add(0x20 + i * 0x18);
+                                    if (ent.readS32() < 0) continue;
+                                    var kPtr = ent.add(0x8).readPointer();
+                                    var vPtr = ent.add(0x10).readPointer();
+                                    if (!kPtr || kPtr.isNull() || !vPtr || vPtr.isNull()) continue;
+                                    var k = readIl2CppString(kPtr);
+                                    if (targetNames.indexOf(k) === -1) continue;
+                                    var fp = readIl2CppString(vPtr.add(0x10).readPointer());
+                                    var jsonFp = fp.replace(/\.bin$/, ".json");
+                                    var pf = vPtr.add(0x20).readPointer();
+                                    var kp = vPtr.add(0x28).readPointer();
+                                    if (!pf || pf.isNull() || !kp || kp.isNull()) continue;
+                                    var mi = pf.add(0x28).readPointer();
+                                    var gk = kp.add(0x10).readPointer();
+                                    var rgctx = mi.add(0x30).readPointer();
+                                    hits.push({
+                                        k: k,
+                                        jsonFp: jsonFp,
+                                        gk: gk,
+                                        toObjMI: rgctx.add(0x20).readPointer(),
+                                        openMI: rgctx.add(0x08).readPointer()
+                                    });
+                                }
+
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                for (var j = 0; j < hits.length; j++) {
+                                    var x = hits[j];
+                                    try {
+                                        var raw = readTextFile(x.jsonFp);
+                                        if (!raw) continue;
+                                        if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+
+                                        if (x.k === "MissionData") {
+                                            var mssArr = JSON.parse(raw);
+                                            offlineMssRowsByCode = {};
+                                            for (var mi2 = 0; mi2 < mssArr.length; mi2++) {
+                                                if (mssArr[mi2]) offlineMssRowsByCode[mssArr[mi2].code] = mssArr[mi2];
+                                            }
+                                        } else if (x.k === "EventManagementData") {
+                                            var emtArr = JSON.parse(raw);
+                                            var curatedEmt = [];
+                                            for (var ei = 0; ei < emtArr.length; ei++) {
+                                                var er = emtArr[ei];
+                                                if (!er) continue;
+                                                // Curate 3 clean active events: Star Pass (code 3), Music Play Event (code 1), Card Collection Event (code 2)
+                                                if (er.code === 3 || er.code === 1 || er.code === 2) {
+                                                    er.eventStartAt = win.startMs;
+                                                    er.eventEndAt = win.endMs;
+                                                    er.eventItemEndAt = win.endMs;
+                                                    er.orderIndex = (er.code === 3) ? 1 : (er.code === 1 ? 2 : 3);
+                                                    curatedEmt.push(er);
+                                                }
+                                            }
+                                            raw = JSON.stringify(curatedEmt);
+                                        } else if (x.k === "EventMissionData") {
+                                            var emdArr = JSON.parse(raw);
+                                            var filteredEmd = [];
+                                            offlineEmdRowsByCode = {};
+                                            for (var emi = 0; emi < emdArr.length; emi++) {
+                                                var emr = emdArr[emi];
+                                                if (!emr) continue;
+                                                if (emr.eventCode === 1 || emr.eventCode === 2) {
+                                                    filteredEmd.push(emr);
+                                                    offlineEmdRowsByCode[emr.code] = emr;
+                                                }
+                                            }
+                                            offlineEmdList = filteredEmd;
+                                            raw = JSON.stringify(filteredEmd);
+                                        } else if (x.k === "StarPassData") {
+                                            var spsArr = JSON.parse(raw);
+                                            var activeSps = [];
+                                            for (var si = 0; si < spsArr.length; si++) {
+                                                var sr = spsArr[si];
+                                                if (sr && sr.code === 0) {
+                                                    sr.passStartAt = win.startMs;
+                                                    sr.passEndAt = win.endMs;
+                                                    activeSps.push(sr);
+                                                }
+                                            }
+                                            raw = JSON.stringify(activeSps);
+                                        } else if (x.k === "StarPassStoreData") {
+                                            var spiArr = JSON.parse(raw);
+                                            var activeSpi = [];
+                                            for (var spi = 0; spi < spiArr.length; spi++) {
+                                                var spRow = spiArr[spi];
+                                                if (spRow && spRow.starPassID === 0) {
+                                                    spRow.sellStartAt = win.startMs;
+                                                    spRow.sellEndAt = win.endMs;
+                                                    activeSpi.push(spRow);
+                                                }
+                                            }
+                                            raw = JSON.stringify(activeSpi);
+                                        } else if (x.k === "FreePassRewardData") {
+                                            var fprArr = JSON.parse(raw);
+                                            var sp0Fpr = [];
+                                            offlineFreePassRewardsByTier = {};
+                                            for (var fi = 0; fi < fprArr.length; fi++) {
+                                                var fr = fprArr[fi];
+                                                if (fr && fr.starPassID === 0) {
+                                                    sp0Fpr.push(fr);
+                                                    offlineFreePassRewardsByTier[fr.passTier] = fr;
+                                                }
+                                            }
+                                            raw = JSON.stringify(sp0Fpr);
+                                        } else if (x.k === "PremiumPassRewardData") {
+                                            var pprArr = JSON.parse(raw);
+                                            var sp0Ppr = [];
+                                            for (var ppi = 0; ppi < pprArr.length; ppi++) {
+                                                if (pprArr[ppi] && pprArr[ppi].starPassID === 0) sp0Ppr.push(pprArr[ppi]);
+                                            }
+                                            raw = JSON.stringify(sp0Ppr);
+                                        } else if (x.k === "PassMissionData") {
+                                            var pmsArr = JSON.parse(raw);
+                                            var sp0Pms = [];
+                                            offlinePassMissionsByCode = {};
+                                            for (var pmi = 0; pmi < pmsArr.length; pmi++) {
+                                                var pmr = pmsArr[pmi];
+                                                if (pmr && pmr.starPassID === 0) {
+                                                    sp0Pms.push(pmr);
+                                                    offlinePassMissionsByCode[pmr.code] = pmr;
+                                                }
+                                            }
+                                            raw = JSON.stringify(sp0Pms);
+                                        }
+
+                                        var jt = jParse(createIl2CppString(raw), NULL);
+                                        if (!jt || jt.isNull()) continue;
+                                        var list = new NativeFunction(x.toObjMI.readPointer(), "pointer", ["pointer", "pointer"])(jt, x.toObjMI);
+                                        new NativeFunction(x.openMI.readPointer(), "void", ["pointer", "pointer", "pointer", "pointer"])(
+                                            list, x.gk, createIl2CppString(x.jsonFp), x.openMI
+                                        );
+                                        log("[🎯 ETAPA2] Loaded native Storage table: " + x.k);
+                                    } catch (eTbl2) {
+                                        log("[-] [ETAPA2] Failed loading " + x.k + ": " + eTbl2.message);
+                                    }
+                                }
+                                if (gcHandle && typeof il2cpp_gchandle_free === "function") {
+                                    try { il2cpp_gchandle_free(gcHandle); } catch (eGf2) {}
+                                }
+
+                                // Ensure static constructors are initialized for all Etapa 2 controllers
+                                [
+                                    "MissionDetailControl", "MissionDataControl", "MissionControl",
+                                    "EventMissionDataControl", "EventMissionControl", "EventManagementControl",
+                                    "FreePassRewardControl", "PremiumPassRewardControl", "PassMissionControl",
+                                    "StarPassStoreControl", "StarPassControl"
+                                ].forEach(function (cn) {
+                                    try {
+                                        var cCls2 = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", cn);
+                                        if (cCls2 && !cCls2.isNull()) ensureIl2CppClassInit(cCls2);
+                                    } catch (eCi2) {}
+                                });
+
+                                // Open LocalePopupControl from genuine lpd.json (210 official popups: Mission, Event, Star Pass, etc.)
+                                try {
+                                    new NativeFunction(baseAddr.add(0xCF2E54), "void", ["pointer"])(NULL); // LocalePopupControl.Close
+                                    new NativeFunction(baseAddr.add(0xCF2C44), "void", ["pointer"])(NULL); // LocalePopupControl.Open
+                                    log("[🌐 LOCALE_POPUP] Hydrated LocalePopupControl natively from lpd.json!");
+                                } catch (eLpc2) {
+                                    log("[-] [ETAPA2] LocalePopupControl.Open warn: " + eLpc2.message);
+                                }
+
+                                // Open all Etapa 2 native controllers in dependency order
+                                new NativeFunction(baseAddr.add(0xAF1370), "void", ["pointer"])(NULL); // MissionDetailControl.Open
+                                new NativeFunction(baseAddr.add(0xAF0FA0), "void", ["pointer"])(NULL); // MissionDataControl.Open
+                                new NativeFunction(baseAddr.add(0xAEF9CC), "void", ["pointer"])(NULL); // MissionControl.Open
+                                new NativeFunction(baseAddr.add(0xE32E2C), "void", ["pointer"])(NULL); // EventMissionDataControl.Open
+                                new NativeFunction(baseAddr.add(0xE31B84), "void", ["pointer"])(NULL); // EventMissionControl.Open
+                                new NativeFunction(baseAddr.add(0xE2BE94), "void", ["pointer"])(NULL); // EventManagementControl.Open
+                                new NativeFunction(baseAddr.add(0xD37A2C), "void", ["pointer"])(NULL); // FreePassRewardControl.Open
+                                new NativeFunction(baseAddr.add(0xDEC360), "void", ["pointer"])(NULL); // PremiumPassRewardControl.Open
+                                new NativeFunction(baseAddr.add(0xC15DF0), "void", ["pointer"])(NULL); // PassMissionControl.Open
+                                new NativeFunction(baseAddr.add(0xD1D128), "void", ["pointer"])(NULL); // StarPassStoreControl.Open
+                                new NativeFunction(baseAddr.add(0xD184DC), "void", ["pointer"])(NULL); // StarPassControl.Open
+
+                                offlineEtapa2TablesLoaded = true;
+
+                                // Direct native callback hydrators (bypass Frida's thread_ignore_level > 0 inside Interceptor callbacks!)
+                                function hydrateEtapa2NativeControlsDirect(profileObj) {
+                                    var pH = profileObj || loadPlayerProfile() || createDefaultProfile("Orbit");
+                                    var nhH = createOfflineSuccessNetworkHandler();
+                                    // 1. Daily & Weekly Missions -> MissionControl.<GetMissionList>b__0 (0xF01B80)
+                                    try {
+                                        var mListPtr = toNativeMissionInfoList(buildDailyWeeklyMissionWire(pH));
+                                        var dcM = Memory.alloc(0x40);
+                                        dcM.writeByteArray(new Array(0x40).fill(0));
+                                        new NativeFunction(baseAddr.add(0xF01B80), "void", ["pointer", "pointer", "pointer", "pointer"])(dcM, nhH, mListPtr, NULL);
+                                    } catch (eHm) { log("[-] [ETAPA2] Direct Mission hydrate err: " + eHm.message); }
+                                    // 2. Event Missions -> EventMissionControl.<GetEventMissionList>b__0 (0xC98DE8)
+                                    try {
+                                        var eListPtr = toNativeMissionInfoList(buildEventMissionWire(pH));
+                                        var dcE = Memory.alloc(0x40);
+                                        dcE.writeByteArray(new Array(0x40).fill(0));
+                                        new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcE, nhH, eListPtr, NULL);
+                                    } catch (eHe) { log("[-] [ETAPA2] Direct EventMission hydrate err: " + eHe.message); }
+                                    // 3. Star Pass Free Tier Status -> StarPassControl.IsOpenCheck + <GetStarPassState>b__0 (0xEA6590)
+                                    try {
+                                        var spOpenOk = new NativeFunction(baseAddr.add(0xD188CC), "bool", ["pointer"])(NULL); // StarPassControl.IsOpenCheck
+                                        log("[⭐ STARPASS] IsOpenCheck=" + spOpenOk);
+                                        var spListPtr = toNativeStarPassStatusList(pH);
+                                        var dcS = Memory.alloc(0x40);
+                                        dcS.writeByteArray(new Array(0x40).fill(0));
+                                        new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcS, nhH, spListPtr, NULL);
+                                    } catch (eHs) { log("[-] [ETAPA2] Direct StarPassStatus hydrate err: " + eHs.message); }
+                                    // 4. Star Pass Missions -> StarPassControl.<GetMissionList>b__0 (0xEA68A0)
+                                    try {
+                                        var spMListPtr = toNativeMissionInfoList(buildStarPassMissionWire(pH));
+                                        var dcSm = Memory.alloc(0x40);
+                                        dcSm.writeByteArray(new Array(0x40).fill(0));
+                                        new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSm, nhH, spMListPtr, NULL);
+                                    } catch (eHsm) { log("[-] [ETAPA2] Direct StarPassMission hydrate err: " + eHsm.message); }
+                                }
+                                globalThis._hydrateEtapa2NativeControlsDirect = hydrateEtapa2NativeControlsDirect;
+                                hydrateEtapa2NativeControlsDirect(loadPlayerProfile() || createDefaultProfile("Orbit"));
+
+                                // Update EventManagementControl.DisplayList AFTER StarPassControl & EventMissionControl are hydrated!
+                                try {
+                                    new NativeFunction(baseAddr.add(0xE298FC), "void", ["pointer"])(NULL); // EventManagementControl.UpdateDisplayList
+                                } catch (eEmUpd) { log("[-] [ETAPA2] EventManagementControl.UpdateDisplayList err: " + eEmUpd.message); }
+
+                                try {
+                                    var dl0 = new NativeFunction(baseAddr.add(0xAEFFE4), "pointer", ["int", "pointer"])(0, NULL);
+                                    var dl0Cnt = (dl0 && !dl0.isNull()) ? dl0.add(0x18).readS32() : -1;
+                                    var dl1 = new NativeFunction(baseAddr.add(0xAEFFE4), "pointer", ["int", "pointer"])(1, NULL);
+                                    var dl1Cnt = (dl1 && !dl1.isNull()) ? dl1.add(0x18).readS32() : -1;
+                                    var isEv = new NativeFunction(baseAddr.add(0xE2D588), "bool", ["pointer"])(NULL);
+                                    var isSp = new NativeFunction(baseAddr.add(0xD180B0), "bool", ["pointer"])(NULL);
+                                    var ev1List = new NativeFunction(baseAddr.add(0xE2EBE8), "pointer", ["int16", "pointer"])(1, NULL);
+                                    var ev1Cnt = (ev1List && !ev1List.isNull()) ? ev1List.add(0x18).readS32() : -1;
+                                    log("[🎯 ETAPA2] Post-init check: Daily=" + dl0Cnt + ", Weekly=" + dl1Cnt + ", Ev1=" + ev1Cnt + ", IsEvent=" + isEv + ", IsStarPassOpen=" + isSp);
+                                } catch (eChk) {
+                                    log("[-] [ETAPA2] Post-init check err: " + eChk.message);
+                                }
+
+                                log("[🎯 ETAPA2] All Missions, Event Missions & Star Pass Free Tier controllers initialized cleanly!");
+                                pendingLobbyBadgeRefresh = true;
+                            } catch (eE2) {
+                                log("[-] [ETAPA2] ensureOfflineEtapa2TablesOpened error: " + eE2.message);
+                            }
+                        }
+
+                        // Real gameplay progress recorder (called from Song Clear, Card PowerUp, Shop Card Purchase)
+                        globalThis.recordOfflineMissionProgress = function (kind, payload) {
+                            try {
+                                var p = loadPlayerProfile();
+                                if (!p) return;
+                                var lo = ensureLobbyOfflineState(p);
+                                var kst = getKstParts();
+                                var ms = lo.missions;
+                                var sp = lo.starPass;
+                                var evProg = lo.eventMissions.progress;
+                                var spDailyBase = (kst.dow === 0) ? 30 : ((kst.dow - 1) * 5);
+                                var touched = false;
+
+                                var bump = function (obj, key, delta, target) {
+                                    if (!obj || !key) return;
+                                    if (!obj[key]) obj[key] = { progress: 0, status: 0 };
+                                    if (obj[key].status === 2) return; // already claimed
+                                    obj[key].progress = Math.min(target, (obj[key].progress || 0) + delta);
+                                    if (obj[key].progress >= target) obj[key].status = 1;
+                                    touched = true;
+                                };
+
+                                if (kind === "song_clear") {
+                                    var gCode = (payload && payload.groupCode) ? parseInt(payload.groupCode, 10) : 0;
+                                    var mCode = (payload && payload.musicCode) ? parseInt(payload.musicCode, 10) : 0;
+                                    var stars = (payload && payload.stars) ? parseInt(payload.stars, 10) : 0;
+                                    var diff = (payload && payload.difficult !== undefined) ? parseInt(payload.difficult, 10) : 0;
+                                    // Daily: code 1 (Song Play I), code 2 (Song Play II)
+                                    if (!ms.dailyGroupCode || gCode === ms.dailyGroupCode || gCode === 0) bump(ms.daily, "1", 1, 1);
+                                    if (!ms.dailyMusicCode || mCode === ms.dailyMusicCode || gCode === ms.dailyGroupCode) bump(ms.daily, "2", 1, 1);
+                                    // Weekly: code 11 (20 songs)
+                                    bump(ms.weekly, "11", 1, 20);
+                                    // Star Pass Daily: +1 (3-star 3x), +2 (clear 5x)
+                                    if (stars >= 3) bump(sp.missions, String(spDailyBase + 1), 1, 3);
+                                    bump(sp.missions, String(spDailyBase + 2), 1, 5);
+                                    // Star Pass Weekly (Week 1..4): 35/42/49/56 (20x), 36/43/50/57 (50x), 37/44/51/58 (15x 3-star hard)
+                                    [35, 42, 49, 56].forEach(function (c) { bump(sp.missions, String(c), 1, 20); });
+                                    [36, 43, 50, 57].forEach(function (c) { bump(sp.missions, String(c), 1, 50); });
+                                    if (stars >= 3 && diff >= 2) {
+                                        [37, 44, 51, 58].forEach(function (c) { bump(sp.missions, String(c), 1, 15); });
+                                    }
+                                    // Event 1 (Music Play Challenge): bump matching group missions
+                                    for (var ei = 0; ei < offlineEmdList.length; ei++) {
+                                        var er = offlineEmdList[ei];
+                                        if (er && er.eventCode === 1 && er.value > 0) {
+                                            bump(evProg, String(er.code), 1, er.value);
+                                        }
+                                    }
+                                } else if (kind === "card_powerup") {
+                                    var tries = (payload && payload.attempts) ? parseInt(payload.attempts, 10) : 1;
+                                    var succ = (payload && payload.successes) ? parseInt(payload.successes, 10) : 0;
+                                    var isRCard = !!(payload && payload.isRCard);
+                                    bump(ms.daily, "3", tries, 1);
+                                    bump(ms.weekly, "12", tries, 7);
+                                    bump(sp.missions, String(spDailyBase + 4), tries, 10);
+                                    if (succ > 0) {
+                                        [40, 47, 54, 61].forEach(function (c) { bump(sp.missions, String(c), succ, 30); });
+                                        if (isRCard) {
+                                            [41, 48, 55, 62].forEach(function (c) { bump(sp.missions, String(c), succ, 10); });
+                                        }
+                                    }
+                                } else if (kind === "card_buy") {
+                                    var count = (payload && payload.count) ? parseInt(payload.count, 10) : 1;
+                                    var srCount = (payload && payload.srCount) ? parseInt(payload.srCount, 10) : 0;
+                                    bump(ms.daily, "4", count, 1);
+                                    bump(ms.weekly, "13", count, 7);
+                                    bump(sp.missions, String(spDailyBase + 3), count, 15);
+                                    [38, 45, 52, 59].forEach(function (c) { bump(sp.missions, String(c), count, 150); });
+                                    if (srCount > 0) {
+                                        [39, 46, 53, 60].forEach(function (c) { bump(sp.missions, String(c), srCount, 10); });
+                                    }
+                                    for (var ci2 = 0; ci2 < offlineEmdList.length; ci2++) {
+                                        var cr = offlineEmdList[ci2];
+                                        if (cr && cr.eventCode === 2 && cr.value > 0) {
+                                            bump(evProg, String(cr.code), count, cr.value);
+                                        }
+                                    }
+                                }
+
+                                if (touched) {
+                                    savePlayerProfile(p);
+                                    pendingLobbyBadgeRefresh = true;
+                                    log("[🎯 ETAPA2 PROGRESS] Recorded '" + kind + "' mission progress offline!");
+                                }
+                            } catch (eProg) {
+                                log("[-] [ETAPA2 PROGRESS] warn: " + eProg.message);
+                            }
+                        };
+
+                        // 2a. Local LOONA artwork hooks for EventManagementControl.Data (zero blank white banners!)
+                        function getLocalEventBannerRel(evDataPtr) {
+                            try {
+                                if (evDataPtr && !evDataPtr.isNull()) {
+                                    var model = evDataPtr.add(0x10).readPointer();
+                                    if (model && !model.isNull()) {
+                                        var evCode = model.add(0x10).readS16(); // IAsset.code
+                                        if (evCode === 3) return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/4.i.bytes"; // STAR PASS -> Starlight banner
+                                        if (evCode === 1) return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/2.i.bytes"; // Music Play Challenge -> Make you mine
+                                        if (evCode === 2) return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/1.i.bytes"; // Card Collection -> Collect all themes
+                                    }
+                                }
+                            } catch (eEb) {}
+                            return "asiudgasg/asodhsg/wehgswoi/hufevcz/us/0.i.bytes";
+                        }
+                        [0xC9700C, 0xC97298].forEach(function (rvaPath) { // get_EventMainPath, get_EventHeadPath
+                            Interceptor.replace(baseAddr.add(rvaPath), keepCb(new NativeCallback(function (thiz, methodInfo) {
+                                return createDownloadPath(getLocalEventBannerRel(thiz));
+                            }, "pointer", ["pointer", "pointer"])));
+                        });
+                        [0xC97534, 0xC977D0].forEach(function (rvaTail) { // get_EventTailPath, get_EventTailBgPath
+                            Interceptor.replace(baseAddr.add(rvaTail), keepCb(new NativeCallback(function () {
+                                return NULL;
+                            }, "pointer", ["pointer", "pointer"])));
+                        });
+
+                        // 2a-bis. EventMissionDataControl.FindGroupData (0xE302FC) null-safe fallback for 0-based menu indices
+                        var origFindEventGroupData = new NativeFunction(baseAddr.add(0xE302FC), "pointer", ["int16", "int16", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0xE302FC), keepCb(new NativeCallback(function (evCode, grpCode, methodInfo) {
+                            var res = origFindEventGroupData(evCode, grpCode, methodInfo);
+                            if (res && !res.isNull()) return res;
+                            res = origFindEventGroupData(evCode, grpCode + 1, methodInfo);
+                            if (res && !res.isNull()) return res;
+                            return origFindEventGroupData(evCode, 1, methodInfo);
+                        }, "pointer", ["int16", "int16", "pointer"])));
+
+                        // 2b. Command.Mission.getMissionList (0xCC8678)
+                        Interceptor.replace(baseAddr.add(0xCC8678), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var wire = buildDailyWeeklyMissionWire(p);
+                                var listPtr = toNativeMissionInfoList(wire);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[🎯 MISSION] Command.Mission.getMissionList -> returning " + wire.length + " Daily/Weekly KST missions!");
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", listPtr);
+                                return nh;
+                            } catch (eGml) {
+                                log("[-] [MISSION] getMissionList error: " + eGml.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 2c. Command.Mission.getEventMissionList (0xCC88C4)
+                        Interceptor.replace(baseAddr.add(0xCC88C4), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var wire = buildEventMissionWire(p);
+                                var listPtr = toNativeMissionInfoList(wire);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[🎉 EVENT MISSION] Command.Mission.getEventMissionList -> returning " + wire.length + " LOONA Event missions!");
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", listPtr);
+                                return nh;
+                            } catch (eGeml) {
+                                log("[-] [EVENT MISSION] getEventMissionList error: " + eGeml.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 2d. Command.Mission.getMissionReward (0xCC8B10) — handles Daily, Weekly & Event Mission claims!
+                        Interceptor.replace(baseAddr.add(0xCC8B10), keepCb(new NativeCallback(function (cbPtr, progressId, methodInfo) {
+                            try {
+                                var pid = parseInt(progressId.toString(), 10);
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var entries = [];
+
+                                if (pid >= 1000 && pid < 2000) {
+                                    // Daily Mission claim
+                                    var dCode = pid - 1000;
+                                    var dKey = String(dCode);
+                                    var dRow = offlineMssRowsByCode[dCode];
+                                    if (lo.missions.daily[dKey] && lo.missions.daily[dKey].status !== 2) {
+                                        lo.missions.daily[dKey].status = 2;
+                                        if (dRow) {
+                                            entries.push(grantMissionItemReward(p, dRow.item, dRow.itemIcon, dRow.rewardQuantity, "daily_" + dCode));
+                                        }
+                                        // Meta-mission: code 5 = Clear 4 daily missions
+                                        if (dCode !== 5) {
+                                            var dDone = 0;
+                                            [1, 2, 3, 4].forEach(function (c) {
+                                                if (lo.missions.daily[String(c)] && lo.missions.daily[String(c)].status === 2) dDone++;
+                                            });
+                                            if (lo.missions.daily["5"] && lo.missions.daily["5"].status !== 2) {
+                                                lo.missions.daily["5"].progress = Math.min(4, dDone);
+                                                if (dDone >= 4) lo.missions.daily["5"].status = 1;
+                                            }
+                                        } else {
+                                            // Claimed Daily Mission Clear -> increment Weekly code 14 (Complete Daily Mission Clear 5x)
+                                            if (lo.missions.weekly["14"] && lo.missions.weekly["14"].status !== 2) {
+                                                lo.missions.weekly["14"].progress = Math.min(5, (lo.missions.weekly["14"].progress || 0) + 1);
+                                                if (lo.missions.weekly["14"].progress >= 5) lo.missions.weekly["14"].status = 1;
+                                            }
+                                        }
+                                        log("[🎯 MISSION] Claimed Daily Mission code=" + dCode);
+                                    }
+                                } else if (pid >= 2000 && pid < 3000) {
+                                    // Weekly Mission claim
+                                    var wCode = pid - 2000;
+                                    var wKey = String(wCode);
+                                    var wRow = offlineMssRowsByCode[wCode];
+                                    if (lo.missions.weekly[wKey] && lo.missions.weekly[wKey].status !== 2) {
+                                        lo.missions.weekly[wKey].status = 2;
+                                        if (wRow) {
+                                            entries.push(grantMissionItemReward(p, wRow.item, wRow.itemIcon, wRow.rewardQuantity, "weekly_" + wCode));
+                                        }
+                                        if (wCode !== 15) {
+                                            var wDone = 0;
+                                            [11, 12, 13, 14].forEach(function (c) {
+                                                if (lo.missions.weekly[String(c)] && lo.missions.weekly[String(c)].status === 2) wDone++;
+                                            });
+                                            if (lo.missions.weekly["15"] && lo.missions.weekly["15"].status !== 2) {
+                                                lo.missions.weekly["15"].progress = Math.min(4, wDone);
+                                                if (wDone >= 4) lo.missions.weekly["15"].status = 1;
+                                            }
+                                        }
+                                        log("[🎯 MISSION] Claimed Weekly Mission code=" + wCode);
+                                    }
+                                } else if (pid >= 3000 && pid < 4000) {
+                                    // Event Mission claim
+                                    var eCode = pid - 3000;
+                                    var eKey = String(eCode);
+                                    var eRow = offlineEmdRowsByCode[eCode];
+                                    if (!lo.eventMissions.progress[eKey]) lo.eventMissions.progress[eKey] = { progress: 0, status: 0 };
+                                    if (lo.eventMissions.progress[eKey].status !== 2) {
+                                        lo.eventMissions.progress[eKey].status = 2;
+                                        if (eRow) {
+                                            entries.push(grantMissionItemReward(p, eRow.item, eRow.itemIcon, eRow.rewardQuantity, "event_" + eCode));
+                                        }
+                                        log("[🎉 EVENT MISSION] Claimed Event Mission code=" + eCode);
+                                    }
+                                }
+
+                                savePlayerProfile(p);
+                                try { refreshTopViewAll(); } catch (eRtM) {}
+                                pendingLobbyBadgeRefresh = true;
+                                var pList = toNativeRecentProvideList(entries);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                return nh;
+                            } catch (eGmr) {
+                                log("[-] [MISSION] getMissionReward error: " + eGmr.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int64", "pointer"])));
+
+                        // 2e. Command.StarPass.getPassStatus (0xD11660) — Free Tier Star Pass (0 cost!)
+                        Interceptor.replace(baseAddr.add(0xD11660), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var listPtr = toNativeStarPassStatusList(p);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                var lo = ensureLobbyOfflineState(p);
+                                log("[⭐ STARPASS] Command.StarPass.getPassStatus -> Free Tier mode (tier=" + lo.starPass.tier + ", exp=" + lo.starPass.experience + ", claimed=" + lo.starPass.claimedFreeTiers.length + ")");
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", listPtr);
+                                return nh;
+                            } catch (eGps) {
+                                log("[-] [STARPASS] getPassStatus error: " + eGps.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 2f. Command.StarPass.getMissionList (0xD11B48)
+                        Interceptor.replace(baseAddr.add(0xD11B48), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var wire = buildStarPassMissionWire(p);
+                                var listPtr = toNativeMissionInfoList(wire);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[⭐ STARPASS] Command.StarPass.getMissionList -> returning " + wire.length + " Daily/Weekly Pass Missions!");
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", listPtr);
+                                return nh;
+                            } catch (eSpMl) {
+                                log("[-] [STARPASS] getMissionList error: " + eSpMl.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 2g. Command.StarPass.getMissionReward (0xD118AC) -> awards Pass XP & levels up Free Tier!
+                        Interceptor.replace(baseAddr.add(0xD118AC), keepCb(new NativeCallback(function (cbPtr, progressId, methodInfo) {
+                            try {
+                                var pid = parseInt(progressId.toString(), 10);
+                                var pmCode = pid - 4000;
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var sp = lo.starPass;
+                                var mKey = String(pmCode);
+                                var pmRow = offlinePassMissionsByCode[pmCode];
+                                var xpGain = pmRow ? (parseInt(pmRow.rewardQuantity, 10) || 50) : 50;
+                                var entries = [];
+
+                                if (!sp.missions[mKey]) sp.missions[mKey] = { progress: 1, status: 1 };
+                                if (sp.missions[mKey].status !== 2) {
+                                    sp.missions[mKey].status = 2;
+                                    var prevTier = parseInt(sp.tier, 10) || 1;
+                                    sp.experience = (parseInt(sp.experience, 10) || 0) + xpGain;
+                                    var newTier = recomputeStarPassTierFromExp(sp);
+                                    savePlayerProfile(p);
+                                    entries.push({ tag: "starpass_xp_" + pmCode, item: 60, quantity: xpGain, providableItemCode: 0 });
+                                    log("[⭐ STARPASS] Claimed Pass Mission code=" + pmCode + " -> +" + xpGain + " XP (exp=" + sp.experience + ", tier " + prevTier + " -> " + newTier + ")");
+                                }
+                                pendingLobbyBadgeRefresh = true;
+                                var pList = toNativeRecentProvideList(entries);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                // Refresh native StarPassControl status & missions BEFORE invoking callback so popup UI updates XP/Tier/Checkmark!
+                                try {
+                                    var spListNow = toNativeStarPassStatusList(p);
+                                    var dcSpRef = Memory.alloc(0x40);
+                                    dcSpRef.writeByteArray(new Array(0x40).fill(0));
+                                    new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpRef, nh, spListNow, NULL);
+                                    var spMListNow = toNativeMissionInfoList(buildStarPassMissionWire(p));
+                                    var dcSpmRef = Memory.alloc(0x40);
+                                    dcSpmRef.writeByteArray(new Array(0x40).fill(0));
+                                    new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpmRef, nh, spMListNow, NULL);
+                                } catch (eRefSp) {}
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                return nh;
+                            } catch (eSpMr) {
+                                log("[-] [STARPASS] getMissionReward error: " + eSpMr.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int64", "pointer"])));
+
+                        // 2h. Command.StarPass.getTierReward (0xD11D94) -> Free Tier single reward claim (0 cost!)
+                        Interceptor.replace(baseAddr.add(0xD11D94), keepCb(new NativeCallback(function (cbPtr, starpassId, tier, isPremium, methodInfo) {
+                            try {
+                                var tNum = parseInt(tier, 10) || 1;
+                                var prem = !!isPremium;
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var sp = lo.starPass;
+                                var entries = [];
+
+                                if (prem) {
+                                    showOfflineToast("Free Tier Star Pass is active offline!", 2.0);
+                                    var nhPrem = createOfflineSuccessNetworkHandler();
+                                    safeInvokeDelegate2(cbPtr, "pointer", nhPrem, "pointer", NULL);
+                                    return nhPrem;
+                                }
+                                if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedFreeTiers.indexOf(tNum) === -1) {
+                                    var rew = grantStarPassFreeTierReward(p, tNum);
+                                    if (rew) entries.push(rew);
+                                    sp.claimedFreeTiers.push(tNum);
+                                    savePlayerProfile(p);
+                                    try { refreshTopViewAll(); } catch (eRtSp1) {}
+                                    log("[⭐ STARPASS] Claimed Free Tier #" + tNum + " reward! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
+                                }
+                                pendingLobbyBadgeRefresh = true;
+                                var pList = toNativeRecentProvideList(entries);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                try {
+                                    var spListT = toNativeStarPassStatusList(p);
+                                    var dcSpT = Memory.alloc(0x40);
+                                    dcSpT.writeByteArray(new Array(0x40).fill(0));
+                                    new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpT, nh, spListT, NULL);
+                                } catch (eRefSpT) {}
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                return nh;
+                            } catch (eSpTr) {
+                                log("[-] [STARPASS] getTierReward error: " + eSpTr.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int32", "int32", "bool", "pointer"])));
+
+                        // 2i. Command.StarPass.getTierRewardAll (0xD120DC) -> Claim ALL unlocked Free Tier rewards!
+                        Interceptor.replace(baseAddr.add(0xD120DC), keepCb(new NativeCallback(function (cbPtr, starpassId, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var sp = lo.starPass;
+                                var maxT = parseInt(sp.tier, 10) || 1;
+                                var entries = [];
+                                for (var t = 1; t <= maxT; t++) {
+                                    if (sp.claimedFreeTiers.indexOf(t) !== -1) continue;
+                                    var rew = grantStarPassFreeTierReward(p, t);
+                                    if (rew) {
+                                        entries.push(rew);
+                                        sp.claimedFreeTiers.push(t);
+                                    }
+                                }
+                                savePlayerProfile(p);
+                                try { refreshTopViewAll(); } catch (eRtSpAll) {}
+                                pendingLobbyBadgeRefresh = true;
+                                log("[⭐ STARPASS] Claimed ALL " + entries.length + " unlocked Free Tier rewards! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
+                                var pList = toNativeRecentProvideList(entries);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                try {
+                                    var spListA = toNativeStarPassStatusList(p);
+                                    var dcSpA = Memory.alloc(0x40);
+                                    dcSpA.writeByteArray(new Array(0x40).fill(0));
+                                    new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpA, nh, spListA, NULL);
+                                } catch (eRefSpA) {}
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                return nh;
+                            } catch (eSpTra) {
+                                log("[-] [STARPASS] getTierRewardAll error: " + eSpTra.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int32", "pointer"])));
+
+                        // 2j. Command.StarPass.buyTier (0xD1135C) -> Optional offline Diamond Tier skip
+                        Interceptor.replace(baseAddr.add(0xD1135C), keepCb(new NativeCallback(function (cbPtr, spCode, targetTier, methodInfo) {
+                            try {
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var lo = ensureLobbyOfflineState(p);
+                                var sp = lo.starPass;
+                                var curT = parseInt(sp.tier, 10) || 1;
+                                var tgtT = Math.min(60, Math.max(curT, parseInt(targetTier, 10) || curT));
+                                var deltaT = tgtT - curT;
+                                var costDia = deltaT * 100;
+                                if (deltaT > 0 && (parseInt(p.diamond, 10) || 0) >= costDia) {
+                                    p.diamond -= costDia;
+                                    sp.tier = tgtT;
+                                    var rowT = offlineFreePassRewardsByTier[tgtT];
+                                    if (rowT && rowT.passCumulativeExperience > sp.experience) {
+                                        sp.experience = rowT.passCumulativeExperience;
+                                    }
+                                    savePlayerProfile(p);
+                                    try { refreshTopViewAll(); } catch (eRtBt) {}
+                                    log("[⭐ STARPASS] Tier Buy -" + costDia + " Dia -> Tier " + curT + " -> " + tgtT);
+                                } else if (deltaT > 0) {
+                                    showOfflineToast("Not enough Diamonds (need " + costDia + "). Complete Pass Missions for free!", 2.5);
+                                }
+                                pendingLobbyBadgeRefresh = true;
+                                var stPtr = toNativeStarPassStatusSingle(p);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", stPtr);
+                                return nh;
+                            } catch (eBt) {
+                                log("[-] [STARPASS] buyTier error: " + eBt.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int32", "int16", "pointer"])));
+
+                        // 2k. StarPassControl.buyStarPass_IAP (0xD194AC) -> Free Tier offline guard (no Google Play Billing hang!)
+                        Interceptor.replace(baseAddr.add(0xD194AC), keepCb(new NativeCallback(function (cbPtr, storeData, methodInfo) {
+                            log("[⭐ STARPASS] buyStarPass_IAP intercepted -> Free Tier is active offline (no real-money IAP)!");
+                            showOfflineToast("Star Pass Free Tier is active in offline mode — earn Pass XP for free!", 2.5);
+                            safeInvokeActionInt(cbPtr, -1);
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 2l. LobbyScene entry hooks for Mission, EVENT, and StarPass reset
+                        Interceptor.attach(baseAddr.add(0xB4C508), { // LobbyScene.OnMission
+                            onEnter: function () {
+                                log("[🎯 MISSION] LobbyScene.OnMission -> ensuring Etapa 2 tables & controls!");
+                                ensureOfflineEtapa2TablesOpened();
+                            }
+                        });
+                        Interceptor.attach(baseAddr.add(0xB4CAAC), { // LobbyScene.OnMissionEvent (EVENT diamond)
+                            onEnter: function () {
+                                log("[🎉 EVENT] LobbyScene.OnMissionEvent -> ensuring Etapa 2 tables & EventManagement/StarPass!");
+                                ensureOfflineEtapa2TablesOpened();
+                            }
+                        });
+                        // Route LobbyMyLobbyView.OnEvent (0xB44108), OnEventBanner (0xB44168) & EventBannersAssist.Open (0xE25D0C)
+                        // directly to MissionAssist.Open(null, TAP.Event = 2) so tapping EVENT opens the clean Event Hub tab!
+                        [0xB44108, 0xB44168].forEach(function (evBtnRva) {
+                            Interceptor.replace(baseAddr.add(evBtnRva), keepCb(new NativeCallback(function (viewThis, go, methodInfo) {
+                                log("[🎉 EVENT] LobbyMyLobbyView EVENT diamond tapped -> opening MissionPopup (Event tab: Star Pass & LOONA Events)!");
+                                try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxEv) {}
+                                ensureOfflineEtapa2TablesOpened();
+                                try {
+                                    new NativeFunction(baseAddr.add(0xCC9270), "void", ["pointer", "int", "pointer"])(NULL, 2, NULL); // MissionAssist.Open(null, TAP.Event=2)
+                                } catch (eEmaBtn) {
+                                    log("[-] [EVENT] MissionAssist.Open(Event) err: " + eEmaBtn.message);
+                                }
+                            }, "void", ["pointer", "pointer", "pointer"])));
+                        });
+                        Interceptor.replace(baseAddr.add(0xB43FE8), keepCb(new NativeCallback(function (viewThis, go, methodInfo) {
+                            log("[⭐ STARPASS] LobbyMyLobbyView.OnStarPass -> opening StarPassAssist (Free Tier)!");
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxSp) {}
+                            ensureOfflineEtapa2TablesOpened();
+                            try {
+                                new NativeFunction(baseAddr.add(0xD12434), "void", ["pointer", "int", "pointer", "int", "pointer"])(NULL, 0, NULL, 0, NULL);
+                            } catch (eSpaBtn) {
+                                log("[-] [STARPASS] StarPassAssist.Open err: " + eSpaBtn.message);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0xE25D0C), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            log("[🎉 EVENT] EventBannersAssist.Open -> routing to MissionAssist.Open(Event tab)!");
+                            ensureOfflineEtapa2TablesOpened();
+                            try {
+                                new NativeFunction(baseAddr.add(0xCC9270), "void", ["pointer", "int", "pointer"])(NULL, 2, NULL);
+                            } catch (eEma) {
+                                log("[-] [EVENT] MissionAssist.Open(Event) err: " + eEma.message);
+                            }
+                        }, "void", ["pointer", "pointer"])));
+                        Interceptor.attach(baseAddr.add(0xCC9DE4), { // MissionAssist.GetParams
+                            onLeave: function (retval) {
+                                log("[🎯 MISSION] MissionAssist.GetParams returned: " + retval);
+                            }
+                        });
+                        Interceptor.attach(baseAddr.add(0xB481D4), { // LobbyScene.OnResetStarPassInfo
+                            onEnter: function () {
+                                ensureOfflineEtapa2TablesOpened();
+                            }
+                        });
+                        // Pre-hydrate Etapa 2 cleanly when LobbyScene.OnOpen finishes
+                        Interceptor.attach(baseAddr.add(0xB45508), { // LobbyScene.OnOpen
+                            onLeave: function () {
+                                try { ensureOfflineEtapa2TablesOpened(); } catch (eLoE2) {}
+                            }
+                        });
+
+                        log("[+] Offline Lobby Etapa 2 hooks installed cleanly (Daily/Weekly Missions, Event Missions, Star Pass Free Tier)!");
+                    } catch (eLobbyEtapa2) {
+                        log("[-] Error installing Offline Lobby Etapa 2 hooks: " + eLobbyEtapa2.message);
                     }
 
                     // 6. Diagnostic trace & Prefab Shield for SelectMusicScene & IngameLoadingScene & IngameScene & ResultScene
