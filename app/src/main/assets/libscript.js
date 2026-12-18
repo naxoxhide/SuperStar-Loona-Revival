@@ -18457,10 +18457,31 @@ function initIl2Cpp(module) {
                         if (!rec) return undefined;
                         var langCode = (overrideLang !== undefined && overrideLang !== null) ? parseInt(overrideLang, 10) : activeOfflineLanguageCode;
                         var col = LANGUAGE_CODE_TO_COL[langCode] || "enUS";
-                        if (rec[col] !== undefined && rec[col].length > 0) return rec[col];
-                        if (rec.enUS !== undefined && rec.enUS.length > 0) return rec.enUS;
-                        if (rec.koKR !== undefined && rec.koKR.length > 0) return rec.koKR;
-                        return undefined;
+                        var outStr;
+                        if (rec[col] !== undefined && rec[col].length > 0) outStr = rec[col];
+                        else if (rec.enUS !== undefined && rec.enUS.length > 0) outStr = rec.enUS;
+                        else if (rec.koKR !== undefined && rec.koKR.length > 0) outStr = rec.koKR;
+                        else return undefined;
+
+                        // Dynamically replace stale 2022 Oct 14 event period dates with current KST month range
+                        if (outStr.indexOf("Oct 14") !== -1 || outStr.indexOf("10. 14.") !== -1) {
+                            try {
+                                var nowKst = new Date(Date.now() + 9 * 3600000);
+                                var ky = nowKst.getUTCFullYear();
+                                var km = nowKst.getUTCMonth(); // 0..11
+                                var lastDay = new Date(Date.UTC(ky, km + 1, 0)).getUTCDate();
+                                var dow1 = new Date(Date.UTC(ky, km, 1)).getUTCDay();
+                                var dowEnd = new Date(Date.UTC(ky, km, lastDay)).getUTCDay();
+                                var enMon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][km];
+                                var enDow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                                var koDow = ["일", "월", "화", "수", "목", "금", "토"];
+                                var enRange = enMon + " 1 (" + enDow[dow1] + ") ~ " + enMon + " " + lastDay + " (" + enDow[dowEnd] + ")";
+                                var koRange = (km + 1) + ". 1. (" + koDow[dow1] + ") ~ " + (km + 1) + ". " + lastDay + ". (" + koDow[dowEnd] + ")";
+                                outStr = outStr.replace(/Oct 14 \(Fri\) ~ (?:Oct 27 \(Thu\)|Nov 11 \(Fri\)(?: 2 PM)?)/g, enRange);
+                                outStr = outStr.replace(/10\. 14\. \(금\) ~ (?:10\. 27\. \(목\)|11\. 11\. \(금\))/g, koRange);
+                            } catch (eDynDt) {}
+                        }
+                        return outStr;
                     }
 
                     // Expose localized sort button label helper for InvenSortView (0=Low, 1=High, 2=New)
@@ -26115,8 +26136,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         musicCode: musicCode,
                                         groupCode: gCodeProg,
                                         stars: starCnt,
-                                        difficult: difficult
+                                        difficult: difficult,
+                                        good: goodCnt,
+                                        superPerfect: spCnt
                                     });
+                                    if (typeof firstClearCard !== "undefined" && firstClearCard) {
+                                        globalThis.recordOfflineMissionProgress("card_acquired", {
+                                            cards: [firstClearCard]
+                                        });
+                                    }
                                 }
                                 if (typeof globalThis.recordOfflineWeeklyLeagueScore === "function") {
                                     globalThis.recordOfflineWeeklyLeagueScore(gCodeProg, musicCode, totalScore);
@@ -27340,7 +27368,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.replace(baseAddr.add(0xB828D8), iapPhase3Guard("BuyRecommendIAP"));
                         Interceptor.replace(baseAddr.add(0xB8324C), iapPhase3Guard("BuyArtistPackIAP"));
                         Interceptor.replace(baseAddr.add(0xB83E40), iapPhase3Guard("BuyMyLobbyBgIAP"));
-                        Interceptor.replace(baseAddr.add(0xB83F78), iapPhase3Guard("BuyStarPassIAP"));
+                        Interceptor.replace(baseAddr.add(0xB83F78), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            log("[⭐ STARPASS] StoreControl.BuyStarPassIAP -> unlocking Premium Pass FREE offline!");
+                            try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLcSp) {} // LoadingIndicator.Complete
+                            try {
+                                if (typeof globalThis.unlockOfflineStarPassPremium === "function") {
+                                    globalThis.unlockOfflineStarPassPremium();
+                                }
+                            } catch (eUsp) {}
+                            safeInvokeActionIntList(cbPtr, 1000, NULL);
+                        }, "void", ["pointer", "pointer", "pointer"])));
                         Interceptor.replace(baseAddr.add(0xB81DD0), iapPhase3Guard("BuyPopup"));
 
                         // --- Phase 2: Working Offline Purchases (RP, Headphones, Inventory Expand, Card Packs) ---
@@ -27482,7 +27519,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         for (var gbi = 0; gbi < generated.length; gbi++) {
                                             if (generated[gbi] && generated[gbi].grade >= 3) srCntBuy++;
                                         }
-                                        globalThis.recordOfflineMissionProgress("card_buy", { count: totalCards, srCount: srCntBuy });
+                                        globalThis.recordOfflineMissionProgress("card_buy", { count: totalCards, srCount: srCntBuy, cards: generated });
                                     }
                                 } catch (eMpCb) {}
                                 try { syncAccountOwnedCards(); } catch (eSyncPack) {}
@@ -28002,7 +28039,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (!lo.missions.weekly[mk]) { lo.missions.weekly[mk] = { progress: 0, status: 0 }; changed = true; }
                         });
 
-                        // Star Pass Free Tier (starPassID = 0, 60 Tiers, 100% Free — KST month cycle)
+                        // Star Pass (starPassID = 0, 60 Tiers, Free + Free-Unlockable Premium — KST month cycle)
                         if (!lo.starPass || typeof lo.starPass !== "object") {
                             lo.starPass = {
                                 monthKey: kst.monthKey,
@@ -28011,6 +28048,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 experience: 0,
                                 premium: false,
                                 claimedFreeTiers: [],
+                                claimedPremiumTiers: [],
                                 dailyKstDate: kst.dateKey,
                                 weeklyKstKey: kstWeekKey,
                                 missions: {}
@@ -28023,12 +28061,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             lo.starPass.experience = 0;
                             lo.starPass.premium = false;
                             lo.starPass.claimedFreeTiers = [];
+                            lo.starPass.claimedPremiumTiers = [];
                             lo.starPass.dailyKstDate = kst.dateKey;
                             lo.starPass.weeklyKstKey = kstWeekKey;
                             lo.starPass.missions = {};
                             changed = true;
                         }
                         if (!Array.isArray(lo.starPass.claimedFreeTiers)) { lo.starPass.claimedFreeTiers = []; changed = true; }
+                        if (!Array.isArray(lo.starPass.claimedPremiumTiers)) { lo.starPass.claimedPremiumTiers = []; changed = true; }
                         if (!lo.starPass.missions || typeof lo.starPass.missions !== "object") { lo.starPass.missions = {}; changed = true; }
                         // Daily Star Pass missions reset at KST 00:00 (codes 0..34 are wType=0 daily by dayOfWeek)
                         if (lo.starPass.dailyKstDate !== kst.dateKey) {
@@ -28183,18 +28223,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     function mapIconCodeToReward(iconCode, quantity) {
                         var ic = parseInt(iconCode, 10) || 201;
                         var qty = Math.max(1, parseInt(quantity, 10) || 1);
-                        // Official erd.json / add.json / eat.json / pta.json icon codes:
-                        if (ic === 201 || ic === 1501) return { paymentCat: 10, quantity: qty, label: formatCommaInt(qty) + " Rhythm Points" };
-                        if (ic === 202 || ic === 1500) return { paymentCat: 9, quantity: qty, label: formatCommaInt(qty) + " Diamonds" };
+                        // Official erd.json / add.json / eat.json / pta.json / emd.json icon codes:
+                        if (ic === 201 || ic === 227 || ic === 1501) return { paymentCat: 10, quantity: qty, label: formatCommaInt(qty) + " Rhythm Points" };
+                        if (ic === 202 || ic === 226 || ic === 1500) return { paymentCat: 9, quantity: qty, label: formatCommaInt(qty) + " Diamonds" };
                         if (ic === 1502) return { paymentCat: 11, quantity: qty, label: qty + " Headphones" };
                         if (ic === 203 || ic === 1509) return { paymentCat: 0, quantity: qty, minG: 0, maxG: 0, label: qty + "x C Card" };
                         if (ic === 204 || ic === 1508) return { paymentCat: 0, quantity: qty, minG: 1, maxG: 1, label: qty + "x B Card" };
-                        if (ic === 205 || ic === 1507) return { paymentCat: 1, quantity: qty, minG: 2, maxG: 2, label: qty + "x A Card" };
-                        if (ic === 206 || ic === 1506) return { paymentCat: 1, quantity: qty, minG: 3, maxG: 3, label: qty + "x S Card" };
+                        if (ic === 205 || ic === 232 || ic === 1507) return { paymentCat: 1, quantity: qty, minG: 2, maxG: 2, label: qty + "x A Card" };
+                        if (ic === 206 || ic === 233 || ic === 1506) return { paymentCat: 1, quantity: qty, minG: 3, maxG: 3, label: qty + "x S Card" };
                         if (ic === 207 || ic === 1505 || ic === 1510) return { paymentCat: 1, quantity: qty, minG: 4, maxG: 4, label: qty + "x R Card" };
                         if (ic === 208) return { paymentCat: 0, quantity: 1, label: "Normal Card Pack 1" };
-                        if (ic === 209 || ic === 213 || ic === 1516) return { paymentCat: 29, quantity: 5, label: "Card Pack 5" };
-                        if (ic === 210 || ic === 214) return { paymentCat: 30, quantity: 10, label: "Card Pack 10" };
+                        if (ic === 209 || ic === 213 || ic === 251 || ic === 1516) return { paymentCat: 29, quantity: 5, label: "Card Pack 5" };
+                        if (ic === 210 || ic === 214 || ic === 252) return { paymentCat: 30, quantity: 10, label: "Card Pack 10" };
+                        if (ic === 215 || ic === 297) return { paymentCat: 30, quantity: 30, minG: 1, maxG: 4, label: "Premium Card Pack 30" };
+                        if (ic === 298) return { paymentCat: 30, quantity: 10, minG: 1, maxG: 4, label: "Premium Card Pack 10" };
+                        if (ic === 299 || ic === 300) return { paymentCat: 29, quantity: 5, minG: 1, maxG: 4, label: "Premium Card Pack 5" };
+                        if (ic === 296) return { paymentCat: 1, quantity: 1, minG: 4, maxG: 4, label: "R Card" };
                         if (ic === 217 || ic === 1504) return { paymentCat: 29, quantity: 5, label: "LOONA Special Gift Pack" };
                         return { paymentCat: 10, quantity: Math.max(1000, qty), label: formatCommaInt(Math.max(1000, qty)) + " Rhythm Points" };
                     }
@@ -28636,11 +28680,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (lo && lo.starPass) {
                                 var spTier = parseInt(lo.starPass.tier, 10) || 1;
                                 var spClaimed = lo.starPass.claimedFreeTiers || [];
+                                var spPremClaimed = lo.starPass.claimedPremiumTiers || [];
                                 for (var ti = 1; ti <= spTier; ti++) {
                                     // Tiers 5,10,15,20... in SP0 have no free reward (freePassItemIcon=null); others are claimable!
                                     var fprRow = (typeof offlineFreePassRewardsByTier !== "undefined") ? offlineFreePassRewardsByTier[ti] : null;
                                     var hasFreeRew = fprRow ? (fprRow.freePassItemIcon !== null && fprRow.freePassItemIcon !== undefined) : ((ti % 5) !== 0);
                                     if (hasFreeRew && spClaimed.indexOf(ti) === -1) { hasEventOrPassClaim = true; break; }
+                                    if (lo.starPass.premium && spPremClaimed.indexOf(ti) === -1) { hasEventOrPassClaim = true; break; }
                                 }
                                 if (!hasEventOrPassClaim && lo.starPass.missions) {
                                     var spM = lo.starPass.missions;
@@ -28707,32 +28753,43 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                     }
 
-                    function tickOfflineLobbyMainThread(nowMs) {
-                        if (globalSceneId !== 3) return;
-                        // 1. KST Playtime cumulative ticker (1s per heartbeat)
+                    var lastPlaytimeClockMs = 0;
+                    function tickOfflinePlaytime(nowMs) {
+                        if (globalSceneId < 3) return;
+                        if (lastPlaytimeClockMs <= 0) {
+                            lastPlaytimeClockMs = nowMs;
+                            return;
+                        }
+                        var elapsedMs = nowMs - lastPlaytimeClockMs;
+                        if (elapsedMs < 1000) return;
+                        var dtSec = Math.min(5, Math.floor(elapsedMs / 1000)); // clamp suspend/pause gaps
+                        lastPlaytimeClockMs = nowMs;
+                        if (dtSec <= 0) return;
                         try {
                             var p = loadPlayerProfile();
-                            if (p) {
-                                var lo = ensureLobbyOfflineState(p);
-                                if (lo && lo.playtime) {
-                                    var prevClaimable = hasClaimablePlaytimeStep(p);
-                                    if (lo.playtime.cumulativeSec < 86400) {
-                                        lo.playtime.cumulativeSec += 1;
-                                    }
-                                    if (offlineAttendanceTablesLoaded) {
-                                        try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
-                                    }
-                                    offlinePlaytimeUnsavedTicks++;
-                                    if (offlinePlaytimeUnsavedTicks >= 15) {
-                                        offlinePlaytimeUnsavedTicks = 0;
-                                        savePlayerProfile(p);
-                                    }
-                                    if (!prevClaimable && hasClaimablePlaytimeStep(p)) {
-                                        pendingLobbyBadgeRefresh = true;
-                                    }
-                                }
+                            if (!p) return;
+                            var lo = ensureLobbyOfflineState(p);
+                            if (!lo || !lo.playtime) return;
+                            var prevClaimable = hasClaimablePlaytimeStep(p);
+                            lo.playtime.cumulativeSec = Math.min(86400, (parseInt(lo.playtime.cumulativeSec, 10) || 0) + dtSec);
+                            if (offlineAttendanceTablesLoaded) {
+                                try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
+                            }
+                            offlinePlaytimeUnsavedTicks += dtSec;
+                            if (offlinePlaytimeUnsavedTicks >= 15) {
+                                offlinePlaytimeUnsavedTicks = 0;
+                                savePlayerProfile(p);
+                            }
+                            if (!prevClaimable && hasClaimablePlaytimeStep(p)) {
+                                pendingLobbyBadgeRefresh = true;
                             }
                         } catch (ePtTick) {}
+                    }
+                    globalThis.tickOfflinePlaytime = tickOfflinePlaytime;
+
+                    function tickOfflineLobbyMainThread(nowMs) {
+                        tickOfflinePlaytime(nowMs);
+                        if (globalSceneId !== 3) return;
 
                         // 2. Multi-Wallpaper Slideshow rotation (when 2-5 wallpapers equipped)
                         try {
@@ -29030,6 +29087,24 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }, "void", ["pointer", "pointer", "pointer"]))); // AttendanceSystemControl.CheckAttendance
 
                         // 4d. Playtime Attendance (🕒, KST UTC+9)
+                        // Single source of truth: lo.playtime.cumulativeSec (prevent stale PlayerPrefs / double-counting)
+                        Interceptor.replace(baseAddr.add(0x113FC10), keepCb(new NativeCallback(function (methodInfo) {
+                            try {
+                                var pPref = loadPlayerProfile();
+                                if (pPref) {
+                                    var loPref = ensureLobbyOfflineState(pPref);
+                                    if (loPref && loPref.playtime) return parseInt(loPref.playtime.cumulativeSec, 10) || 0;
+                                }
+                            } catch (eCtp) {}
+                            return 0;
+                        }, "int", ["pointer"]))); // PlaytimeAttendanceControl.get_CumulTimePref
+                        Interceptor.replace(baseAddr.add(0x113FD90), keepCb(new NativeCallback(function (val, methodInfo) {
+                            // No-op: persisted via player_profile.json
+                        }, "void", ["int", "pointer"]))); // PlaytimeAttendanceControl.set_CumulTimePref
+                        Interceptor.replace(baseAddr.add(0x113FE94), keepCb(new NativeCallback(function (a, b, methodInfo) {
+                            // No-op: persisted via player_profile.json
+                        }, "void", ["int", "int", "pointer"]))); // PlaytimeAttendanceControl.SavePlayTime
+
                         // Guarantee AttendanceManagementControl.FindPlaytimeTodayData (0xE8D5AC) returns code=2
                         var origFindPlaytimeTodayFn = new NativeFunction(baseAddr.add(0xE8D5AC), "pointer", ["pointer"]);
                         var findAmtByCodeFn = new NativeFunction(baseAddr.add(0xE8D3AC), "pointer", ["int16", "pointer"]);
@@ -29331,8 +29406,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var offlineMssRowsByCode = {};          // code -> mss.json row
                     var offlineEmdRowsByCode = {};          // code -> emd.json row (eventCode 1 & 2)
                     var offlineEmdList = [];                // array of emd.json rows (eventCode 1 & 2)
-                    var offlineFreePassRewardsByTier = {};  // passTier -> fpr.json row (starPassID 0)
-                    var offlinePassMissionsByCode = {};     // code -> pms.json row (starPassID 0)
+                    var offlineFreePassRewardsByTier = {};     // passTier -> fpr.json row (starPassID 0)
+                    var offlinePremiumPassRewardsByTier = {};  // passTier -> ppr.json row (starPassID 0)
+                    var offlinePassMissionsByCode = {};        // code -> pms.json row (starPassID 0)
 
                     try {
                         function getKstMonthWindowUtcMs() {
@@ -29473,6 +29549,141 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }
 
+                        function buildSpecificCardRewardEntry(profile, cardCode, targetGrade, isPrismFlag, tagStr) {
+                            var maxObjId = 900000;
+                            if (Array.isArray(profile.inventoryCards)) {
+                                for (var i = 0; i < profile.inventoryCards.length; i++) {
+                                    var oid = parseInt(profile.inventoryCards[i] && profile.inventoryCards[i].objectID, 10) || 0;
+                                    if (oid > maxObjId) maxObjId = oid;
+                                }
+                            }
+                            var stats = getCardBaseStats(targetGrade, 1, !!isPrismFlag);
+                            var newCard = {
+                                objectID: maxObjId + 1,
+                                cardID: cardCode,
+                                grade: targetGrade,
+                                level: 1,
+                                experience: 0,
+                                locked: false,
+                                isPrism: !!isPrismFlag,
+                                scoreBonus: stats.scoreBonus,
+                                hp: stats.hp,
+                                createdAt: Date.now()
+                            };
+                            profile.inventoryCards.push(newCard);
+                            try { syncAccountOwnedCards(); } catch (eScSpec) {}
+                            try { isCardBookDataEnsured = false; } catch (eCbSpec) {}
+                            if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                globalThis.recordOfflineMissionProgress("card_acquired", { cards: [newCard] });
+                            }
+                            var entry = { tag: tagStr || "starpass_prem", item: 1, quantity: 1, providableItemCode: 1, cards: [newCard] };
+                            try {
+                                var jParseSpec = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                entry.contextPtr = jParseSpec(createIl2CppString(JSON.stringify([newCard])), NULL);
+                            } catch (eJpSpec) {}
+                            return entry;
+                        }
+
+                        function grantStarPassPremiumTierReward(profile, tierNum) {
+                            var row = offlinePremiumPassRewardsByTier[tierNum];
+                            if (!row || row.premiumPassItemIcon === null || row.premiumPassItemIcon === undefined) return null;
+                            var ic = parseInt(row.premiumPassItemIcon, 10) || 201;
+                            var qty = Math.max(1, parseInt(row.premiumPassQuantity, 10) || 1);
+                            // 1630..1640 = LOONA 'Pale Blue Dot' Normal Limited Cards (cdd 6023..6033, Grade A)
+                            if (ic >= 1630 && ic <= 1640) {
+                                return buildSpecificCardRewardEntry(profile, 6023 + (ic - 1630), 2, false, "starpass_p_" + tierNum);
+                            }
+                            // 1641..1651 = LOONA 'Pale Blue Dot' Prism Limited Cards (cdd 6034..6044, Grade S)
+                            if (ic >= 1641 && ic <= 1651) {
+                                return buildSpecificCardRewardEntry(profile, 6034 + (ic - 1641), 3, true, "starpass_p_" + tierNum);
+                            }
+                            // 1652 (Tier 60) = LOONA Limited Profile Set (all 756 avatars unlocked + celebratory 100 Diamonds)
+                            if (ic === 1652) {
+                                showOfflineToast("LOONA Limited Profile Set unlocked in Profile Select!", 3.0);
+                                return grantOfflinePaymentCategory(profile, 9, 100, "starpass_p_60");
+                            }
+                            var mapped = mapIconCodeToReward(ic, qty);
+                            if (mapped.minG !== undefined && mapped.maxG !== undefined) {
+                                var cards = generateOfflineRewardCards(Math.min(30, mapped.quantity), mapped.minG, mapped.maxG, profile);
+                                for (var ci = 0; ci < cards.length; ci++) profile.inventoryCards.push(cards[ci]);
+                                try { syncAccountOwnedCards(); } catch (eScPr) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbPr) {}
+                                if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                    globalThis.recordOfflineMissionProgress("card_acquired", { cards: cards });
+                                }
+                                var entry = { tag: "starpass_p_" + tierNum, item: 1, quantity: cards.length, providableItemCode: 1, cards: cards };
+                                try {
+                                    var jParsePr = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                    entry.contextPtr = jParsePr(createIl2CppString(JSON.stringify(cards)), NULL);
+                                } catch (eJpPr) {}
+                                return entry;
+                            }
+                            return grantOfflinePaymentCategory(profile, mapped.paymentCat, mapped.quantity, "starpass_p_" + tierNum);
+                        }
+
+                        function syncActiveEventMissionAssistList() {
+                            try {
+                                var emaCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.scene", "EventMissionAssist") ||
+                                             getClass("Assembly-CSharp", "", "EventMissionAssist");
+                                if (!emaCls || emaCls.isNull()) return false;
+                                var sf = emaCls.add(0xB8).readPointer();
+                                if (!sf || sf.isNull()) return false;
+                                var inst = sf.readPointer();
+                                if (!inst || inst.isNull()) return false;
+                                var evData = inst.add(0x28).readPointer();
+                                if (!evData || evData.isNull()) return false;
+                                var evCode = new NativeFunction(baseAddr.add(0xC95DA8), "int16", ["pointer", "pointer"])(evData, NULL); // EventManagementControl.Data.get_EventCode
+                                var freshList = new NativeFunction(baseAddr.add(0xE2EBE8), "pointer", ["int16", "pointer"])(evCode, NULL); // EventMissionControl.GetDisplayList
+                                if (freshList && !freshList.isNull()) {
+                                    inst.add(0x20).writePointer(freshList); // EventMissionAssist.missionListAll
+                                    return true;
+                                }
+                            } catch (eSyncEma) {}
+                            return false;
+                        }
+
+                        function refreshActiveStarPassPopup() {
+                            try {
+                                var spaCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "StarPassAssist") ||
+                                             getClass("Assembly-CSharp", "com.dalcomsoft.project.app.ui.assist", "StarPassAssist") ||
+                                             getClass("Assembly-CSharp", "", "StarPassAssist");
+                                if (!spaCls || spaCls.isNull()) return false;
+                                var sf = spaCls.add(0xB8).readPointer();
+                                if (!sf || sf.isNull()) return false;
+                                var inst = sf.readPointer();
+                                if (!inst || inst.isNull()) return false;
+                                var pop = inst.add(0x18).readPointer();
+                                if (!pop || pop.isNull()) return false;
+                                new NativeFunction(baseAddr.add(0xD13BC8), "bool", ["pointer", "pointer", "pointer"])(inst, pop, NULL); // StarPassAssist.OnRefresh
+                                log("[⭐ STARPASS] Live-refreshed active StarPassPopup (Tier Point bar + Premium state)!");
+                                return true;
+                            } catch (eRefPop) {
+                                log("[-] [STARPASS] refreshActiveStarPassPopup warn: " + eRefPop.message);
+                                return false;
+                            }
+                        }
+
+                        function unlockOfflineStarPassPremium() {
+                            var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            var lo = ensureLobbyOfflineState(p);
+                            var sp = lo.starPass;
+                            sp.premium = true;
+                            savePlayerProfile(p);
+                            pendingLobbyBadgeRefresh = true;
+                            try {
+                                var nhU = createOfflineSuccessNetworkHandler();
+                                var spListU = toNativeStarPassStatusList(p);
+                                var dcSpU = Memory.alloc(0x40);
+                                dcSpU.writeByteArray(new Array(0x40).fill(0));
+                                new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpU, nhU, spListU, NULL);
+                            } catch (eRefU) {}
+                            refreshActiveStarPassPopup();
+                            showOfflineToast("Premium Star Pass unlocked for free!", 2.5);
+                            log("[⭐ STARPASS] Premium Pass unlocked FREE offline (tier=" + sp.tier + ", exp=" + sp.experience + ")!");
+                            return p;
+                        }
+                        globalThis.unlockOfflineStarPassPremium = unlockOfflineStarPassPremium;
+
                         function buildStarPassStateWire(profile) {
                             var lo = ensureLobbyOfflineState(profile);
                             var sp = lo.starPass;
@@ -29480,18 +29691,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var win = getKstMonthWindowUtcMs();
                             var trArr = [];
                             var claimed = sp.claimedFreeTiers || [];
+                            var claimedPrem = sp.claimedPremiumTiers || [];
                             for (var t = 1; t <= 60; t++) {
                                 trArr.push({
                                     tier: t,
                                     freePassReward: (claimed.indexOf(t) !== -1),
-                                    premiumPassReward: false
+                                    premiumPassReward: (claimedPrem.indexOf(t) !== -1)
                                 });
                             }
                             return {
                                 starPassID: 0,
                                 tier: parseInt(sp.tier, 10) || 1,
                                 experience: parseInt(sp.experience, 10) || 0,
-                                premium: false,
+                                premium: !!sp.premium,
                                 createdAt: win.startMs,
                                 tierRewards: trArr
                             };
@@ -29517,13 +29729,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         function toNativeStarPassStatusSingle(profile) {
                             try {
-                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
-                                var toObjMI = readGotMetadata(0x30F2420); // JToken.ToObject<StarPassStateInfo>
-                                if (!toObjMI || toObjMI.isNull()) return NULL;
-                                var wire = buildStarPassStateWire(profile);
-                                var jt = jParse(createIl2CppString(JSON.stringify(wire)), NULL);
-                                if (!jt || jt.isNull()) return NULL;
-                                return new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                                var listPtr = toNativeStarPassStatusList(profile);
+                                if (!listPtr || listPtr.isNull()) return NULL;
+                                var size = listPtr.add(0x18).readS32();
+                                var items = listPtr.add(0x10).readPointer();
+                                if (size <= 0 || !items || items.isNull()) return NULL;
+                                return items.add(0x20).readPointer();
                             } catch (eSpS) {
                                 log("[-] [STARPASS] toNativeStarPassStatusSingle error: " + eSpS.message);
                                 return NULL;
@@ -29665,7 +29876,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         function ensureOfflineEtapa2TablesOpened() {
-                            if (offlineEtapa2TablesLoaded) return;
+                            if (offlineEtapa2TablesLoaded) {
+                                try {
+                                    if (typeof globalThis._hydrateEtapa2NativeControlsDirect === "function") {
+                                        globalThis._hydrateEtapa2NativeControlsDirect(loadPlayerProfile() || createDefaultProfile("Orbit"));
+                                    }
+                                } catch (eReh2) {}
+                                return;
+                            }
                             try {
                                 ensureOfflineAttendanceTablesOpened();
                                 try { ensureOfflineGroupControlOpened(); } catch (eEg2) {}
@@ -29802,8 +30020,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         } else if (x.k === "PremiumPassRewardData") {
                                             var pprArr = JSON.parse(raw);
                                             var sp0Ppr = [];
+                                            offlinePremiumPassRewardsByTier = {};
                                             for (var ppi = 0; ppi < pprArr.length; ppi++) {
-                                                if (pprArr[ppi] && pprArr[ppi].starPassID === 0) sp0Ppr.push(pprArr[ppi]);
+                                                var pr = pprArr[ppi];
+                                                if (pr && pr.starPassID === 0) {
+                                                    sp0Ppr.push(pr);
+                                                    offlinePremiumPassRewardsByTier[pr.passTier] = pr;
+                                                }
                                             }
                                             raw = JSON.stringify(sp0Ppr);
                                         } else if (x.k === "PassMissionData") {
@@ -29889,6 +30112,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         var dcE = Memory.alloc(0x40);
                                         dcE.writeByteArray(new Array(0x40).fill(0));
                                         new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcE, nhH, eListPtr, NULL);
+                                        syncActiveEventMissionAssistList();
                                     } catch (eHe) { log("[-] [ETAPA2] Direct EventMission hydrate err: " + eHe.message); }
                                     // 3. Star Pass Free Tier Status -> StarPassControl.IsOpenCheck + <GetStarPassState>b__0 (0xEA6590)
                                     try {
@@ -29937,7 +30161,50 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                         globalThis._ensureOfflineEtapa2TablesOpened = ensureOfflineEtapa2TablesOpened;
 
-                        // Real gameplay progress recorder (called from Song Clear, Card PowerUp, Shop Card Purchase)
+                        function recomputeEventMetaMissions(evProg) {
+                            if (!evProg) return false;
+                            var metaTouched = false;
+                            var setMeta = function (metaCode, subCodes, target) {
+                                var mk = String(metaCode);
+                                if (!evProg[mk]) evProg[mk] = { progress: 0, status: 0 };
+                                if (evProg[mk].status === 2) return;
+                                var done = 0;
+                                for (var i = 0; i < subCodes.length; i++) {
+                                    var s = evProg[String(subCodes[i])];
+                                    if (s && (s.status === 1 || s.status === 2)) done++;
+                                }
+                                var clamped = Math.min(target, done);
+                                var newSt = (clamped >= target) ? 1 : 0;
+                                if (evProg[mk].progress !== clamped || evProg[mk].status !== newSt) {
+                                    evProg[mk].progress = clamped;
+                                    evProg[mk].status = newSt;
+                                    metaTouched = true;
+                                }
+                            };
+                            var rangeArr = function (a, b) { var r = []; for (var x = a; x <= b; x++) r.push(x); return r; };
+                            // Event 1 (Music Play Challenge) meta-missions
+                            setMeta(11, rangeArr(1, 10), 10);
+                            setMeta(23, rangeArr(12, 22), 11);
+                            setMeta(34, rangeArr(24, 33), 10);
+                            setMeta(46, rangeArr(35, 45), 11);
+                            setMeta(55, rangeArr(47, 54), 6);
+                            setMeta(56, rangeArr(1, 55), 55);
+                            // Event 2 (Card Collection Challenge) meta-missions
+                            setMeta(69, rangeArr(58, 68), 11);
+                            setMeta(80, rangeArr(70, 79), 10);
+                            setMeta(91, rangeArr(81, 90), 10);
+                            setMeta(102, rangeArr(92, 101), 10);
+                            setMeta(103, rangeArr(58, 102), 45);
+                            return metaTouched;
+                        }
+
+                        function parseUriIntParam(uri, key) {
+                            if (!uri) return 0;
+                            var m = String(uri).match(new RegExp("[?&]" + key + "=(\\d+)"));
+                            return m ? (parseInt(m[1], 10) || 0) : 0;
+                        }
+
+                        // Real gameplay progress recorder (called from Song Clear, Card PowerUp, Shop Card Purchase, Card Acquired)
                         globalThis.recordOfflineMissionProgress = function (kind, payload) {
                             try {
                                 var p = loadPlayerProfile();
@@ -29951,12 +30218,85 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var touched = false;
 
                                 var bump = function (obj, key, delta, target) {
-                                    if (!obj || !key) return;
+                                    if (!obj || !key || delta <= 0) return;
                                     if (!obj[key]) obj[key] = { progress: 0, status: 0 };
                                     if (obj[key].status === 2) return; // already claimed
-                                    obj[key].progress = Math.min(target, (obj[key].progress || 0) + delta);
-                                    if (obj[key].progress >= target) obj[key].status = 1;
-                                    touched = true;
+                                    var nextP = Math.min(target, (obj[key].progress || 0) + delta);
+                                    if (nextP !== obj[key].progress || (nextP >= target && obj[key].status !== 1)) {
+                                        obj[key].progress = nextP;
+                                        if (obj[key].progress >= target) obj[key].status = 1;
+                                        touched = true;
+                                    }
+                                };
+                                var setAbs = function (obj, key, val, target) {
+                                    if (!obj || !key) return;
+                                    if (!obj[key]) obj[key] = { progress: 0, status: 0 };
+                                    if (obj[key].status === 2) return;
+                                    var nextP = Math.min(target, Math.max(obj[key].progress || 0, val));
+                                    if (nextP !== obj[key].progress || (nextP >= target && obj[key].status !== 1)) {
+                                        obj[key].progress = nextP;
+                                        if (obj[key].progress >= target) obj[key].status = 1;
+                                        touched = true;
+                                    }
+                                };
+
+                                var applyEvent2Cards = function (cardsArr) {
+                                    if (!Array.isArray(cardsArr) || cardsArr.length === 0) return;
+                                    var cddMap = (typeof getCddCardCatalog === "function") ? getCddCardCatalog() : null;
+                                    var ev2GroupOrder = [6001, 5001, 4001, 3001, 2001, 1001, 18001, 19001, 20001, 21001];
+                                    var cardGroupOf = function (c) {
+                                        if (!c) return 0;
+                                        var cid = parseInt(c.cardID || c.code, 10) || 0;
+                                        if (cddMap && cddMap[cid] && cddMap[cid].groupID) return parseInt(cddMap[cid].groupID, 10) || 0;
+                                        if (c.groupID) return parseInt(c.groupID, 10) || 0;
+                                        return 0;
+                                    };
+                                    var totalCnt = cardsArr.length;
+                                    bump(evProg, "58", totalCnt, 300);
+                                    for (var ci = 0; ci < cardsArr.length; ci++) {
+                                        var c = cardsArr[ci];
+                                        if (!c) continue;
+                                        var cg = cardGroupOf(c);
+                                        var cGrade = parseInt(c.grade, 10) || 0;
+                                        var isPr = !!c.isPrism;
+                                        var gIdx = ev2GroupOrder.indexOf(cg);
+                                        if (gIdx !== -1) {
+                                            bump(evProg, String(59 + gIdx), 1, 60);
+                                            if (cGrade >= 3) {
+                                                var sRow = offlineEmdRowsByCode[81 + gIdx];
+                                                bump(evProg, String(81 + gIdx), 1, sRow ? (sRow.value || 3) : 3);
+                                            }
+                                        }
+                                        if (isPr) {
+                                            bump(evProg, "92", 1, 5);
+                                            bump(evProg, "93", 1, 10);
+                                            bump(evProg, "94", 1, 20);
+                                            if (cGrade >= 1) { bump(evProg, "95", 1, 5); bump(evProg, "96", 1, 10); }
+                                            if (cGrade >= 2) { bump(evProg, "97", 1, 3); bump(evProg, "98", 1, 5); }
+                                            if (cGrade >= 3) { bump(evProg, "99", 1, 1); bump(evProg, "100", 1, 3); }
+                                            if (cGrade >= 4) { bump(evProg, "101", 1, 1); }
+                                        }
+                                    }
+                                    // Event 2 Group 2 (codes 70..79): unique cards per group in inventory
+                                    if (Array.isArray(p.inventoryCards) && cddMap) {
+                                        var uniqByGrp = {};
+                                        for (var ii = 0; ii < p.inventoryCards.length; ii++) {
+                                            var ic = p.inventoryCards[ii];
+                                            if (!ic) continue;
+                                            var icid = parseInt(ic.cardID, 10) || 0;
+                                            var ig = (cddMap[icid] && cddMap[icid].groupID) ? parseInt(cddMap[icid].groupID, 10) : 0;
+                                            if (ig > 0) {
+                                                if (!uniqByGrp[ig]) uniqByGrp[ig] = {};
+                                                uniqByGrp[ig][icid] = true;
+                                            }
+                                        }
+                                        for (var ui = 0; ui < ev2GroupOrder.length; ui++) {
+                                            var uGrp = ev2GroupOrder[ui];
+                                            var uCnt = uniqByGrp[uGrp] ? Object.keys(uniqByGrp[uGrp]).length : 0;
+                                            var uRow = offlineEmdRowsByCode[70 + ui];
+                                            if (uCnt > 0) setAbs(evProg, String(70 + ui), uCnt, uRow ? (uRow.value || 10) : 10);
+                                        }
+                                    }
                                 };
 
                                 if (kind === "song_clear") {
@@ -29964,9 +30304,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     var mCode = (payload && payload.musicCode) ? parseInt(payload.musicCode, 10) : 0;
                                     var stars = (payload && payload.stars) ? parseInt(payload.stars, 10) : 0;
                                     var diff = (payload && payload.difficult !== undefined) ? parseInt(payload.difficult, 10) : 0;
-                                    // Daily: code 1 (Song Play I), code 2 (Song Play II)
-                                    if (!ms.dailyGroupCode || gCode === ms.dailyGroupCode || gCode === 0) bump(ms.daily, "1", 1, 1);
-                                    if (!ms.dailyMusicCode || mCode === ms.dailyMusicCode || gCode === ms.dailyGroupCode) bump(ms.daily, "2", 1, 1);
+                                    var goodC = (payload && payload.good !== undefined) ? parseInt(payload.good, 10) : 0;
+                                    var spC = (payload && payload.superPerfect !== undefined) ? parseInt(payload.superPerfect, 10) : 0;
+                                    // Daily: code 1 (Song Play I = daily group), code 2 (Song Play II = exact daily song)
+                                    if (!ms.dailyGroupCode || gCode === ms.dailyGroupCode) bump(ms.daily, "1", 1, 1);
+                                    if (!ms.dailyMusicCode || mCode === ms.dailyMusicCode) bump(ms.daily, "2", 1, 1);
                                     // Weekly: code 11 (20 songs)
                                     bump(ms.weekly, "11", 1, 20);
                                     // Star Pass Daily: +1 (3-star 3x), +2 (clear 5x)
@@ -29978,11 +30320,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (stars >= 3 && diff >= 2) {
                                         [37, 44, 51, 58].forEach(function (c) { bump(sp.missions, String(c), 1, 15); });
                                     }
-                                    // Event 1 (Music Play Challenge): bump matching group missions
+                                    // Event 1 (Music Play Challenge): evaluate exact per-mission condition from emd.json
                                     for (var ei = 0; ei < offlineEmdList.length; ei++) {
                                         var er = offlineEmdList[ei];
-                                        if (er && er.eventCode === 1 && er.value > 0) {
-                                            bump(evProg, String(er.code), 1, er.value);
+                                        if (!er || er.eventCode !== 1 || !er.value || !er.uri) continue;
+                                        var reqGrp = parseUriIntParam(er.uri, "group");
+                                        var reqMus = parseUriIntParam(er.uri, "music");
+                                        var reqDiff = parseUriIntParam(er.uri, "difficult");
+                                        if (er.groupCode === 1 || er.groupCode === 2) {
+                                            if (reqGrp > 0 && gCode === reqGrp && stars >= 3) {
+                                                bump(evProg, String(er.code), 1, er.value);
+                                            }
+                                        } else if (er.groupCode === 3 || er.groupCode === 4) {
+                                            if (reqGrp > 0 && gCode === reqGrp && goodC === 0 && spC >= 200) {
+                                                bump(evProg, String(er.code), 1, er.value);
+                                            }
+                                        } else if (er.groupCode === 5) {
+                                            if (reqMus > 0 && mCode === reqMus && diff === reqDiff) {
+                                                bump(evProg, String(er.code), 1, er.value);
+                                            }
                                         }
                                     }
                                 } else if (kind === "card_powerup") {
@@ -30008,13 +30364,18 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (srCount > 0) {
                                         [39, 46, 53, 60].forEach(function (c) { bump(sp.missions, String(c), srCount, 10); });
                                     }
-                                    for (var ci2 = 0; ci2 < offlineEmdList.length; ci2++) {
-                                        var cr = offlineEmdList[ci2];
-                                        if (cr && cr.eventCode === 2 && cr.value > 0) {
-                                            bump(evProg, String(cr.code), count, cr.value);
-                                        }
+                                    if (payload && Array.isArray(payload.cards) && payload.cards.length > 0) {
+                                        applyEvent2Cards(payload.cards);
+                                    } else {
+                                        bump(evProg, "58", count, 300);
+                                    }
+                                } else if (kind === "card_acquired") {
+                                    if (payload && Array.isArray(payload.cards) && payload.cards.length > 0) {
+                                        applyEvent2Cards(payload.cards);
                                     }
                                 }
+
+                                if (recomputeEventMetaMissions(evProg)) touched = true;
 
                                 if (touched) {
                                     savePlayerProfile(p);
@@ -30192,11 +30553,27 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     }
                                 }
 
+                                recomputeEventMetaMissions(lo.eventMissions.progress);
                                 savePlayerProfile(p);
                                 try { refreshTopViewAll(); } catch (eRtM) {}
                                 pendingLobbyBadgeRefresh = true;
                                 var pList = toNativeRecentProvideList(entries);
                                 var nh = createOfflineSuccessNetworkHandler();
+                                // Re-hydrate native MissionControl / EventMissionControl so meta-missions update live in UI!
+                                try {
+                                    if (pid >= 1000 && pid < 3000) {
+                                        var mListUpd = toNativeMissionInfoList(buildDailyWeeklyMissionWire(p));
+                                        var dcMu = Memory.alloc(0x40);
+                                        dcMu.writeByteArray(new Array(0x40).fill(0));
+                                        new NativeFunction(baseAddr.add(0xF01B80), "void", ["pointer", "pointer", "pointer", "pointer"])(dcMu, nh, mListUpd, NULL);
+                                    } else if (pid >= 3000 && pid < 4000) {
+                                        var eListUpd = toNativeMissionInfoList(buildEventMissionWire(p));
+                                        var dcEu = Memory.alloc(0x40);
+                                        dcEu.writeByteArray(new Array(0x40).fill(0));
+                                        new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcEu, nh, eListUpd, NULL);
+                                        syncActiveEventMissionAssistList();
+                                    }
+                                } catch (eRehM) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
                                 return nh;
                             } catch (eGmr) {
@@ -30275,6 +30652,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpmRef, nh, spMListNow, NULL);
                                 } catch (eRefSp) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eSpMr) {
                                 log("[-] [STARPASS] getMissionReward error: " + eSpMr.message);
@@ -30282,7 +30660,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int64", "pointer"])));
 
-                        // 2h. Command.StarPass.getTierReward (0xD11D94) -> Free Tier single reward claim (0 cost!)
+                        // 2h. Command.StarPass.getTierReward (0xD11D94) -> Free & Premium Tier single reward claim!
                         Interceptor.replace(baseAddr.add(0xD11D94), keepCb(new NativeCallback(function (cbPtr, starpassId, tier, isPremium, methodInfo) {
                             try {
                                 var tNum = parseInt(tier, 10) || 1;
@@ -30293,12 +30671,21 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var entries = [];
 
                                 if (prem) {
-                                    showOfflineToast("Free Tier Star Pass is active offline!", 2.0);
-                                    var nhPrem = createOfflineSuccessNetworkHandler();
-                                    safeInvokeDelegate2(cbPtr, "pointer", nhPrem, "pointer", NULL);
-                                    return nhPrem;
-                                }
-                                if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedFreeTiers.indexOf(tNum) === -1) {
+                                    if (!sp.premium) {
+                                        showOfflineToast("Tap Premium Pass Purchase to unlock Premium rewards for free!", 2.5);
+                                        var nhLock = createOfflineSuccessNetworkHandler();
+                                        safeInvokeDelegate2(cbPtr, "pointer", nhLock, "pointer", NULL);
+                                        return nhLock;
+                                    }
+                                    if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedPremiumTiers.indexOf(tNum) === -1) {
+                                        var pRew = grantStarPassPremiumTierReward(p, tNum);
+                                        if (pRew) entries.push(pRew);
+                                        sp.claimedPremiumTiers.push(tNum);
+                                        savePlayerProfile(p);
+                                        try { refreshTopViewAll(); } catch (eRtSpP) {}
+                                        log("[⭐ STARPASS] Claimed Premium Tier #" + tNum + " reward! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
+                                    }
+                                } else if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedFreeTiers.indexOf(tNum) === -1) {
                                     var rew = grantStarPassFreeTierReward(p, tNum);
                                     if (rew) entries.push(rew);
                                     sp.claimedFreeTiers.push(tNum);
@@ -30316,6 +30703,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpT, nh, spListT, NULL);
                                 } catch (eRefSpT) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eSpTr) {
                                 log("[-] [STARPASS] getTierReward error: " + eSpTr.message);
@@ -30323,7 +30711,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int32", "int32", "bool", "pointer"])));
 
-                        // 2i. Command.StarPass.getTierRewardAll (0xD120DC) -> Claim ALL unlocked Free Tier rewards!
+                        // 2i. Command.StarPass.getTierRewardAll (0xD120DC) -> Claim ALL unlocked Free (+ Premium if unlocked) rewards!
                         Interceptor.replace(baseAddr.add(0xD120DC), keepCb(new NativeCallback(function (cbPtr, starpassId, methodInfo) {
                             try {
                                 var p = loadPlayerProfile() || createDefaultProfile("Orbit");
@@ -30332,17 +30720,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var maxT = parseInt(sp.tier, 10) || 1;
                                 var entries = [];
                                 for (var t = 1; t <= maxT; t++) {
-                                    if (sp.claimedFreeTiers.indexOf(t) !== -1) continue;
-                                    var rew = grantStarPassFreeTierReward(p, t);
-                                    if (rew) {
-                                        entries.push(rew);
-                                        sp.claimedFreeTiers.push(t);
+                                    if (sp.claimedFreeTiers.indexOf(t) === -1) {
+                                        var rew = grantStarPassFreeTierReward(p, t);
+                                        if (rew) {
+                                            entries.push(rew);
+                                            sp.claimedFreeTiers.push(t);
+                                        }
+                                    }
+                                    if (sp.premium && sp.claimedPremiumTiers.indexOf(t) === -1) {
+                                        var pRewAll = grantStarPassPremiumTierReward(p, t);
+                                        if (pRewAll) {
+                                            entries.push(pRewAll);
+                                            sp.claimedPremiumTiers.push(t);
+                                        }
                                     }
                                 }
                                 savePlayerProfile(p);
                                 try { refreshTopViewAll(); } catch (eRtSpAll) {}
                                 pendingLobbyBadgeRefresh = true;
-                                log("[⭐ STARPASS] Claimed ALL " + entries.length + " unlocked Free Tier rewards! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
+                                log("[⭐ STARPASS] Claimed ALL " + entries.length + " unlocked Star Pass rewards (premium=" + !!sp.premium + ")! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
                                 var pList = toNativeRecentProvideList(entries);
                                 var nh = createOfflineSuccessNetworkHandler();
                                 try {
@@ -30352,6 +30748,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpA, nh, spListA, NULL);
                                 } catch (eRefSpA) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eSpTra) {
                                 log("[-] [STARPASS] getTierRewardAll error: " + eSpTra.message);
@@ -30359,7 +30756,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int32", "pointer"])));
 
-                        // 2j. Command.StarPass.buyTier (0xD1135C) -> Optional offline Diamond Tier skip
+                        // 2j. Command.StarPass.buyTier (0xD1135C) -> Offline Diamond Tier skip with instant UI refresh
                         Interceptor.replace(baseAddr.add(0xD1135C), keepCb(new NativeCallback(function (cbPtr, spCode, targetTier, methodInfo) {
                             try {
                                 var p = loadPlayerProfile() || createDefaultProfile("Orbit");
@@ -30385,7 +30782,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 pendingLobbyBadgeRefresh = true;
                                 var stPtr = toNativeStarPassStatusSingle(p);
                                 var nh = createOfflineSuccessNetworkHandler();
+                                try {
+                                    var spListB = toNativeStarPassStatusList(p);
+                                    var dcSpB = Memory.alloc(0x40);
+                                    dcSpB.writeByteArray(new Array(0x40).fill(0));
+                                    new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpB, nh, spListB, NULL);
+                                } catch (eRefSpB) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", stPtr);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eBt) {
                                 log("[-] [STARPASS] buyTier error: " + eBt.message);
@@ -30393,11 +30797,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int32", "int16", "pointer"])));
 
-                        // 2k. StarPassControl.buyStarPass_IAP (0xD194AC) -> Free Tier offline guard (no Google Play Billing hang!)
+                        // 2k. StarPassControl.buyStarPass_IAP (0xD194AC) -> FREE offline Premium Pass unlock!
                         Interceptor.replace(baseAddr.add(0xD194AC), keepCb(new NativeCallback(function (cbPtr, storeData, methodInfo) {
-                            log("[⭐ STARPASS] buyStarPass_IAP intercepted -> Free Tier is active offline (no real-money IAP)!");
-                            showOfflineToast("Star Pass Free Tier is active in offline mode — earn Pass XP for free!", 2.5);
-                            safeInvokeActionInt(cbPtr, -1);
+                            log("[⭐ STARPASS] buyStarPass_IAP -> unlocking Premium Star Pass for FREE offline!");
+                            try { unlockOfflineStarPassPremium(); } catch (eBuyPrem) { log("[-] [STARPASS] unlock err: " + eBuyPrem.message); }
+                            safeInvokeActionInt(cbPtr, 1000);
+                            refreshActiveStarPassPopup();
                         }, "void", ["pointer", "pointer", "pointer"])));
 
                         // 2l. LobbyScene entry hooks for Mission, EVENT, and StarPass reset
@@ -33957,11 +34362,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             log("[🚀 MAIN THREAD DISPATCH] Executing '" + cmd + "' on active Scene: " + thisPtr);
                             executeSceneCommand(cmd, thisPtr);
                         }
-                        if (globalSceneId === 3 && globalThis.tickOfflineLobbyMainThread) {
+                        if (globalSceneId >= 3) {
                             var nowTickMs = Date.now();
                             if (nowTickMs - lastLobbyHeartbeatMs >= 1000) {
                                 lastLobbyHeartbeatMs = nowTickMs;
-                                try { globalThis.tickOfflineLobbyMainThread(nowTickMs); } catch (eLt) {}
+                                if (globalSceneId === 3 && globalThis.tickOfflineLobbyMainThread) {
+                                    try { globalThis.tickOfflineLobbyMainThread(nowTickMs); } catch (eLt) {}
+                                } else if (globalThis.tickOfflinePlaytime) {
+                                    try { globalThis.tickOfflinePlaytime(nowTickMs); } catch (ePtS) {}
+                                }
                             }
                         }
                         try {

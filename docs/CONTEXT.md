@@ -6152,3 +6152,32 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
   - **Job `build-dev-debug`:** JDK 17 + Android SDK + Gradle 8.7 (`gradle/actions/setup-gradle@v4`) + generación de `~/.android/debug.keystore` efímero con `keytool` + `:app:assembleDevDebug` + `apksigner verify` + artefacto `app-dev-debug.apk`.
 * **[`.github/workflows/release-standalone.yml`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.github/workflows/release-standalone.yml)** (`workflow_dispatch` y tags `v*`):
   - Corre `integrity-checks`, genera `standalone_files.zip` con `python3 tools/deploy/build_standalone_assets.py`, compila `:app:assembleStandaloneRelease`, verifica firma con `apksigner verify`, calcula SHA-256 y publica `app-standalone-release.apk` como artefacto (y como release asset si se dispara desde un tag `v*`).
+
+---
+
+### ✅ CHECKPOINT 66 — Misiones Diarias/Semanales/Eventos, Star Pass (`Tier Point` + Premium Pass Gratis), Play Time Real y Fechas KST Dinámicas en Special Attendance (2026-12-18)
+
+#### 1. Misiones Diarias, Semanales y de Eventos (`app/src/main/assets/libscript.js`)
+* **Condiciones reales:** `Daily code=2` restringida a la canción/grupo del día (`dailyMusicCode`/`dailyGroupCode`), `Event 1` (`eventCode=1`) y `Event 2` (`eventCode=2`) actualizados con sus condiciones reales de canciones, estrellas, grupos, compras (`card_buy`) y power-ups (`card_powerup`).
+* **Mapeo de recompensas:** `mapIconCodeToReward` extendido a todos los códigos oficiales de monedas, auriculares, grados de carta y packs.
+* **Meta-misiones y re-hidratación en caliente:** `recomputeEventMetaMissions` + re-hidratación inmediata de `MissionControl`, `EventMissionControl` y `StarPassControl` dentro de `ensureOfflineEtapa2TablesOpened()` cuando las tablas ya están abiertas (evitando progreso obsoleto en pantalla tras jugar o comprar sobres sin reiniciar).
+* **Fix de refresco visual en `EventMissionAssist` (`syncActiveEventMissionAssistList`):** al re-hidratar `EventMissionControl` (`0xC98DE8`), se actualiza `EventMissionAssist.Instance.missionListAll` (`+0x20`) con `EventMissionControl.GetDisplayList(eventCode)` (`0xE2EBE8`), asegurando que al cerrar `Custom/Popup_Reward` o `Custom/Popup_Card_Get` la fila recién canjeada pase de inmediato a **gris con `✓`** (bloqueando re-canjes) y se refresquen meta-misiones y badges `N`. También se completó `mapIconCodeToReward` con los íconos `226`/`227`/`232`/`233` de `emd.json`.
+
+#### 2. Star Pass — Barra `Tier Point` y Desbloqueo Gratuito de Premium Pass
+* **Barra `Tier Point`:** `recomputeStarPassTierFromExp(sp)` recalcula tier/XP desde `fpr.json` y `refreshActiveStarPassPopup()` refresca la barra y los badges en vivo tras reclamar misiones o comprar tiers.
+* **Fix detectado en QA (`toNativeStarPassStatusSingle`):** reemplazado el parseo erróneo de objeto JSON `{...}` con `JArray.Parse` (`0x1BD5BCC`, que lanzaba `Newtonsoft.Json.JsonReaderException` en `Command.StarPass.buyTier`) reutilizando el elemento `[0]` de `toNativeStarPassStatusList(profile)` — restaurando la animación nativa **`Tier Up!`**.
+* **Premium Pass Purchase gratis:** `StoreControl.BuyStarPassIAP` (`0xB83F78`) y `StarPassControl.buyStarPass_IAP` (`0xD194AC`) interceptados 100% offline para desbloquear gratis `starPass.premium = true` (persistido en `player_profile.json`), habilitando todas las recompensas de `ppr.json` (incluyendo cartas `'Pale Blue Dot'` Normal/Prism y Tier 60) y `Receive All` sin Google Play Billing.
+
+#### 3. Play Time Event (`Hours played today`) y Fechas KST Dinámicas (`Special Attendance Gift!`)
+* **Play Time Event:** neutralizados los valores obsoletos de `CumulTimePref` (`0x113FC10`/`0x113FD90`/`0x113FE94`); `tickOfflinePlaytime()` acumula segundos reales del día KST actual en todas las escenas activas (`globalSceneId >= 3`) con sincronización continua a `PlaytimeAttendanceControl` (`0x113F008`) y reset automático a medianoche KST.
+* **Fechas dinámicas KST:** `getKstMonthWindowUtcMs()` + reemplazo acotado en `LocaleControl` para que `Special Attendance Gift!`, `Star Pass` y `LOONA Music Play Challenge` muestren el mes KST vigente (p. ej. `Dec 1 (Tue) ~ Dec 31 (Thu) KST`) en vez de fechas obsoletas de octubre de `lcd.json`.
+
+#### 4. Verificación (`PASS ✅`)
+* `node --check app/src/main/assets/libscript.js` y `cmp -s` contra `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so` → **PASS**.
+* `:app:assembleDevDebug` + `apksigner verify` → **PASS**.
+* **QA en vivo en `emulator-5554`:**
+  - **Special Attendance Gift!:** `Event Period Dec 1 (Tue) ~ Dec 31 (Thu) KST` + countdown `13:01:41:21`.
+  - **Play Time Event:** `cumulativeSec` avanzó exacto `7593s → 7655s` en `62s` (`127 : 38` en `Hours played today`).
+  - **Daily / Weekly / Event Missions:** `card_buy` actualizó `daily[4]`, `weekly[13]` y `sp[23]`; canje de Daily `code=4` (`Daily Mission Clear 1/4 → 2/4`), Weekly `code=13` (`Weekly Mission Clear 0/4 → 1/4`) y Event `code=1` (`+2,500 RP`, `status=2`) verificados visualmente y en `player_profile.json`.
+  - **Star Pass:** `Premium Pass Purchase` desbloqueó gratis (`Pass Purchased!`), reclamo individual de `HeeJin 'Pale Blue Dot' A Grade Card`, `Purchase Tier` (`Tier 5 → 6` con animación nativa `Tier Up!`), `Receive All` (`9` recompensas Free + Premium, `+13,000 RP` + cartas, 0 duplicados tras reinicio frío) y reclamo de Pass Mission `code=23` (`+50 XP` → barra **`Tier Point 50 / 70`** rellena en vivo).
+  - **Nota menor de `/ponytail-review`:** al reclamar una Pass Mission (`Command.StarPass.getMissionReward`), el juego muestra brevemente un popup `NOTICE` (`"The event period has already ended."`) antes de aplicar correctamente `+50 XP` y actualizar la barra `Tier Point 50 / 70`; queda identificado para pulir si se desea eliminar ese diálogo.
