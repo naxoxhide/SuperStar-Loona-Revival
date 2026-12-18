@@ -1,0 +1,159 @@
+name: CI — Offline Engine & Dev APK
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integrity-checks:
+    name: Frida Script, Catalogs & Python Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate libscript.js syntax
+        run: node --check app/src/main/assets/libscript.js
+
+      - name: Verify libscript.js == libscript.so (arm64-v8a & armeabi-v7a)
+        run: |
+          cmp -s app/src/main/assets/libscript.js app/src/main/lib/arm64-v8a/libscript.so || {
+            echo "::error::arm64-v8a/libscript.so is out of sync with app/src/main/assets/libscript.js"
+            exit 1
+          }
+          cmp -s app/src/main/assets/libscript.js app/src/main/lib/armeabi-v7a/libscript.so || {
+            echo "::error::armeabi-v7a/libscript.so is out of sync with app/src/main/assets/libscript.js"
+            exit 1
+          }
+          echo "Both libscript.so binaries match app/src/main/assets/libscript.js byte-for-byte."
+
+      - name: Validate JSON configs and game catalogs
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, sys
+
+          targets = [
+              "app/src/main/assets/player_profile.json",
+              "app/src/main/lib/arm64-v8a/libfrida-gadget.config.so",
+              "app/src/main/lib/armeabi-v7a/libfrida-gadget.config.so",
+          ]
+          targets.extend(sorted(glob.glob("app/src/files/asiudgasg/sdisgkdc/*.json")))
+          targets.extend(sorted(glob.glob("data/**/*.json", recursive=True)))
+
+          checked = 0
+          errors = []
+          for path in targets:
+              if not os.path.isfile(path):
+                  continue
+              try:
+                  with open(path, "r", encoding="utf-8-sig") as fh:
+                      json.load(fh)
+                  checked += 1
+              except Exception as exc:
+                  errors.append(f"{path}: {exc}")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+          print(f"Validated {checked} JSON files successfully.")
+          PY
+
+      - name: Validate Python tooling syntax
+        run: |
+          python3 - <<'PY'
+          import glob, py_compile, sys
+
+          scripts = sorted(glob.glob("tools/**/*.py", recursive=True))
+          for script in scripts:
+              py_compile.compile(script, doraise=True)
+          print(f"Compiled {len(scripts)} Python scripts cleanly.")
+          PY
+
+      - name: Check repository hygiene (no keystores or local.properties)
+        run: |
+          FORBIDDEN=$(git ls-files '*.keystore' '*.jks' 'local.properties')
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Forbidden tracked files found:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "Repository hygiene check passed."
+
+  build-dev-debug:
+    name: Build & Verify Dev Debug APK
+    runs-on: ubuntu-latest
+    needs: integrity-checks
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Ensure debug keystore exists
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Assemble devDebug APK
+        run: gradle :app:assembleDevDebug --no-daemon
+
+      - name: Verify APK signature
+        run: |
+          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          ls -lh app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          sha256sum app/build/outputs/apk/dev/debug/app-dev-debug.apk
+
+      - name: Upload devDebug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-dev-debug
+          path: app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          retention-days: 7

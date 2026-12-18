@@ -6125,3 +6125,30 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Compilación y Firma Verificadas (`PASS ✅`):**
   - `app-dev-debug.apk` (**161 MB**, `SHA-256: 7fc079f21ad00da86afe4997b322e96f45e8fa95807a0912f256ebd8fc7a5811`): compilado con `:app:assembleDevDebug`, firma v2 verificada con `apksigner verify`, instalado en `emulator-5554` y verificado sin override externo (`/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/libscript.js` eliminado).
   - `app-standalone-release.apk` (**887 MB**, `standalone_files.zip`: 740.01 MB, **8,764 archivos activos**, `digest=8ce2485b6e1c57d0`, `SHA-256: 6558b1134cf8c1cd6b2e4ff2b2dc74e7a0ad230cff8dbcae47aa2559e8eb9a99`): empaquetado con `tools/deploy/build_standalone_assets.py`, compilado con `:app:assembleStandaloneRelease` y verificado con `apksigner verify` (APK Signature Scheme v2).
+
+---
+
+### ✅ CHECKPOINT 65 — Rama `feat/attendance_challenges`, Integración Obligatoria de Ponytail y Pipeline CI/CD en GitHub Actions (2026-12-18)
+
+#### 1. Sincronización Git y Cambio a `feat/attendance_challenges`
+* `feat/shop` fue mergeada a `main` (`25aa39ce`, PR #2) y eliminada en remoto.
+* Validación local vs remoto (`git fetch --prune origin` + `git diff --stat HEAD origin/main` = 0 diferencias) y cambio limpio a `feat/attendance_challenges` rastreando `origin/feat/attendance_challenges`.
+
+#### 2. Integración de Ponytail (`DietrichGebert/ponytail`) — Uso Obligatorio en Cada Ejecución de Código
+* Skills instaladas en `.devin/skills/` y referenciadas como regla obligatoria #7 en [`.agents/AGENTS.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.agents/AGENTS.md):
+  - [`.devin/skills/ponytail/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail/SKILL.md) — **Regla principal (`/ponytail full` por defecto):** antes de escribir código, leer el flujo completo y todos los callers; aplicar el cambio mínimo completo reutilizando helpers ya presentes en `libscript.js` (ej. `getMsdSongCatalog`, `createProvideListForRp`, `savePlayerProfile`, `syncAccountOwnedCards`), sin sobreingeniería y sin sacrificar validaciones, guardas de `player_profile.json` ni escudos IL2CPP.
+  - [`.devin/skills/ponytail-review/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail-review/SKILL.md) — **`/ponytail-review [uncommitted|staged|branch]`:** revisión obligatoria previa a commits/PRs sustanciales para detectar bugs de borde, callers rotos fuera del diff, riesgo de pérdida de datos y código muerto/duplicado.
+  - [`.devin/skills/ponytail-audit/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail-audit/SKILL.md) — **`/ponytail-audit`:** auditoría rankeada por prioridad de subsistemas completos (`libscript.js`, `tools/`).
+  - [`.devin/skills/ponytail-debt/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail-debt/SKILL.md) — **`/ponytail-debt`:** inventario automático de deuda técnica documentada con comentarios `// shortcut: <límite>, <disparador>` o `# shortcut:`.
+
+#### 3. GitHub Actions CI/CD (`.github/workflows/`)
+* **[`.github/workflows/ci.yml`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.github/workflows/ci.yml)** (en cada `push` a `main` / `feat/**` y `pull_request` hacia `main`):
+  - **Job `integrity-checks`:**
+    1. `node --check app/src/main/assets/libscript.js`.
+    2. Sincronía byte-a-byte entre `app/src/main/assets/libscript.js` y `app/src/main/lib/{arm64-v8a,armeabi-v7a}/libscript.so`.
+    3. Validación JSON de `player_profile.json`, `libfrida-gadget.config.so` (`arm64-v8a` / `armeabi-v7a`) y catálogos JSON (`app/src/files/asiudgasg/sdisgkdc/*.json`, `data/**/*.json`).
+    4. `python3 -m py_compile` sobre todos los scripts `tools/**/*.py`.
+    5. Guard de higiene/seguridad (bloquea `*.keystore`, `*.jks`, `local.properties` rastreados).
+  - **Job `build-dev-debug`:** JDK 17 + Android SDK + Gradle 8.7 (`gradle/actions/setup-gradle@v4`) + generación de `~/.android/debug.keystore` efímero con `keytool` + `:app:assembleDevDebug` + `apksigner verify` + artefacto `app-dev-debug.apk`.
+* **[`.github/workflows/release-standalone.yml`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.github/workflows/release-standalone.yml)** (`workflow_dispatch` y tags `v*`):
+  - Corre `integrity-checks`, genera `standalone_files.zip` con `python3 tools/deploy/build_standalone_assets.py`, compila `:app:assembleStandaloneRelease`, verifica firma con `apksigner verify`, calcula SHA-256 y publica `app-standalone-release.apk` como artefacto (y como release asset si se dispara desde un tag `v*`).
