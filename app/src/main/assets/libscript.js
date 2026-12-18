@@ -48,12 +48,293 @@ var globalPlayerObj = null;
 var isCardBookDetailOpen = false;
 var activeClosingPopupClass = null;
 var il2cppInitialized = false;
+var nativeStabilityShieldsInstalled = false;
+var _pinnedDisplayClassZero = null;
+var _pinnedDisplayClassPlaytime = null;
+
+function getSafeDisplayClassDummy(playtimeCode) {
+    if (playtimeCode) {
+        if (!_pinnedDisplayClassPlaytime) {
+            _pinnedDisplayClassPlaytime = Memory.alloc(0x40);
+            _pinnedDisplayClassPlaytime.writeByteArray(new Array(0x40).fill(0));
+        }
+        _pinnedDisplayClassPlaytime.add(0x20).writeS16(playtimeCode);
+        return _pinnedDisplayClassPlaytime;
+    }
+    if (!_pinnedDisplayClassZero) {
+        _pinnedDisplayClassZero = Memory.alloc(0x40);
+        _pinnedDisplayClassZero.writeByteArray(new Array(0x40).fill(0));
+    }
+    return _pinnedDisplayClassZero;
+}
+
+function patchArm64Bytes(addr, byteArr) {
+    Memory.patchCode(addr, byteArr.length, function (code) {
+        code.writeByteArray(byteArr);
+    });
+}
+
+function patchArm64U32s(addr, words) {
+    Memory.patchCode(addr, words.length * 4, function (code) {
+        for (var i = 0; i < words.length; i++) {
+            code.add(i * 4).writeU32(words[i]);
+        }
+    });
+}
+
+function installNativeStabilityShields(baseAddr) {
+    if (nativeStabilityShieldsInstalled || !baseAddr || Process.arch !== "arm64") return;
+    nativeStabilityShieldsInstalled = true;
+
+    // 1. Boehm GC Mark Procedure Shield (0xA28D38 -> 0xF288B0)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF288B0), [
+            0xea, 0x02, 0x40, 0xf9, // 0xF288B0: ldr x10, [x23]
+            0x2a, 0x01, 0x00, 0xb4, // 0xF288B4: cbz x10, #0xf288d8
+            0x4b, 0xdd, 0x40, 0x92, // 0xF288B8: and x11, x10, #0x00ffffffffffffff
+            0x6b, 0xfd, 0x64, 0xd3, // 0xF288BC: lsr x11, x11, #36
+            0xcb, 0x00, 0x00, 0xb4, // 0xF288C0: cbz x11, #0xf288d8
+            0x8b, 0x01, 0x80, 0x92, // 0xF288C4: mov x11, #-0xd
+            0x68, 0x01, 0x08, 0xcb, // 0xF288C8: sub x8, x11, x8
+            0x48, 0x01, 0x08, 0x8b, // 0xF288CC: add x8, x10, x8
+            0x08, 0x01, 0x40, 0xf9, // 0xF288D0: ldr x8, [x8]
+            0x1f, 0x01, 0xec, 0x17, // 0xF288D4: b #0xa28d50
+            0xe6, 0x00, 0xec, 0x17  // 0xF288D8: b #0xa28c70
+        ]);
+        patchArm64Bytes(baseAddr.add(0xA28D38), [
+            0xde, 0xfe, 0x13, 0x14, // 0xA28D38: b #0xf288b0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5
+        ]);
+        log("[🛡️ BOEHM GC SHIELD] Installed early with Memory.patchCode (0xA28D38 -> 0xF288B0)");
+    } catch (eGcs) {
+        log("[-] Error installing Boehm GC shield: " + eGcs.message);
+    }
+
+    // 2. IL2CPP Liveness Check Shield (0x9F8DCC -> 0xF288E0)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF288E0), [
+            0x80, 0x02, 0x00, 0xb4, // 0xF288E0: cbz x0, #0xf28930
+            0x1f, 0x08, 0x40, 0xf2, // 0xF288E4: tst x0, #7
+            0x41, 0x02, 0x00, 0x54, // 0xF288E8: b.ne #0xf28930
+            0x10, 0xfc, 0x70, 0xd3, // 0xF288EC: lsr x16, x0, #48
+            0x10, 0x02, 0x00, 0xb5, // 0xF288F0: cbnz x16, #0xf28930
+            0x10, 0xfc, 0x5c, 0xd3, // 0xF288F4: lsr x16, x0, #28
+            0xd0, 0x01, 0x00, 0xb4, // 0xF288F8: cbz x16, #0xf28930
+            0x08, 0x00, 0x40, 0xf9, // 0xF288FC: ldr x8, [x0]
+            0xf3, 0x03, 0x00, 0xaa, // 0xF28900: mov x19, x0
+            0x68, 0x01, 0x00, 0x37, // 0xF28904: tbnz w8, #0, #0xf28930
+            0x1f, 0x09, 0x40, 0xf2, // 0xF28908: tst x8, #7
+            0x21, 0x01, 0x00, 0x54, // 0xF2890C: b.ne #0xf28930
+            0x10, 0xdd, 0x60, 0xd3, // 0xF28910: ubfx x16, x8, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF28914: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF28918: cmp x16, #0x70
+            0xa2, 0x00, 0x00, 0x54, // 0xF2891C: b.hs #0xf28930
+            0x30, 0x41, 0xeb, 0x17, // 0xF28920: b #0x9f8de0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x56, 0x41, 0xeb, 0x17  // 0xF28930: b #0x9f8e88
+        ]);
+        patchArm64Bytes(baseAddr.add(0x9F8DCC), [
+            0xc5, 0xbe, 0x14, 0x14, // 0x9F8DCC: b #0xf288e0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5
+        ]);
+        log("[🛡️ LIVENESS GC SHIELD] Installed early with Memory.patchCode (0x9F8DCC -> 0xF288E0)");
+    } catch (eLiv) {
+        log("[-] Error installing Liveness GC shield: " + eLiv.message);
+    }
+
+    // 3. IL2CPP Array Liveness Check Shield (0x9F8A18 -> 0xF28940) + TypeHierarchy NULL Guard (0x9F8A34 -> 0xD62100)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF28940), [
+            0xc9, 0x02, 0x00, 0xb4, // 0xF28940: cbz x9, #0xf28998
+            0x3f, 0x09, 0x40, 0xf2, // 0xF28944: tst x9, #7
+            0x81, 0x02, 0x00, 0x54, // 0xF28948: b.ne #0xf28998
+            0x30, 0xfd, 0x70, 0xd3, // 0xF2894C: lsr x16, x9, #48
+            0x50, 0x02, 0x00, 0xb5, // 0xF28950: cbnz x16, #0xf28998
+            0x30, 0xfd, 0x5c, 0xd3, // 0xF28954: lsr x16, x9, #28
+            0x10, 0x02, 0x00, 0xb4, // 0xF28958: cbz x16, #0xf28998
+            0xca, 0x01, 0x00, 0xb4, // 0xF2895C: cbz x10, #0xf28994
+            0x2b, 0x01, 0x40, 0xf9, // 0xF28960: ldr x11, [x9]
+            0x6b, 0xf9, 0x7f, 0x92, // 0xF28964: and x11, x11, #-2
+            0x8b, 0x01, 0x00, 0xb4, // 0xF28968: cbz x11, #0xf28998
+            0x7f, 0x09, 0x40, 0xf2, // 0xF2896C: tst x11, #7
+            0x41, 0x01, 0x00, 0x54, // 0xF28970: b.ne #0xf28998
+            0x70, 0xdd, 0x60, 0xd3, // 0xF28974: ubfx x16, x11, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF28978: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF2897C: cmp x16, #0x70
+            0xc2, 0x00, 0x00, 0x54, // 0xF28980: b.hs #0xf28998
+            0x27, 0x40, 0xeb, 0x17, // 0xF28984: b #0x9f8a20
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x2d, 0x40, 0xeb, 0x17, // 0xF28994: b #0x9f8a48
+            0x36, 0x40, 0xeb, 0x17  // 0xF28998: b #0x9f8a70
+        ]);
+        patchArm64Bytes(baseAddr.add(0x9F8A18), [
+            0xca, 0xbf, 0x14, 0x14, // 0x9F8A18: b #0xf28940
+            0x1f, 0x20, 0x03, 0xd5  // 0x9F8A1C: nop
+        ]);
+        // Guard klass->typeHierarchy ([x11, #0xc8]) at 0x9F8A34 (fixes SIGSEGV at 0x9F8A3C fault addr 0x8)
+        patchArm64U32s(baseAddr.add(0xD62100), [
+            0xF940656B, // 0xD62100: ldr x11, [x11, #0xc8]
+            0xB400018B, // 0xD62104: cbz x11, #0xD62134
+            0xF240097F, // 0xD62108: tst x11, #7
+            0x54000141, // 0xD6210C: b.ne #0xD62134
+            0xD360DD70, // 0xD62110: ubfx x16, x11, #32, #24
+            0xD1004210, // 0xD62114: sub x16, x16, #0x10
+            0xF101C21F, // 0xD62118: cmp x16, #0x70
+            0x540000C2, // 0xD6211C: b.hs #0xD62134
+            0x8B0C0D6B, // 0xD62120: add x11, x11, x12, lsl #3
+            0xF85F816B, // 0xD62124: ldur x11, [x11, #-0x8]
+            0x17F25A46, // 0xD62128: b #0x9F8A40
+            0xD503201F, // 0xD6212C: nop
+            0xD503201F, // 0xD62130: nop
+            0x17F25A4F  // 0xD62134: b #0x9F8A70
+        ]);
+        patchArm64U32s(baseAddr.add(0x9F8A34), [
+            0x140DA5B3, // 0x9F8A34: b #0xD62100
+            0xD503201F, // 0x9F8A38: nop
+            0xD503201F  // 0x9F8A3C: nop
+        ]);
+        log("[🛡️ ARRAY LIVENESS GC SHIELD] Installed early with Memory.patchCode + typeHierarchy guard (0x9F8A34 -> 0xD62100)");
+    } catch (eArrLiv) {
+        log("[-] Error installing Array Liveness GC shield: " + eArrLiv.message);
+    }
+
+    // 4. IL2CPP Liveness TypeHierarchy GC Shield (0x9F8E04 -> 0xF289A0)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF289A0), [
+            0x08, 0x65, 0x40, 0xf9, // 0xF289A0: ldr x8, [x8, #0xc8]
+            0xa8, 0x02, 0x00, 0xb4, // 0xF289A4: cbz x8, #0xf289f8
+            0x1f, 0x09, 0x40, 0xf2, // 0xF289A8: tst x8, #7
+            0x61, 0x02, 0x00, 0x54, // 0xF289AC: b.ne #0xf289f8
+            0x10, 0xdd, 0x60, 0xd3, // 0xF289B0: ubfx x16, x8, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF289B4: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF289B8: cmp x16, #0x70
+            0xe2, 0x01, 0x00, 0x54, // 0xF289BC: b.hs #0xf289f8
+            0x08, 0x0d, 0x2a, 0x8b, // 0xF289C0: add x8, x8, w10, uxtb #3
+            0x08, 0x21, 0x00, 0xd1, // 0xF289C4: sub x8, x8, #8
+            0x1f, 0x09, 0x40, 0xf2, // 0xF289C8: tst x8, #7
+            0x61, 0x01, 0x00, 0x54, // 0xF289CC: b.ne #0xf289f8
+            0x10, 0xdd, 0x60, 0xd3, // 0xF289D0: ubfx x16, x8, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF289D4: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF289D8: cmp x16, #0x70
+            0xe2, 0x00, 0x00, 0x54, // 0xF289DC: b.hs #0xf289f8
+            0x08, 0x01, 0x40, 0xf9, // 0xF289E0: ldr x8, [x8]
+            0x1f, 0x01, 0x09, 0xeb, // 0xF289E4: cmp x8, x9
+            0x81, 0x00, 0x00, 0x54, // 0xF289E8: b.ne #0xf289f8
+            0x0b, 0x41, 0xeb, 0x17, // 0xF289EC: b #0x9f8e18
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x24, 0x41, 0xeb, 0x17  // 0xF289F8: b #0x9f8e88
+        ]);
+        patchArm64Bytes(baseAddr.add(0x9F8E04), [
+            0xe7, 0xbe, 0x14, 0x14, // 0x9F8E04: b #0xf289a0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5
+        ]);
+        log("[🛡️ LIVENESS TYPEHIERARCHY GC SHIELD] Installed early with Memory.patchCode (0x9F8E04 -> 0xF289A0)");
+    } catch (eLivTh) {
+        log("[-] Error installing Liveness TypeHierarchy GC shield: " + eLivTh.message);
+    }
+
+    // 5. LivenessState::TraverseObject (0x9F89A4 -> 0xD620B8) + TraverseGCDescriptor bounds mask (0x9F8AC8 -> 0xD62140)
+    try {
+        patchArm64U32s(baseAddr.add(0xD620B8), [
+            0xF240081F, // tst x0, #7
+            0x54000201, // b.ne #0xD620FC
+            0xD370FC0B, // lsr x11, x0, #48
+            0xB50001CB, // cbnz x11, #0xD620FC
+            0xD35CFC0B, // lsr x11, x0, #28
+            0xB400018B, // cbz x11, #0xD620FC
+            0xF9400008, // ldr x8, [x0]
+            0x927FF902, // and x2, x8, #-2
+            0xF240085F, // tst x2, #7
+            0x54000101, // b.ne #0xD620FC
+            0xD360DC4B, // ubfx x11, x2, #32, #24
+            0xD100416B, // sub x11, x11, #0x10
+            0xF101C17F, // cmp x11, #0x70
+            0x54000082, // b.hs #0xD620FC
+            0xAA0103E3, // mov x3, x1
+            0x39402048, // ldrb w8, [x2, #8]
+            0x17F25A2F, // b #0x9F89B4
+            0xD65F03C0  // ret
+        ]);
+        patchArm64U32s(baseAddr.add(0x9F89A4), [
+            0x140DA5C5, // b #0xD620B8
+            0xD503201F,
+            0xD503201F,
+            0xD503201F
+        ]);
+        // Mask gc_desc bitmap to klass->instance_size ([x8, #0xF8]) before loop (fixes SIGSEGV at 0x9F8AE0)
+        patchArm64U32s(baseAddr.add(0xD62140), [
+            0x927FF908, // 0xD62140: and x8, x8, #~1
+            0xF9400515, // 0xD62144: ldr x21, [x8, #0x8] (gc_desc)
+            0xB940F909, // 0xD62148: ldr w9, [x8, #0xf8] (instance_size)
+            0x7100413F, // 0xD6214C: cmp w9, #0x10
+            0x54000163, // 0xD62150: b.lo #0xD6217C
+            0x7140413F, // 0xD62154: cmp w9, #0x10000
+            0x54000128, // 0xD62158: b.hi #0xD6217C
+            0x53037D29, // 0xD6215C: lsr w9, w9, #3
+            0x7101013F, // 0xD62160: cmp w9, #0x40
+            0x540000A2, // 0xD62164: b.hs #0xD62178
+            0x52800810, // 0xD62168: mov w16, #0x40
+            0x4B090210, // 0xD6216C: sub w16, w16, w9
+            0x9AD026B5, // 0xD62170: lsr x21, x21, x16
+            0x9AD022B5, // 0xD62174: lsl x21, x21, x16
+            0x17F25A56, // 0xD62178: b #0x9F8AD0
+            0x17F25A60  // 0xD6217C: b #0x9F8AFC
+        ]);
+        patchArm64U32s(baseAddr.add(0x9F8AC8), [
+            0x140DA59E, // 0x9F8AC8: b #0xD62140
+            0xD503201F  // 0x9F8ACC: nop
+        ]);
+        log("[🛡️ LIVENESS_TRAVERSE SHIELD] Installed early with Memory.patchCode + instance_size mask (0x9F8AC8 -> 0xD62140)");
+    } catch (eLivTr) {
+        log("[-] Error installing Liveness Traverse shields: " + eLivTr.message);
+    }
+
+    // 6. Class::Init (0x9EA96C -> 0xD62090) Scudo-filtered trampoline
+    try {
+        patchArm64U32s(baseAddr.add(0xD62090), [
+            0xB4000100, // cbz x0, #0xD620B0
+            0xD378DC08, // lsl x8, x0, #8
+            0xD368FD08, // lsr x8, x8, #40
+            0xF100411F, // cmp x8, #0x10
+            0x54000083, // b.lo #0xD620B0
+            0xD10103FF, // sub sp, sp, #0x40
+            0xA90157F6, // stp x22, x21, [sp, #0x10]
+            0x17F22232, // b #0x9EA974
+            0x2A1F03E0, // mov w0, wzr
+            0xD65F03C0  // ret
+        ]);
+        patchArm64U32s(baseAddr.add(0x9EA96C), [
+            0x140DDDC9, // b #0xD62090
+            0xD503201F  // nop
+        ]);
+        log("[🛡️ CLASS_INIT SHIELD] Installed early with Memory.patchCode (0x9EA96C -> 0xD62090)");
+    } catch (eClsInit) {
+        log("[-] Error installing Class::Init shield: " + eClsInit.message);
+    }
+}
+
 function tryInitAll() {
     if (il2cppInitialized) return;
     var mod = Process.findModuleByName("libil2cpp.so");
     if (mod) {
         il2cppInitialized = true;
         log("[🚀 IL2CPP AUTO-INIT] libil2cpp.so detected at: " + mod.base);
+        installNativeStabilityShields(mod.base);
         initIl2Cpp(mod);
     }
 }
@@ -1099,211 +1380,8 @@ function initIl2Cpp(module) {
             log("[-] Error patching SelectThemeCellView.RefreshCellView: " + eStcv.message);
         }
 
-        // Boehm GC Mark Procedure Shield: native direct branch trampoline in libil2cpp .text (at 0xF288B0)
-        // Prevents SIGSEGV when conservative scanning encounters non-pointer/32-bit values with GC_DS_PROC tag
-        try {
-            var patchAddr = baseAddr.add(0xA28D38);
-            var trampAddr = baseAddr.add(0xF288B0);
-
-            // 1. Write native trampoline into unused .text of CardListCompare (0xF288B0):
-            // 0xF288B0: ldr x10, [x23]               (0xf94002ea)
-            // 0xF288B4: cbz x10, #0xf288d8           (0xb400012a)
-            // 0xF288B8: and x11, x10, #0xffffffffffff (0x9240dd4b)
-            // 0xF288BC: lsr x11, x11, #36            (0xd364fd6b)
-            // 0xF288C0: cbz x11, #0xf288d8           (0xb40000cb)
-            // 0xF288C4: mov x11, #-0xd               (0x9280018b)
-            // 0xF288C8: sub x8, x11, x8              (0xcb080168)
-            // 0xF288CC: add x8, x10, x8              (0x8b080148)
-            // 0xF288D0: ldr x8, [x8]                 (0xf9400108)
-            // 0xF288D4: b #0xa28d50                  (0x17ec011f)
-            // 0xF288D8: b #0xa28c70                  (0x17ec00e6)
-            Memory.protect(trampAddr, 48, "rwx");
-            var trampBytes = [
-                0xea, 0x02, 0x40, 0xf9, // 0xF288B0: ldr x10, [x23]
-                0x2a, 0x01, 0x00, 0xb4, // 0xF288B4: cbz x10, #0xf288d8
-                0x4b, 0xdd, 0x40, 0x92, // 0xF288B8: and x11, x10, #0x00ffffffffffffff
-                0x6b, 0xfd, 0x64, 0xd3, // 0xF288BC: lsr x11, x11, #36
-                0xcb, 0x00, 0x00, 0xb4, // 0xF288C0: cbz x11, #0xf288d8
-                0x8b, 0x01, 0x80, 0x92, // 0xF288C4: mov x11, #-0xd
-                0x68, 0x01, 0x08, 0xcb, // 0xF288C8: sub x8, x11, x8
-                0x48, 0x01, 0x08, 0x8b, // 0xF288CC: add x8, x10, x8
-                0x08, 0x01, 0x40, 0xf9, // 0xF288D0: ldr x8, [x8]
-                0x1f, 0x01, 0xec, 0x17, // 0xF288D4: b #0xa28d50
-                0xe6, 0x00, 0xec, 0x17  // 0xF288D8: b #0xa28c70
-            ];
-            trampAddr.writeByteArray(trampBytes);
-            Memory.protect(trampAddr, 48, "r-x");
-
-            // 2. Direct branch from 0xA28D38 to 0xF288B0 (b #0xf288b0 = 0x1413fede):
-            Memory.protect(patchAddr, 24, "rwx");
-            var patchBytes = [
-                0xde, 0xfe, 0x13, 0x14, // 0xA28D38: b #0xf288b0
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D3C: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D40: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D44: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D48: nop
-                0x1f, 0x20, 0x03, 0xd5  // 0xA28D4C: nop
-            ];
-            patchAddr.writeByteArray(patchBytes);
-            Memory.protect(patchAddr, 24, "r-x");
-
-            log("[🛡️ BOEHM GC SHIELD] Successfully installed direct .text trampoline at 0xF288B0 from 0xA28D38!");
-        } catch (eGcs) {
-            log("[-] Error installing Boehm GC shield: " + eGcs.message);
-        }
-
-        // IL2CPP Liveness Check Shield: native direct branch trampoline in libil2cpp .text (at 0xF288E0)
-        // Prevents SIGSEGV at 0x9F8DE0 (GetLivenessCheck) while keeping all valid user-space Il2CppObject* (including < 0x50_0000_0000) alive
-        try {
-            var livenessPatchAddr = baseAddr.add(0x9F8DCC);
-            var livenessTrampAddr = baseAddr.add(0xF288E0);
-
-            // 1. Write native trampoline into unused .text of CardListCompare (0xF288E0):
-            // 0xF288E0..0xF28930 (84 bytes < 0xF28940)
-            Memory.protect(livenessTrampAddr, 84, "rwx");
-            var livenessTrampBytes = [
-                0x80, 0x02, 0x00, 0xb4, // 0xF288E0: cbz x0, #0xf28930
-                0x1f, 0x08, 0x40, 0xf2, // 0xF288E4: tst x0, #7
-                0x41, 0x02, 0x00, 0x54, // 0xF288E8: b.ne #0xf28930
-                0x10, 0xfc, 0x70, 0xd3, // 0xF288EC: lsr x16, x0, #48
-                0x10, 0x02, 0x00, 0xb5, // 0xF288F0: cbnz x16, #0xf28930 (must be 48-bit canonical)
-                0x10, 0xfc, 0x5c, 0xd3, // 0xF288F4: lsr x16, x0, #28
-                0xd0, 0x01, 0x00, 0xb4, // 0xF288F8: cbz x16, #0xf28930 (>= 0x1000_0000)
-                0x08, 0x00, 0x40, 0xf9, // 0xF288FC: ldr x8, [x0]
-                0xf3, 0x03, 0x00, 0xaa, // 0xF28900: mov x19, x0
-                0x68, 0x01, 0x00, 0x37, // 0xF28904: tbnz w8, #0, #0xf28930 (if bit 0 set -> already marked)
-                0x1f, 0x09, 0x40, 0xf2, // 0xF28908: tst x8, #7
-                0x21, 0x01, 0x00, 0x54, // 0xF2890C: b.ne #0xf28930
-                0x10, 0xdd, 0x60, 0xd3, // 0xF28910: ubfx x16, x8, #32, #24 (clear Scudo tag)
-                0x10, 0x42, 0x00, 0xd1, // 0xF28914: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF28918: cmp x16, #0x70 ([0x10, 0x80))
-                0xa2, 0x00, 0x00, 0x54, // 0xF2891C: b.hs #0xf28930
-                0x30, 0x41, 0xeb, 0x17, // 0xF28920: b #0x9f8de0
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28924: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28928: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF2892C: nop
-                0x56, 0x41, 0xeb, 0x17  // 0xF28930: b #0x9f8e88 (safe ret 0)
-            ];
-            livenessTrampAddr.writeByteArray(livenessTrampBytes);
-            Memory.protect(livenessTrampAddr, 84, "r-x");
-
-            // 2. Direct branch from 0x9F8DCC to 0xF288E0 (b #0xf288e0 = 0x1414bec5):
-            Memory.protect(livenessPatchAddr, 20, "rwx");
-            var livenessPatchBytes = [
-                0xc5, 0xbe, 0x14, 0x14, // 0x9F8DCC: b #0xf288e0
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8DD0: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8DD4: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8DD8: nop
-                0x1f, 0x20, 0x03, 0xd5  // 0x9F8DDC: nop
-            ];
-            livenessPatchAddr.writeByteArray(livenessPatchBytes);
-            Memory.protect(livenessPatchAddr, 20, "r-x");
-
-            log("[🛡️ LIVENESS GC SHIELD] Successfully installed direct .text trampoline at 0xF288E0 from 0x9F8DCC!");
-        } catch (eLiv) {
-            log("[-] Error installing Liveness GC shield: " + eLiv.message);
-        }
-
-        // IL2CPP Array Liveness Check Shield: native direct branch trampoline in libil2cpp .text (at 0xF28940)
-        // Preserves marked array elements (and x11, #-2 instead of skipping bit 0) and accepts all canonical user-space elements >= 0x1000_0000
-        try {
-            var arrayLivenessPatchAddr = baseAddr.add(0x9F8A18);
-            var arrayLivenessTrampAddr = baseAddr.add(0xF28940);
-
-            Memory.protect(arrayLivenessTrampAddr, 92, "rwx");
-            var arrayLivenessTrampBytes = [
-                0xc9, 0x02, 0x00, 0xb4, // 0xF28940: cbz x9, #0xf28998
-                0x3f, 0x09, 0x40, 0xf2, // 0xF28944: tst x9, #7
-                0x81, 0x02, 0x00, 0x54, // 0xF28948: b.ne #0xf28998
-                0x30, 0xfd, 0x70, 0xd3, // 0xF2894C: lsr x16, x9, #48
-                0x50, 0x02, 0x00, 0xb5, // 0xF28950: cbnz x16, #0xf28998 (must be 48-bit canonical)
-                0x30, 0xfd, 0x5c, 0xd3, // 0xF28954: lsr x16, x9, #28
-                0x10, 0x02, 0x00, 0xb4, // 0xF28958: cbz x16, #0xf28998 (>= 0x1000_0000)
-                0xca, 0x01, 0x00, 0xb4, // 0xF2895C: cbz x10, #0xf28994
-                0x2b, 0x01, 0x40, 0xf9, // 0xF28960: ldr x11, [x9]
-                0x6b, 0xf9, 0x7f, 0x92, // 0xF28964: and x11, x11, #-2 (do NOT skip marked elements!)
-                0x8b, 0x01, 0x00, 0xb4, // 0xF28968: cbz x11, #0xf28998
-                0x7f, 0x09, 0x40, 0xf2, // 0xF2896C: tst x11, #7
-                0x41, 0x01, 0x00, 0x54, // 0xF28970: b.ne #0xf28998
-                0x70, 0xdd, 0x60, 0xd3, // 0xF28974: ubfx x16, x11, #32, #24 (clear Scudo tag)
-                0x10, 0x42, 0x00, 0xd1, // 0xF28978: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF2897C: cmp x16, #0x70 ([0x10, 0x80))
-                0xc2, 0x00, 0x00, 0x54, // 0xF28980: b.hs #0xf28998
-                0x27, 0x40, 0xeb, 0x17, // 0xF28984: b #0x9f8a20
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28988: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF2898C: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28990: nop
-                0x2d, 0x40, 0xeb, 0x17, // 0xF28994: b #0x9f8a48
-                0x36, 0x40, 0xeb, 0x17  // 0xF28998: b #0x9f8a70
-            ];
-            arrayLivenessTrampAddr.writeByteArray(arrayLivenessTrampBytes);
-            Memory.protect(arrayLivenessTrampAddr, 92, "r-x");
-
-            // 2. Direct branch from 0x9F8A18 to 0xF28940 (b #0xf28940 = 0x1414bfca):
-            Memory.protect(arrayLivenessPatchAddr, 8, "rwx");
-            var arrayLivenessPatchBytes = [
-                0xca, 0xbf, 0x14, 0x14, // 0x9F8A18: b #0xf28940
-                0x1f, 0x20, 0x03, 0xd5  // 0x9F8A1C: nop
-            ];
-            arrayLivenessPatchAddr.writeByteArray(arrayLivenessPatchBytes);
-            Memory.protect(arrayLivenessPatchAddr, 8, "r-x");
-
-            log("[🛡️ ARRAY LIVENESS GC SHIELD] Successfully installed direct .text trampoline at 0xF28940 from 0x9F8A18!");
-        } catch (eArrLiv) {
-            log("[-] Error installing Array Liveness GC shield: " + eArrLiv.message);
-        }
-
-        // IL2CPP Liveness Check TypeHierarchy Shield: native direct branch trampoline in libil2cpp .text (at 0xF289A0)
-        // Widened to [0x10, 0x80) to support all ASLR/Scudo metadata allocations while blocking ASCII/junk pointers
-        try {
-            var livenessThPatchAddr = baseAddr.add(0x9F8E04);
-            var livenessThTrampAddr = baseAddr.add(0xF289A0);
-
-            Memory.protect(livenessThTrampAddr, 92, "rwx");
-            var livenessThTrampBytes = [
-                0x08, 0x65, 0x40, 0xf9, // 0xF289A0: ldr x8, [x8, #0xc8]
-                0xa8, 0x02, 0x00, 0xb4, // 0xF289A4: cbz x8, #0xf289f8
-                0x1f, 0x09, 0x40, 0xf2, // 0xF289A8: tst x8, #7
-                0x61, 0x02, 0x00, 0x54, // 0xF289AC: b.ne #0xf289f8
-                0x10, 0xdd, 0x60, 0xd3, // 0xF289B0: ubfx x16, x8, #32, #24
-                0x10, 0x42, 0x00, 0xd1, // 0xF289B4: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF289B8: cmp x16, #0x70
-                0xe2, 0x01, 0x00, 0x54, // 0xF289BC: b.hs #0xf289f8
-                0x08, 0x0d, 0x2a, 0x8b, // 0xF289C0: add x8, x8, w10, uxtb #3
-                0x08, 0x21, 0x00, 0xd1, // 0xF289C4: sub x8, x8, #8
-                0x1f, 0x09, 0x40, 0xf2, // 0xF289C8: tst x8, #7
-                0x61, 0x01, 0x00, 0x54, // 0xF289CC: b.ne #0xf289f8
-                0x10, 0xdd, 0x60, 0xd3, // 0xF289D0: ubfx x16, x8, #32, #24
-                0x10, 0x42, 0x00, 0xd1, // 0xF289D4: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF289D8: cmp x16, #0x70
-                0xe2, 0x00, 0x00, 0x54, // 0xF289DC: b.hs #0xf289f8
-                0x08, 0x01, 0x40, 0xf9, // 0xF289E0: ldr x8, [x8]
-                0x1f, 0x01, 0x09, 0xeb, // 0xF289E4: cmp x8, x9
-                0x81, 0x00, 0x00, 0x54, // 0xF289E8: b.ne #0xf289f8
-                0x0b, 0x41, 0xeb, 0x17, // 0xF289EC: b #0x9f8e18
-                0x1f, 0x20, 0x03, 0xd5, // 0xF289F0: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF289F4: nop
-                0x24, 0x41, 0xeb, 0x17  // 0xF289F8: b #0x9f8e88
-            ];
-            livenessThTrampAddr.writeByteArray(livenessThTrampBytes);
-            Memory.protect(livenessThTrampAddr, 92, "r-x");
-
-            // 2. Direct branch from 0x9F8E04 to 0xF289A0 (b #0xf289a0 = 0x1414bee7):
-            Memory.protect(livenessThPatchAddr, 20, "rwx");
-            var livenessThPatchBytes = [
-                0xe7, 0xbe, 0x14, 0x14, // 0x9F8E04: b #0xf289a0
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8E08: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8E0C: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8E10: nop
-                0x1f, 0x20, 0x03, 0xd5  // 0x9F8E14: nop
-            ];
-            livenessThPatchAddr.writeByteArray(livenessThPatchBytes);
-            Memory.protect(livenessThPatchAddr, 20, "r-x");
-
-            log("[🛡️ LIVENESS TYPEHIERARCHY GC SHIELD] Successfully installed direct .text trampoline at 0xF289A0 from 0x9F8E04!");
-        } catch (eLivTh) {
-            log("[-] Error installing Liveness TypeHierarchy GC shield: " + eLivTh.message);
-        }
+        // Native Boehm GC & IL2CPP Liveness Shields (installed early via Memory.patchCode in installNativeStabilityShields)
+        installNativeStabilityShields(baseAddr);
 
         // 0. Comprehensive exception tracers: capture root thrower (0x9F1AC8), null refs (0xA43CC0), __cxa_throw (0xA8A284 / 0x81EF40)
         // 0. Comprehensive exception tracers: capture root thrower (0x9F1AC8), null refs (0xA43CC0), __cxa_throw (0xA8A284), abort
@@ -17187,51 +17265,8 @@ function initIl2Cpp(module) {
                         baseAddr.add(0x18ED71C).writeU32(0xD503201F); // nop
                         log("[🛡️ ACTION_INVOKE SHIELD] Patched Action<int, object>.Invoke to safe non-null guard!");
 
-                        // Shield 6: LivenessState::TraverseObject (0x9F89A4) - validate x0 (>= 0x1000_0000 canonical) and x2 ([0x10, 0x80) Scudo-untagged) at 0xD620B8
-                        Memory.protect(baseAddr.add(0xD620B8), 72, "rwx");
-                        baseAddr.add(0xD620B8).writeU32(0xF240081F); // tst x0, #7
-                        baseAddr.add(0xD620BC).writeU32(0x54000201); // b.ne #0xD620FC
-                        baseAddr.add(0xD620C0).writeU32(0xD370FC0B); // lsr x11, x0, #48
-                        baseAddr.add(0xD620C4).writeU32(0xB50001CB); // cbnz x11, #0xD620FC
-                        baseAddr.add(0xD620C8).writeU32(0xD35CFC0B); // lsr x11, x0, #28
-                        baseAddr.add(0xD620CC).writeU32(0xB400018B); // cbz x11, #0xD620FC
-                        baseAddr.add(0xD620D0).writeU32(0xF9400008); // ldr x8, [x0]
-                        baseAddr.add(0xD620D4).writeU32(0x927FF902); // and x2, x8, #0xfffffffffffffffe
-                        baseAddr.add(0xD620D8).writeU32(0xF240085F); // tst x2, #7
-                        baseAddr.add(0xD620DC).writeU32(0x54000101); // b.ne #0xD620FC
-                        baseAddr.add(0xD620E0).writeU32(0xD360DC4B); // ubfx x11, x2, #32, #24
-                        baseAddr.add(0xD620E4).writeU32(0xD100416B); // sub x11, x11, #0x10
-                        baseAddr.add(0xD620E8).writeU32(0xF101C17F); // cmp x11, #0x70
-                        baseAddr.add(0xD620EC).writeU32(0x54000082); // b.hs #0xD620FC
-                        baseAddr.add(0xD620F0).writeU32(0xAA0103E3); // mov x3, x1
-                        baseAddr.add(0xD620F4).writeU32(0x39402048); // ldrb w8, [x2, #8]
-                        baseAddr.add(0xD620F8).writeU32(0x17F25A2F); // b #0x9F89B4
-                        baseAddr.add(0xD620FC).writeU32(0xD65F03C0); // ret
-                        Memory.protect(baseAddr.add(0xD620B8), 72, "r-x");
-                        Memory.protect(baseAddr.add(0x9F89A4), 16, "rwx");
-                        baseAddr.add(0x9F89A4).writeU32(0x140DA5C5); // b #0xD620B8
-                        baseAddr.add(0x9F89A8).writeU32(0xD503201F); // nop
-                        baseAddr.add(0x9F89AC).writeU32(0xD503201F); // nop
-                        baseAddr.add(0x9F89B0).writeU32(0xD503201F); // nop
-                        Memory.protect(baseAddr.add(0x9F89A4), 16, "r-x");
-                        log("[🛡️ LIVENESS_TRAVERSE SHIELD] Patched Liveness::TraverseObject (0x9F89A4 -> 0xD620B8) with safe x0 & Scudo-untagged x2 guards!");
-
-                        // Shield 7: Class::Init (0x9EA96C) - universal shield against Scudo tagged pointers in Graphic.Raycast / type checks
-                        Memory.protect(baseAddr.add(0xD62090), 40, "rwx");
-                        baseAddr.add(0xD62090).writeU32(0xB4000100); // cbz x0, #0xD620B0
-                        baseAddr.add(0xD62094).writeU32(0xD378DC08); // lsl x8, x0, #8
-                        baseAddr.add(0xD62098).writeU32(0xD368FD08); // lsr x8, x8, #40
-                        baseAddr.add(0xD6209C).writeU32(0xF100411F); // cmp x8, #0x10
-                        baseAddr.add(0xD620A0).writeU32(0x54000083); // b.lo #0xD620B0
-                        baseAddr.add(0xD620A4).writeU32(0xD10103FF); // sub sp, sp, #0x40
-                        baseAddr.add(0xD620A8).writeU32(0xA90157F6); // stp x22, x21, [sp, #0x10]
-                        baseAddr.add(0xD620AC).writeU32(0x17F22232); // b #0x9EA974
-                        baseAddr.add(0xD620B0).writeU32(0x2A1F03E0); // mov w0, wzr
-                        baseAddr.add(0xD620B4).writeU32(0xD65F03C0); // ret
-                        Memory.protect(baseAddr.add(0x9EA96C), 8, "rwx");
-                        baseAddr.add(0x9EA96C).writeU32(0x140DDDC9); // b #0xD62090
-                        baseAddr.add(0x9EA970).writeU32(0xD503201F); // nop
-                        log("[🛡️ CLASS_INIT SHIELD] Patched Class::Init (0x9EA96C) to safe Scudo-filtered trampoline!");
+                        // Shields 6 & 7 (Liveness::TraverseObject, TraverseGCDescriptor, Class::Init) installed early in installNativeStabilityShields
+                        installNativeStabilityShields(baseAddr);
                     } catch (eOnOpen) {
                         log("[-] Error patching LiveThemeBookScene virtual calls: " + eOnOpen.message);
                     }
@@ -28605,9 +28640,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         }
                                         ptObjH.add(0x18).writeS64(int64(String(Date.now())));
                                         try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(loPtH.playtime.cumulativeSec || 0, NULL); } catch (eCsH) {}
-                                        var dcPt = Memory.alloc(0x40);
-                                        dcPt.writeByteArray(new Array(0x40).fill(0));
-                                        dcPt.add(0x20).writeS16(1); // playtimeCode = 1
+                                        var dcPt = getSafeDisplayClassDummy(1); // playtimeCode = 1
                                         var nhPt = createOfflineSuccessNetworkHandler();
                                         new NativeFunction(baseAddr.add(0xB914FC), "void", ["pointer", "pointer", "pointer", "pointer"])(dcPt, nhPt, ptObjH, NULL);
                                         log("[📅 ATTENDANCE] PlaytimeAttendanceControl.IsPlaytimeRewardInfo hydrated directly!");
@@ -29673,8 +29706,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             try {
                                 var nhU = createOfflineSuccessNetworkHandler();
                                 var spListU = toNativeStarPassStatusList(p);
-                                var dcSpU = Memory.alloc(0x40);
-                                dcSpU.writeByteArray(new Array(0x40).fill(0));
+                                var dcSpU = getSafeDisplayClassDummy();
                                 new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpU, nhU, spListU, NULL);
                             } catch (eRefU) {}
                             refreshActiveStarPassPopup();
@@ -30102,15 +30134,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     // 1. Daily & Weekly Missions -> MissionControl.<GetMissionList>b__0 (0xF01B80)
                                     try {
                                         var mListPtr = toNativeMissionInfoList(buildDailyWeeklyMissionWire(pH));
-                                        var dcM = Memory.alloc(0x40);
-                                        dcM.writeByteArray(new Array(0x40).fill(0));
+                                        var dcM = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xF01B80), "void", ["pointer", "pointer", "pointer", "pointer"])(dcM, nhH, mListPtr, NULL);
                                     } catch (eHm) { log("[-] [ETAPA2] Direct Mission hydrate err: " + eHm.message); }
                                     // 2. Event Missions -> EventMissionControl.<GetEventMissionList>b__0 (0xC98DE8)
                                     try {
                                         var eListPtr = toNativeMissionInfoList(buildEventMissionWire(pH));
-                                        var dcE = Memory.alloc(0x40);
-                                        dcE.writeByteArray(new Array(0x40).fill(0));
+                                        var dcE = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcE, nhH, eListPtr, NULL);
                                         syncActiveEventMissionAssistList();
                                     } catch (eHe) { log("[-] [ETAPA2] Direct EventMission hydrate err: " + eHe.message); }
@@ -30119,15 +30149,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         var spOpenOk = new NativeFunction(baseAddr.add(0xD188CC), "bool", ["pointer"])(NULL); // StarPassControl.IsOpenCheck
                                         log("[⭐ STARPASS] IsOpenCheck=" + spOpenOk);
                                         var spListPtr = toNativeStarPassStatusList(pH);
-                                        var dcS = Memory.alloc(0x40);
-                                        dcS.writeByteArray(new Array(0x40).fill(0));
+                                        var dcS = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcS, nhH, spListPtr, NULL);
                                     } catch (eHs) { log("[-] [ETAPA2] Direct StarPassStatus hydrate err: " + eHs.message); }
                                     // 4. Star Pass Missions -> StarPassControl.<GetMissionList>b__0 (0xEA68A0)
                                     try {
                                         var spMListPtr = toNativeMissionInfoList(buildStarPassMissionWire(pH));
-                                        var dcSm = Memory.alloc(0x40);
-                                        dcSm.writeByteArray(new Array(0x40).fill(0));
+                                        var dcSm = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSm, nhH, spMListPtr, NULL);
                                     } catch (eHsm) { log("[-] [ETAPA2] Direct StarPassMission hydrate err: " + eHsm.message); }
                                 }
@@ -30563,13 +30591,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 try {
                                     if (pid >= 1000 && pid < 3000) {
                                         var mListUpd = toNativeMissionInfoList(buildDailyWeeklyMissionWire(p));
-                                        var dcMu = Memory.alloc(0x40);
-                                        dcMu.writeByteArray(new Array(0x40).fill(0));
+                                        var dcMu = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xF01B80), "void", ["pointer", "pointer", "pointer", "pointer"])(dcMu, nh, mListUpd, NULL);
                                     } else if (pid >= 3000 && pid < 4000) {
                                         var eListUpd = toNativeMissionInfoList(buildEventMissionWire(p));
-                                        var dcEu = Memory.alloc(0x40);
-                                        dcEu.writeByteArray(new Array(0x40).fill(0));
+                                        var dcEu = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcEu, nh, eListUpd, NULL);
                                         syncActiveEventMissionAssistList();
                                     }
@@ -30643,12 +30669,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 // Refresh native StarPassControl status & missions BEFORE invoking callback so popup UI updates XP/Tier/Checkmark!
                                 try {
                                     var spListNow = toNativeStarPassStatusList(p);
-                                    var dcSpRef = Memory.alloc(0x40);
-                                    dcSpRef.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpRef = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpRef, nh, spListNow, NULL);
                                     var spMListNow = toNativeMissionInfoList(buildStarPassMissionWire(p));
-                                    var dcSpmRef = Memory.alloc(0x40);
-                                    dcSpmRef.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpmRef = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpmRef, nh, spMListNow, NULL);
                                 } catch (eRefSp) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
@@ -30698,8 +30722,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var nh = createOfflineSuccessNetworkHandler();
                                 try {
                                     var spListT = toNativeStarPassStatusList(p);
-                                    var dcSpT = Memory.alloc(0x40);
-                                    dcSpT.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpT = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpT, nh, spListT, NULL);
                                 } catch (eRefSpT) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
@@ -30743,8 +30766,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var nh = createOfflineSuccessNetworkHandler();
                                 try {
                                     var spListA = toNativeStarPassStatusList(p);
-                                    var dcSpA = Memory.alloc(0x40);
-                                    dcSpA.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpA = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpA, nh, spListA, NULL);
                                 } catch (eRefSpA) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
@@ -30784,8 +30806,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var nh = createOfflineSuccessNetworkHandler();
                                 try {
                                     var spListB = toNativeStarPassStatusList(p);
-                                    var dcSpB = Memory.alloc(0x40);
-                                    dcSpB.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpB = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpB, nh, spListB, NULL);
                                 } catch (eRefSpB) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", stPtr);
@@ -32087,13 +32108,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 try {
                                     var scr = args[0];
                                     var cPref = args[1];
-                                    var mCached = (!cPref.isNull()) ? cPref.add(0x10).readPointer() : NULL;
+                                    var validPref = cPref && !cPref.isNull() && cPref.compare(ptr(0x10000000)) >= 0 && cPref.compare(ptr("0x0001000000000000")) < 0;
+                                    var mCached = validPref ? cPref.add(0x10).readPointer() : NULL;
                                     log("[🎵 SCROLLER GetCellView] scroller=" + scr + " cellPrefab=" + cPref + " m_CachedPtr=" + mCached);
                                     if (mCached.isNull()) {
-                                        if (savedCloneCell && !savedCloneCell.isNull() && !savedCloneCell.add(0x10).readPointer().isNull()) {
+                                        if (savedCloneCell && !savedCloneCell.isNull() && savedCloneCell.compare(ptr(0x10000000)) >= 0 && !savedCloneCell.add(0x10).readPointer().isNull()) {
                                             args[1] = savedCloneCell;
                                             log("[🛡️ PREFAB RESCUE] Replaced dead cellPrefab with saved cloneCell: " + savedCloneCell);
-                                        } else if (savedValidPrefab && !savedValidPrefab.isNull() && !savedValidPrefab.add(0x10).readPointer().isNull()) {
+                                        } else if (savedValidPrefab && !savedValidPrefab.isNull() && savedValidPrefab.compare(ptr(0x10000000)) >= 0 && !savedValidPrefab.add(0x10).readPointer().isNull()) {
                                             args[1] = savedValidPrefab;
                                             log("[🛡️ PREFAB RESCUE] Replaced dead cellPrefab with savedValidPrefab: " + savedValidPrefab);
                                         }
@@ -32109,9 +32131,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         Interceptor.attach(baseAddr.add(0x10BE470), { // Object.Instantiate<GameObject>
                             onEnter: function (args) {
-                                var orig = args[0];
-                                var mCached = (!orig.isNull()) ? orig.add(0x10).readPointer() : NULL;
-                                log("[🌱 INSTANTIATE] original=" + orig + " m_CachedPtr=" + mCached);
+                                try {
+                                    var orig = args[0];
+                                    var validOrig = orig && !orig.isNull() && orig.compare(ptr(0x10000000)) >= 0 && orig.compare(ptr("0x0001000000000000")) < 0;
+                                    var mCached = validOrig ? orig.add(0x10).readPointer() : NULL;
+                                    log("[🌱 INSTANTIATE] original=" + orig + " m_CachedPtr=" + mCached);
+                                } catch (eInst) {}
                             },
                             onLeave: function (retval) {
                                 log("[🌱 INSTANTIATE] LEAVE retval=" + retval);
@@ -34925,9 +34950,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
     }
 
     var hooksInstalled = false;
+    var hooksInstalling = false;
     var csPollCount = 0;
     function installCSharpHooks() {
         if (hooksInstalled) return true;
+        if (hooksInstalling) return false;
+        hooksInstalling = true;
         try {
             csPollCount++;
             var domain = il2cpp_domain_get ? il2cpp_domain_get() : NULL;
@@ -34935,6 +34963,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 log("[🔍 CS POLL #" + csPollCount + "] il2cpp_domain_get() = " + domain);
             }
             if (!domain || domain.isNull()) {
+                hooksInstalling = false;
                 return false;
             }
 
@@ -34946,10 +34975,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 if (csPollCount <= 5 || csPollCount % 30 === 0) {
                     log("[🔍 CS POLL #" + csPollCount + "] appClass is NULL! Will retry...");
                 }
+                hooksInstalling = false;
                 return false;
             }
 
         hooksInstalled = true;
+        hooksInstalling = false;
         log("[🎉 INSTALLING C# IL2CPP HOOKS - DOMAIN FULLY READY] Domain: " + domain);
         try {
             var iter = Memory.alloc(Process.pointerSize);
@@ -35640,9 +35671,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
         }
     }
 
-    // Desencriptación nativa y extracción de msd.bin a JSON ejecutada inmediatamente
+    // Desencriptación nativa y extracción de msd.bin a JSON solo si /sdcard/msd.bin existe en disco
     if (baseAddr) {
         try {
+            var accessPtrMsd = Module.findExportByName("libc.so", "access");
+            var msdExists = false;
+            if (accessPtrMsd) {
+                var accessFnMsd = new NativeFunction(accessPtrMsd, "int", ["pointer", "int"]);
+                msdExists = (accessFnMsd(Memory.allocUtf8String("/sdcard/msd.bin"), 0) === 0);
+            }
+            if (msdExists) {
             var il2cpp_thread_attach = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_thread_attach"), "pointer", ["pointer"]);
             var il2cpp_domain_get = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_domain_get"), "pointer", []);
             var il2cpp_string_new = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_string_new"), "pointer", ["pointer"]);
@@ -35720,6 +35758,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                     }
                 }
+            }
             }
         } catch (e) {
             log("[-] Error in native msd.bin decryption pipeline: " + e.message);
@@ -36041,9 +36080,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
     }
 
         hooksInstalled = true;
+        hooksInstalling = false;
         log("[✅] All SSLO Dynamic Revival & Logging Hooks Successfully Installed!");
         return true;
     } catch (eCs) {
+        hooksInstalling = false;
         log("[-] installCSharpHooks error: " + eCs.message);
         return false;
     }
