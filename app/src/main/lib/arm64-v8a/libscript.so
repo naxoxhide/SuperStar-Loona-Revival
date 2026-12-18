@@ -339,87 +339,8 @@ function tryInitAll() {
     }
 }
 
-// --- 0. LOW-LEVEL LIBC DNS REDIRECT & PORT REDIRECT ---
+// --- 0. LOW-LEVEL LIBC ASSET PROTECTION SHIELD ---
 try {
-    var getaddrinfoPtr = Module.findExportByName("libc.so", "getaddrinfo");
-    if (getaddrinfoPtr) {
-        Interceptor.attach(getaddrinfoPtr, {
-            onEnter: function (args) {
-                tryInitAll();
-                try {
-                    if (!args[0].isNull()) {
-                        var host = args[0].readCString();
-                        if (host && (host.indexOf("dalcomsoft") !== -1 || host.indexOf("sslo") !== -1 || host.indexOf("cloudfront") !== -1 || host.indexOf("amazonaws") !== -1 || host === "localhost" || host === "127.0.0.1")) {
-                            log("[🌐 DNS REDIRECT] " + host + " -> 10.0.2.2 (Local Revival Server)");
-                            this.newHost = Memory.allocUtf8String("10.0.2.2");
-                            args[0] = this.newHost;
-                        }
-                    }
-                } catch (e) {}
-            }
-        });
-        log("[+] Hooked libc.so!getaddrinfo for universal DNS redirection");
-    }
-
-    // Comprehensive File Access Monitor for CAB and Data loading
-    function checkFilePath(path, funcName) {
-        if (!path) return;
-        if (path.indexOf("0ce") !== -1 || path.indexOf("level3") !== -1 || path.indexOf("sharedassets3") !== -1 || path.indexOf("bin/Data") !== -1) {
-            log("[📂 " + funcName + "] " + path);
-        }
-    }
-
-    var aAssetOpen = Module.findExportByName("libandroid.so", "AAssetManager_open");
-    if (aAssetOpen) {
-        Interceptor.attach(aAssetOpen, {
-            onEnter: function (args) {
-                try {
-                    this.name = args[1].readCString();
-                    checkFilePath(this.name, "AAsset_open");
-                } catch (e) {}
-            },
-            onLeave: function (retval) {
-                if (this.name && (this.name.indexOf("0ce") !== -1 || this.name.indexOf("sharedassets3") !== -1)) {
-                    log("[📂 AAsset_open RESULT] " + this.name + " -> " + retval);
-                }
-            }
-        });
-    }
-
-    var openPtr = Module.findExportByName("libc.so", "open");
-    if (openPtr) {
-        Interceptor.attach(openPtr, {
-            onEnter: function (args) {
-                try {
-                    this.path = args[0].readCString();
-                    checkFilePath(this.path, "open");
-                } catch (e) {}
-            },
-            onLeave: function (retval) {
-                if (this.path && (this.path.indexOf("0ce") !== -1 || this.path.indexOf("sharedassets3") !== -1)) {
-                    log("[📂 open RESULT] " + this.path + " -> fd: " + retval.toInt32());
-                }
-            }
-        });
-    }
-
-    var openatPtr = Module.findExportByName("libc.so", "openat");
-    if (openatPtr) {
-        Interceptor.attach(openatPtr, {
-            onEnter: function (args) {
-                try {
-                    this.path = args[1].readCString();
-                    checkFilePath(this.path, "openat");
-                } catch (e) {}
-            },
-            onLeave: function (retval) {
-                if (this.path && (this.path.indexOf("0ce") !== -1 || this.path.indexOf("sharedassets3") !== -1)) {
-                    log("[📂 openat RESULT] " + this.path + " -> fd: " + retval.toInt32());
-                }
-            }
-        });
-    }
-
     // Native POSIX shield: block unlinking any local asset under asiudgasg/ and capture exact caller backtrace
     function installProtectedLibcUnlink(exportName, pathArgIdx, argTypes) {
         try {
@@ -460,57 +381,8 @@ try {
     installProtectedLibcUnlink("unlink", 0, ["pointer"]);
     installProtectedLibcUnlink("remove", 0, ["pointer"]);
     installProtectedLibcUnlink("unlinkat", 1, ["int", "pointer", "int"]);
-
-    var connectPtr = Module.findExportByName("libc.so", "connect");
-    if (connectPtr) {
-        Interceptor.attach(connectPtr, {
-            onEnter: function (args) {
-                tryInitAll();
-                try {
-                    var sockAddr = args[1];
-                    if (!sockAddr.isNull()) {
-                        var family = sockAddr.readU16();
-                        if (family === 2) { // AF_INET
-                            var port = (sockAddr.add(2).readU8() << 8) | sockAddr.add(3).readU8();
-                            if (port === 80) {
-                                // Redirect port 80 -> 8000 (0x1F40 -> 0x1F, 0x40 in network byte order)
-                                sockAddr.add(2).writeU8(0x1F);
-                                sockAddr.add(3).writeU8(0x40);
-                                // Universal IPv4 redirection to 10.0.2.2 (Local Revival Server)
-                                sockAddr.add(4).writeU8(10);
-                                sockAddr.add(5).writeU8(0);
-                                sockAddr.add(6).writeU8(2);
-                                sockAddr.add(7).writeU8(2);
-                                log("[🔌 PORT REDIRECT] Redirected port 80 and IP -> 10.0.2.2:8000 (HTTP Revival Server)");
-                            }
-                        }
-                    }
-                } catch (e) {}
-            }
-        });
-        log("[+] Hooked libc.so!connect for port redirection");
-        // 1.5 Hook AAssetManager_open to log every asset file opened by Unity
-        try {
-            var assetOpen = Module.findExportByName("libandroid.so", "AAssetManager_open");
-            if (assetOpen) {
-                Interceptor.attach(assetOpen, {
-                    onEnter: function (args) {
-                        try {
-                            var filename = args[1].readUtf8String();
-                            if (filename && filename.indexOf("bin/Data") !== -1) {
-                                log("[📦 AAsset] Opened: " + filename);
-                            }
-                        } catch (e) {}
-                    }
-                });
-                log("[+] Hooked libandroid.so!AAssetManager_open");
-            }
-        } catch (e) {
-            log("[-] AAssetManager hook error: " + e.message);
-        }
-    }
 } catch (e) {
-    log("[-] DNS/Socket hook error: " + e.message);
+    log("[-] Libc shield hook error: " + e.message);
 }
 
 function onLibraryLoaded(libName, callback) {
@@ -1880,7 +1752,10 @@ function initIl2Cpp(module) {
                 }
             }
 
+            var profileResetChecked = false;
             function checkProfileResetTrigger() {
+                if (profileResetChecked) return;
+                profileResetChecked = true;
                 var triggerPath = PROFILE_DIR + "reset_profile.txt";
                 if (fileExists(triggerPath)) {
                     log("[🔄 PROFILE RESET] reset_profile.txt detected! Resetting offline profile...");
@@ -2380,18 +2255,18 @@ function initIl2Cpp(module) {
                 cachedProfile = profile;
                 var jsonStr = JSON.stringify(profile, null, 2);
                 var ok = writeTextFile(PROFILE_PATH, jsonStr);
-                writeTextFile(FALLBACK_PATH, jsonStr);
                 if (ok) {
                     log("[💾 PROFILE] Player profile saved successfully to " + PROFILE_PATH + " (" + profile.nickname + ")");
                 } else {
+                    writeTextFile(FALLBACK_PATH, jsonStr);
                     log("[-] Warning: Failed to write to " + PROFILE_PATH + ", saved to fallback path");
                 }
                 return ok;
             }
 
             function loadPlayerProfile() {
-                checkProfileResetTrigger();
                 if (cachedProfile) return cachedProfile;
+                checkProfileResetTrigger();
                 if (fileExists(PROFILE_PATH)) {
                     var content = readTextFile(PROFILE_PATH);
                     if (content) {
@@ -3954,48 +3829,39 @@ function initIl2Cpp(module) {
             Interceptor.attach(uwrInternalSetUrl, { onEnter: function (args) { rewriteUrlArg(args, 1); } });
             log("[+] UnityWebRequest HTTPS -> HTTP rewriters active");
 
-            // 2.6 Client Configuration & RPC Monitoring
+            // 2.6 Client Offline Circuit Breaker (prevents any unhooked Dalcomsoft RPC from opening dead TCP sockets)
             try {
-                var clientClassPtr = getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client") ||
-                                     getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client");
-                if (clientClassPtr && !clientClassPtr.isNull() && clientClassPtr.compare(ptr("0x100000000")) > 0) {
-                    if ((clientClassPtr.add(0x133).readU8() & 4) !== 0 && clientClassPtr.add(0xE0).readS32() === 0) {
-                        try { new NativeFunction(baseAddr.add(0xA43C9C), "void", ["pointer"])(clientClassPtr); } catch (eInitCl) {}
-                    }
-                    var staticFields = clientClassPtr.add(0xB8).readPointer();
-                    if (staticFields && !staticFields.isNull() && staticFields.compare(ptr("0x100000000")) > 0) {
-                        // Force endpoint to 10.0.2.2:8000/api
-                        staticFields.add(0x8).writePointer(createIl2CppString("http://10.0.2.2:8000/api"));
-                        // Disable encryption and decryption so it uses plain JSON
-                        staticFields.add(0x10).writeU8(0);
-                        staticFields.add(0x11).writeU8(0);
-                        log("[🔧 CLIENT CONFIG] Client.endpoint forced to http://10.0.2.2:8000/api | isEncrypted=0, isDecrypted=0");
-                    }
-                }
-            } catch (e) {
-                log("[-] Error configuring Client static fields: " + e.message);
-            }
-
-            var clientRequestPtr = baseAddr.add(0xC4BB60);
-            Interceptor.attach(clientRequestPtr, {
-                onEnter: function (args) {
+                var completeLoadingRpcFn = new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"]);
+                Interceptor.replace(baseAddr.add(0xC4BB78), keepCb(new NativeCallback(function (thisPtr, callback, clazzVersion, ignoreAsset, clazz, method, paramz, methodInfo) {
                     try {
-                        var clazz = readIl2CppString(args[3]);
-                        var method = readIl2CppString(args[4]);
-                        log("[📡 CLIENT RPC] -> Clazz: " + clazz + " | Method: " + method);
+                        var cName = readIl2CppString(clazz) || "?";
+                        var mName = readIl2CppString(method) || "?";
+                        log("[🔌 OFFLINE RPC] Short-circuited Client.request: " + cName + "." + mName);
+                    } catch (eRpc) {}
+                    try { completeLoadingRpcFn(NULL); } catch (eLd) {}
+                    return NULL;
+                }, "pointer", ["pointer", "pointer", "pointer", "bool", "pointer", "pointer", "pointer", "pointer"])));
 
-                        var clientClassSlot = baseAddr.add(0x3138358).readPointer();
-                        if (!clientClassSlot.isNull()) {
-                            var staticFields = clientClassSlot.add(0xB8).readPointer();
-                            if (!staticFields.isNull()) {
-                                staticFields.add(0x8).writePointer(createIl2CppString("http://10.0.2.2:8000/api"));
-                                staticFields.add(0x10).writeU8(0); // isEncrypted = false
-                                staticFields.add(0x11).writeU8(0); // isDecrypted = false
-                            }
-                        }
-                    } catch (e) {}
-                }
-            });
+                Interceptor.replace(baseAddr.add(0xC4BCF8), keepCb(new NativeCallback(function (thisPtr, callback, clazzVersion, ignoreAsset, clazz, method, paramz, methodInfo) {
+                    try {
+                        var cName = readIl2CppString(clazz) || "?";
+                        var mName = readIl2CppString(method) || "?";
+                        log("[🔌 OFFLINE RPC] Short-circuited Client.requestFront: " + cName + "." + mName);
+                    } catch (eRpcF) {}
+                    try { completeLoadingRpcFn(NULL); } catch (eLdF) {}
+                    return NULL;
+                }, "pointer", ["pointer", "pointer", "pointer", "bool", "pointer", "pointer", "pointer", "pointer"])));
+
+                Interceptor.replace(baseAddr.add(0xC4BDD0), keepCb(new NativeCallback(function (thisPtr, handleOld, methodInfo) {
+                    log("[🔌 OFFLINE RPC] Short-circuited Client.requestRetry");
+                    try { completeLoadingRpcFn(NULL); } catch (eLdR) {}
+                    return NULL;
+                }, "pointer", ["pointer", "pointer", "pointer"])));
+
+                log("[+] Offline RPC circuit breaker installed on Client.request / requestFront / requestRetry!");
+            } catch (e) {
+                log("[-] Error installing Client offline circuit breaker: " + e.message);
+            }
 
             // 2.7 Account.<createAuthentication>b__0 bypass (RVA 0xCE7FC8)
             var createAuthCbPtr = baseAddr.add(0xCE7FC8);
@@ -8992,41 +8858,57 @@ function initIl2Cpp(module) {
                     log("[+] Byte patch on GroupItem.BonusCheck (0xB57C88): ret");
                 } catch (eBc) {}
 
-                // Direct byte patch on GoogleSignInControl.Awake (0xB9B304) -> ret
-                try {
-                    Memory.protect(baseAddr.add(0xB9B304), 4, "rwx");
-                    baseAddr.add(0xB9B304).writeByteArray([0xc0, 0x03, 0x5f, 0xd6]);
-                    log("[+] Byte patch on GoogleSignInControl.Awake (0xB9B304): ret");
-                } catch (eGsi) {}
-
-                // Direct byte patches to disable Google Mobile Ads, Tapjoy, Stan's Assets, NotifyControl, Facebook, DeepLink, and AdMob crashes
-                [
-                    0xB17894, // TapjoyUnityInit.Awake -> ret
-                    0x14E32A4, // TapjoyControl.Open -> ret
-                    0x14E38A0, // TapjoyControl.SetUserID -> ret
-                    0x14E36C4, // TapjoyControl.OnConnectSuccess -> ret
-                    0x14E37B0, // TapjoyControl.OnConnectFailure -> ret
-                    0xC108B0, // NotifyControl.Start -> ret
-                    0x1250674, // DeepLinkControl.Start -> ret
-                    0xD45408, // GoogleMobileAdsScript.Start -> ret
-                    0xD45478, // GoogleMobileAdsScript.AddAdUnit -> ret
-                    0xD45574, // GoogleMobileAdsScript.SetAdUnitId -> ret
-                    0xD45BAC, // GoogleMobileAdsScript.InitADX -> ret
-                    0x25ADC04, // MobileAdsEventExecutor.Awake -> ret
-                    0x12FE444, // SA.Android.Utilities.AN_Logger.Init -> ret
-                    0x12FE4B0, // SA.Android.Utilities.AN_Logger.InitNativeLogger -> ret
-                    0x1303434, // SA.Android.App.AN_PermissionsUtility.Init -> ret
-                    0x11E7508, // SA.CrossPlatform.App.UM_Application.Init -> ret
-                    0x11F4218, // SA.iOS.UIKit.ISN_UIApplication.Init -> ret
-                    0x1564414, // Facebook.Unity.CodelessUIInteractEvent.Awake -> ret
-                    0x1564540  // Facebook.Unity.CodelessUIInteractEvent.SetLoggerInitAndroid -> ret
-                ].forEach(function(rva) {
-                    try {
-                        Memory.protect(baseAddr.add(rva), 4, "rwx");
-                        baseAddr.add(rva).writeByteArray([0xc0, 0x03, 0x5f, 0xd6]);
-                    } catch (eGma) {}
-                });
-                log("[+] Byte patches on Tapjoy, NotifyControl, DeepLink, AdMob, Stan's Assets & Facebook applied: ret");
+                // Direct ARM64 ret byte patches (with I-Cache flush via Memory.patchCode) to disable Google Mobile Ads, Tapjoy, Tracking, Firebase, Stan's Assets, NotifyControl, Facebook, DeepLink, and AdMob
+                if (Process.arch === "arm64") {
+                    [
+                        0xB9B304,  // GoogleSignInControl.Awake -> ret
+                        0xB17894,  // TapjoyUnityInit.Awake -> ret
+                        0x14E32A4, // TrackingControl.Open -> ret
+                        0x14E38A0, // TrackingControl.SetUserID -> ret
+                        0x14E36C4, // TrackingControl.OnConnectSuccess -> ret
+                        0x14E37B0, // TrackingControl.OnConnectFailure -> ret
+                        0x14E3C1C, // TrackingControl.TrackPurchase -> ret
+                        0x14E3CB8, // TrackingControl.TrackEvent(3) -> ret
+                        0x14E3CBC, // TrackingControl.TrackEvent(5) -> ret
+                        0x14E026C, // TrackingControl.TrackEvent(8) -> ret
+                        0x14E4EC0, // TrackingControl.StartSession -> ret
+                        0x14E4E64, // TrackingControl.EndSession -> ret
+                        0x14E4F1C, // TrackingControl.SetTargetingData -> ret
+                        0x14DFFC0, // TrackingBusinessControl.SendProvideList -> ret
+                        0x14E0270, // TrackingBusinessControl.SendProvideList_EarnAds -> ret
+                        0x14E0A88, // TrackingBusinessControl.SendDiamond -> ret
+                        0x14E0C9C, // TrackingBusinessControl.SendRhythmPoint -> ret
+                        0xD328C0,  // FirebaseControl.InitializeFirebase -> ret
+                        0xD3298C,  // FirebaseControl.RequestFCMToken -> ret
+                        0xD32B18,  // FirebaseControl.CheckAppOpenByNotification -> ret
+                        0xD33A3C,  // FirebaseControl.SendAppOpenToServer -> ret
+                        0xD33E10,  // FirebaseControl.SubscribeTopic -> ret
+                        0xD33FA0,  // FirebaseControl.UnSubscribeTopic -> ret
+                        0xD340B8,  // FirebaseControl.SetUserID -> ret
+                        0xD2D7D0,  // FacebookControl.Init -> ret
+                        0xC108B0,  // NotifyControl.Start -> ret
+                        0x1250674, // DeepLinkControl.Start -> ret
+                        0xD45408,  // GoogleMobileAdsScript.Start -> ret
+                        0xD45478,  // GoogleMobileAdsScript.AddAdUnit -> ret
+                        0xD45574,  // GoogleMobileAdsScript.SetAdUnitId -> ret
+                        0xD45BAC,  // GoogleMobileAdsScript.InitADX -> ret
+                        0x25ADC04, // MobileAdsEventExecutor.Awake -> ret
+                        0x12FE444, // SA.Android.Utilities.AN_Logger.Init -> ret
+                        0x12FE4B0, // SA.Android.Utilities.AN_Logger.InitNativeLogger -> ret
+                        0x1303434, // SA.Android.App.AN_PermissionsUtility.Init -> ret
+                        0x11E7508, // SA.CrossPlatform.App.UM_Application.Init -> ret
+                        0x11F4218, // SA.iOS.UIKit.ISN_UIApplication.Init -> ret
+                        0x1564414, // Facebook.Unity.CodelessUIInteractEvent.Awake -> ret
+                        0x1564540  // Facebook.Unity.CodelessUIInteractEvent.SetLoggerInitAndroid -> ret
+                    ].forEach(function(rva) {
+                        try {
+                            Memory.patchCode(baseAddr.add(rva), 4, function(code) {
+                                code.writeU32(0xD65F03C0);
+                            });
+                        } catch (eGma) {}
+                    });
+                    log("[+] ARM64 Memory.patchCode ret applied on Tapjoy, Tracking, Firebase, NotifyControl, DeepLink, AdMob, Stan's Assets & Facebook!");
+                }
 
                 // =========================================================================
                 // INVENTORY STABILIZATION HOOKS & PROXIES
@@ -13972,110 +13854,117 @@ function initIl2Cpp(module) {
                         dummyKeyVaultInstance.add(0x28).writePointer(dummyGameControlData);
                         dummyKeyVaultInstance.add(0x90).writePointer(dummyServerSetting);
 
-                        Interceptor.replace(baseAddr.add(0x1061598), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x1061598), keepCb(new NativeCallback(function() {
                             return dummyGameControlData;
-                        }, "pointer", []));
+                        }, "pointer", [])));
                         log("[+] Interceptor.replace installed on KeyVault.get_GameControlDataInfo (0x1061598)!");
 
-                        Interceptor.replace(baseAddr.add(0x10613AC), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x10613AC), keepCb(new NativeCallback(function() {
                             return dummyKeyVaultInstance;
-                        }, "pointer", []));
+                        }, "pointer", [])));
                         log("[+] Interceptor.replace installed on KeyVault.get_Instance (0x10613AC)!");
 
                         // KeyVault.ServerSetting stubs (universal offline fallback):
                         // Init (0xB5BED8) -> no-op
-                        Interceptor.replace(baseAddr.add(0xB5BED8), new NativeCallback(function(thisPtr) {}, "void", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0xB5BED8), keepCb(new NativeCallback(function(thisPtr) {}, "void", ["pointer"])));
                         // Find (0xB5C378) -> returns null
-                        Interceptor.replace(baseAddr.add(0xB5C378), new NativeCallback(function(thisPtr, code) {
+                        Interceptor.replace(baseAddr.add(0xB5C378), keepCb(new NativeCallback(function(thisPtr, code) {
                             return ptr(0);
-                        }, "pointer", ["pointer", "int"]));
+                        }, "pointer", ["pointer", "int"])));
                         // get_ServerList (0xB5C660) -> returns null
-                        Interceptor.replace(baseAddr.add(0xB5C660), new NativeCallback(function(thisPtr) {
+                        Interceptor.replace(baseAddr.add(0xB5C660), keepCb(new NativeCallback(function(thisPtr) {
                             return ptr(0);
-                        }, "pointer", ["pointer"]));
+                        }, "pointer", ["pointer"])));
                         log("[+] Interceptor.replace installed on all KeyVault.ServerSetting methods!");
 
-                        // TrackingControl stubs (Tapjoy offline bypass)
-                        Interceptor.replace(baseAddr.add(0x14E32A4), new NativeCallback(function() {}, "void", []));
-                        Interceptor.replace(baseAddr.add(0x14E36C4), new NativeCallback(function() {}, "void", []));
-                        log("[+] Interceptor.replace installed on TrackingControl.Open & OnConnectSuccess!");
+                        // FirebaseControl.Initialize (0xD325A8) -> invoke callback immediately if provided
+                        Interceptor.replace(baseAddr.add(0xD325A8), keepCb(new NativeCallback(function(cb) {
+                            try {
+                                if (cb && !cb.isNull()) invokeSystemAction(cb);
+                            } catch (eFbInit) {}
+                        }, "void", ["pointer"])));
+
+                        // TrackingControl placement callbacks -> return false immediately
+                        var invokeBoolActFn = new NativeFunction(baseAddr.add(0x18DA934), "void", ["pointer", "bool", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0x14E43A4), keepCb(new NativeCallback(function(placement, cb) {
+                            try { if (cb && !cb.isNull()) invokeBoolActFn(cb, 0, NULL); } catch (eTr1) {}
+                        }, "void", ["pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0x14E44E4), keepCb(new NativeCallback(function(placement, cb) {
+                            try { if (cb && !cb.isNull()) invokeBoolActFn(cb, 0, NULL); } catch (eTr2) {}
+                        }, "void", ["pointer", "pointer"])));
                     } catch (eKv) {
                         log("[-] Error replacing KeyVault / TrackingControl: " + eKv.message);
                     }
 
-                    // NetworkControl offline stubs (immediate native resolution)
+                    // NetworkControl offline stubs (immediate native resolution, pinned with keepCb)
                     try {
                         // NetworkControl.<OnOpen>d__86.MoveNext (0xEEE170) -> returns false (coroutine completed)
-                        Interceptor.replace(baseAddr.add(0xEEE170), new NativeCallback(function(thisPtr) {
+                        Interceptor.replace(baseAddr.add(0xEEE170), keepCb(new NativeCallback(function(thisPtr) {
                             return 0;
-                        }, "bool", ["pointer"]));
+                        }, "bool", ["pointer"])));
 
                         // NetworkControl.get_IsOpened (0xC06354) -> true
-                        Interceptor.replace(baseAddr.add(0xC06354), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC06354), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_IsMaintenanceChecked (0xC06424) -> true
-                        Interceptor.replace(baseAddr.add(0xC06424), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC06424), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_IsDone (0xC0668C) -> true
-                        Interceptor.replace(baseAddr.add(0xC0668C), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC0668C), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_IsValid (0xC066F0) -> true
-                        Interceptor.replace(baseAddr.add(0xC066F0), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC066F0), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_ServerState (0xC067FC) -> 0 (Normal)
-                        Interceptor.replace(baseAddr.add(0xC067FC), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC067FC), keepCb(new NativeCallback(function() {
                             return 0;
-                        }, "int", []));
+                        }, "int", [])));
 
                         // NetworkControl.CheckServerUrl (0xC080B8) -> no-op
-                        Interceptor.replace(baseAddr.add(0xC080B8), new NativeCallback(function() {}, "void", []));
+                        Interceptor.replace(baseAddr.add(0xC080B8), keepCb(new NativeCallback(function() {}, "void", [])));
 
                         // NetworkControl.CheckServerUrl_Step2 (0xC08384) -> no-op
-                        Interceptor.replace(baseAddr.add(0xC08384), new NativeCallback(function() {}, "void", []));
+                        Interceptor.replace(baseAddr.add(0xC08384), keepCb(new NativeCallback(function() {}, "void", [])));
 
                         // NetworkControl.SetManifest (0xC083E0) -> no-op
-                        Interceptor.replace(baseAddr.add(0xC083E0), new NativeCallback(function(str) {}, "void", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0xC083E0), keepCb(new NativeCallback(function(str) {}, "void", ["pointer"])));
 
                         // EntryScene.get_IsAllCompleted (0xE20628) -> returns true (1)
-                        Interceptor.replace(baseAddr.add(0xE20628), new NativeCallback(function(thisPtr) {
+                        Interceptor.replace(baseAddr.add(0xE20628), keepCb(new NativeCallback(function(thisPtr) {
                             return 1;
-                        }, "bool", ["pointer"]));
+                        }, "bool", ["pointer"])));
 
                         log("[+] Interceptor.replace installed on NetworkControl & EntryScene offline stubs!");
                     } catch (eNet) {
                         log("[-] Error replacing NetworkControl / EntryScene: " + eNet.message);
                     }
 
-                    // AdPopcorn & GoogleMobileAds offline stubs
+                    // AdPopcorn offline stubs (GoogleMobileAdsScript already ret-patched via Memory.patchCode)
                     try {
                         // AdPopcornControl.Initialize (0x12225EC) -> no-op
-                        Interceptor.replace(baseAddr.add(0x12225EC), new NativeCallback(function() {}, "void", []));
+                        Interceptor.replace(baseAddr.add(0x12225EC), keepCb(new NativeCallback(function() {}, "void", [])));
                         // AdPopcornControl.SetUserID (0x12233F0) -> no-op
-                        Interceptor.replace(baseAddr.add(0x12233F0), new NativeCallback(function(uid) {}, "void", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0x12233F0), keepCb(new NativeCallback(function(uid) {}, "void", ["pointer"])));
                         // AdPopcornControl.get_IsOnAdPopcorn (0x122DA10) -> false (0)
-                        Interceptor.replace(baseAddr.add(0x122DA10), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x122DA10), keepCb(new NativeCallback(function() {
                             return 0;
-                        }, "bool", []));
+                        }, "bool", [])));
                         // AdPopcornOfferwallUnityPluginAOS.getInstance (0x122DA78) -> null
-                        Interceptor.replace(baseAddr.add(0x122DA78), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x122DA78), keepCb(new NativeCallback(function() {
                             return ptr(0);
-                        }, "pointer", []));
+                        }, "pointer", [])));
 
-                        // GoogleMobileAdsScript.InitADX (0xD45BAC) -> no-op
-                        Interceptor.replace(baseAddr.add(0xD45BAC), new NativeCallback(function(cb) {}, "void", ["pointer"]));
-                        // GoogleMobileAdsScript.Start (0xD45408) -> no-op
-                        Interceptor.replace(baseAddr.add(0xD45408), new NativeCallback(function(thiz) {}, "void", ["pointer"]));
-                        log("[+] Interceptor.replace installed on AdPopcorn & AdMob offline stubs!");
+                        log("[+] Interceptor.replace installed on AdPopcorn offline stubs!");
                     } catch (eAds) {
-                        log("[-] Error replacing AdPopcorn / AdMob: " + eAds.message);
+                        log("[-] Error replacing AdPopcorn: " + eAds.message);
                     }
 
                     // get_IsRCard (0xB523E4)
@@ -32346,14 +32235,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         });
 
-                        Interceptor.attach(baseAddr.add(0x125C3F4), { // EnhancedScroller.GetCellView
+                        Interceptor.attach(baseAddr.add(0x125C3F4), { // EnhancedScroller.GetCellView (silent fast path)
                             onEnter: function (args) {
                                 try {
-                                    var scr = args[0];
                                     var cPref = args[1];
                                     var validPref = cPref && !cPref.isNull() && cPref.compare(ptr(0x10000000)) >= 0 && cPref.compare(ptr("0x0001000000000000")) < 0;
                                     var mCached = validPref ? cPref.add(0x10).readPointer() : NULL;
-                                    log("[🎵 SCROLLER GetCellView] scroller=" + scr + " cellPrefab=" + cPref + " m_CachedPtr=" + mCached);
                                     if (mCached.isNull()) {
                                         if (savedCloneCell && !savedCloneCell.isNull() && savedCloneCell.compare(ptr(0x10000000)) >= 0 && !savedCloneCell.add(0x10).readPointer().isNull()) {
                                             args[1] = savedCloneCell;
@@ -32366,23 +32253,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 } catch (eScGcv) {
                                     log("[-] Error in SCROLLER GetCellView onEnter: " + eScGcv.message);
                                 }
-                            },
-                            onLeave: function (retval) {
-                                log("[🎵 SCROLLER GetCellView] LEAVE retval=" + retval);
-                            }
-                        });
-
-                        Interceptor.attach(baseAddr.add(0x10BE470), { // Object.Instantiate<GameObject>
-                            onEnter: function (args) {
-                                try {
-                                    var orig = args[0];
-                                    var validOrig = orig && !orig.isNull() && orig.compare(ptr(0x10000000)) >= 0 && orig.compare(ptr("0x0001000000000000")) < 0;
-                                    var mCached = validOrig ? orig.add(0x10).readPointer() : NULL;
-                                    log("[🌱 INSTANTIATE] original=" + orig + " m_CachedPtr=" + mCached);
-                                } catch (eInst) {}
-                            },
-                            onLeave: function (retval) {
-                                log("[🌱 INSTANTIATE] LEAVE retval=" + retval);
                             }
                         });
 
@@ -32965,6 +32835,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 // Periodic SceneControl State Monitor & LobbyScene Auto-Enlace
                 var sceneUpdateCounter = 0;
+                var lastLoggedSceneId = -1;
                 var cachedLobbyStr = NULL;
                 var globalSceneInstance = NULL;
                 var isLobbyIntegrated = false;
@@ -34623,13 +34494,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }
                     } catch (eW) {}
-                }, 100);
+                }, 300);
 
                 // Scene.Update (0xD5330C) -> runs every frame, safe guarded against null vtable during scene transitions
                 try {
                     var invokeStateTaskFn = new NativeFunction(baseAddr.add(0x1DEBE44), "void", ["pointer", "pointer"]);
                     var cachedOnUpdateFns = {};
-                    Interceptor.replace(baseAddr.add(0xD5330C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xD5330C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         if (!thisPtr || thisPtr.isNull()) return;
                         if (pendingSceneCommand) {
                             var cmd = pendingSceneCommand;
@@ -34672,7 +34543,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 invokeStateTaskFn(multipleTasks, NULL);
                             }
                         } catch (eScUpRun) {}
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on Scene.Update (0xD5330C) [Zero-Crash Transition Guard]!");
                 } catch (eScUp) {
                     log("[-] Error replacing Scene.Update: " + eScUp.message);
@@ -34841,23 +34712,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 } catch (de) {}
                             }
 
-                            if (sceneUpdateCounter % 60 === 0) {
+                            if (sceneId !== lastLoggedSceneId) {
+                                lastLoggedSceneId = sceneId;
                                 log("[🔍 SCENE MONITOR] SceneId: " + sceneId +
                                     " | SceneObj: " + sceneObj +
                                     " | SceneInstance: " + sceneInstance +
-                                    " | Async: " + asyncOp + " (done: " + isDone + ", mDone: " + doneVal + ", prog: " + progressVal.toFixed(4) + ")" +
+                                    " | Async: " + asyncOp + " (done: " + isDone + ", prog: " + progressVal.toFixed(4) + ")" +
                                     " | Changing: " + isChanging);
-
-                                if (sceneId === 3 && sceneUpdateCounter % 180 === 0) {
-                                    try {
-                                        var futexVal = baseAddr.add(0x3392580).readU32();
-                                        var owner = baseAddr.add(0x33925c0).readPointer();
-                                        var recurCount = baseAddr.add(0x33925c8).readU32();
-                                        log("[🔒 IL2CPP LOCK] futex: " + futexVal + " | owner: " + owner + " | recur: " + recurCount);
-                                    } catch (te) {
-                                        log("[-] Error inspecting lock: " + te.message);
-                                    }
-                                }
                             }
 
                             // CardBook UI activation monitor
@@ -34869,35 +34730,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             } else if (sceneId !== 5) {
                                 isCardBookActivated = false;
                                 activeCardBookSceneInstance = NULL;
-                            }
-
-                            // Check scene navigation command file every 30 frames (fallback)
-                            if (sceneUpdateCounter % 30 === 0) {
-                                try {
-                                    if (!cachedCmdPathStr || cachedCmdPathStr.isNull()) {
-                                        cachedCmdPathStr = createIl2CppString("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/scene_cmd.txt");
-                                        if (il2cpp_gchandle_new) il2cpp_gchandle_new(cachedCmdPathStr, 0);
-                                        cachedExistsMethod = findMethod("mscorlib", "System.IO", "File", "Exists", 1);
-                                        cachedReadAllTextMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllText", 1);
-                                        cachedDeleteMethod = findMethod("mscorlib", "System.IO", "File", "Delete", 1);
-                                    }
-                                    if (cachedExistsMethod) {
-                                        cmdReusableBuf.writePointer(cachedCmdPathStr);
-                                        excReusableBuf.writePointer(NULL);
-                                        var cmdExists = il2cpp_runtime_invoke(cachedExistsMethod, NULL, cmdReusableBuf, excReusableBuf);
-                                        if (cmdExists && cmdExists.toInt32() !== 0) {
-                                            var txtObj = il2cpp_runtime_invoke(cachedReadAllTextMethod, NULL, cmdReusableBuf, excReusableBuf);
-                                            il2cpp_runtime_invoke(cachedDeleteMethod, NULL, cmdReusableBuf, excReusableBuf);
-                                            if (!txtObj.isNull()) {
-                                                var cmdRaw = readIl2CppString(txtObj).trim();
-                                                if (cmdRaw.indexOf("eval:") !== 0) {
-                                                    cmdRaw = cmdRaw.replace(/['"]/g, '').trim();
-                                                }
-                                                executeSceneCommand(cmdRaw);
-                                            }
-                                        }
-                                    }
-                                } catch (eCmd) {}
                             }
 
                             // Native SceneControl handles scene integration cleanly.
@@ -34938,8 +34770,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         if (futexVal !== 0) {
                             fastMutexHoldCount++;
-                            // Only intervene if stuck for > 5 seconds (50 ticks) AND actual recursive deadlock (recurCount >= 2)
-                            if (fastMutexHoldCount >= 50) {
+                            // Only intervene if stuck for > 5 seconds (20 ticks @ 250ms) AND actual recursive deadlock (recurCount >= 2)
+                            if (fastMutexHoldCount >= 20) {
                                 var owner = pOwner.readPointer();
                                 var recurCount = pRecur.readU32();
 
@@ -34969,7 +34801,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     } catch (e) {
                         log("[-] Error in independent watchdog: " + e.message);
                     }
-                }, 100);
+                }, 250);
 
                 // Universal UnityTLS Certificate Verify Bypass in libunity.so (Curl error 60)
                 try {
@@ -36351,8 +36183,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
     log("[DEBUG] initIl2Cpp complete, starting installCSharpHooks polling...");
     installCSharpHooks();
+    var pollTicks = 0;
     var pollInterval = setInterval(function () {
-        if (hooksInstalled) {
+        pollTicks++;
+        if (hooksInstalled || pollTicks >= 150) {
             clearInterval(pollInterval);
         } else {
             installCSharpHooks();

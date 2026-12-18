@@ -6280,3 +6280,28 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Misiones (Daily / Weekly / Event):** apertura limpia de `Custom/Popup_Mission`, **0** popups `Try Again`, **0** warnings `REQUSET IS NOT OK! ... -30002`, escudos instalados `[🛡️ API EXCEPT] ApiExceptControl + 9 ViewControl network popup shields installed!`.
 * **Artist Pack — JinSoul (`equippedArtistPack = 6`):** verificados visualmente en frío el botón **Ready** con firma (`holkjb/6_rb.i.bytes`), el botón **Start** con firma (`holkjb/6_sb.i.bytes`) y las voces nativas en `logcat` (`6_r0.a.bytes` Ready `id=5`, `6_s0.a.bytes` Start `id=8`, `6_i0.a.bytes` InGame `id=20`).
 * **Artist Pack — Cambio a HeeJin (`equippedArtistPack = 0`):** verificados visualmente en frío el cambio de firma en **Ready** (`holkjb/0_rb.i.bytes`), **Start** (`holkjb/0_sb.i.bytes`) y voz nativa de Shop (`0_h0.a.bytes` `id=9`). Perfil original de usuario restaurado intacto al finalizar QA.
+
+---
+
+### ✅ CHECKPOINT 72 — Auditoría de Servicios Dalcomsoft en Segundo Plano y Optimización de Lag entre Escenas (2026-12-19)
+
+#### 1. Eliminación de Cuellos de Botella de Syscalls, Disco y Polling (`app/src/main/assets/libscript.js`)
+* **Trampas Frida globales retiradas (`libc.so!open`, `libc.so!openat`, doble `libandroid.so!AAssetManager_open`):** eliminados 4 hooks de depuración obsoletos que interceptaban cada apertura de archivo en todo el proceso durante las cargas de escena (conservando intacto el escudo `libc.so!{unlink,remove,unlinkat}` sobre `asiudgasg/`).
+* **Perfil en memoria `O(1)` y reducción de I/O:** `checkProfileResetTrigger()` ahora se ejecuta una sola vez al arrancar (`profileResetChecked`) en lugar de llamar a `libc!access("reset_profile.txt")` en los 159 call sites de `loadPlayerProfile()`; `savePlayerProfile()` escribe `FALLBACK_PATH` únicamente si falla `PROFILE_PATH`.
+* **Limpieza de `UnityMain` y polling:** silenciado el spam síncrono en `Object.Instantiate` (`0x10BE470`) y `EnhancedScroller.GetCellView` (`0x125C3F4`) (conservando el prefab-rescue guard), eliminado el polling duplicado `System.IO.File.Exists("scene_cmd.txt")` cada 30 frames dentro de `SceneControl.Update`, silenciado `SCENE MONITOR`/`IL2CPP LOCK` por segundo (loguea solo al cambiar de `sceneId`), relajados los intervalos de `scene_cmd.txt` (`100ms → 300ms`) y del FastMutex watchdog (`100ms → 250ms`), y detenido limpiamente `pollInterval` (`CS POLL`) tras inicializar o superar 150 ticks (eliminando el bucle infinito `#5800+`).
+
+#### 2. Cortacircuitos Offline Dalcomsoft y Parcheo Completo de SDKs (`app/src/main/assets/libscript.js`)
+* **Cortacircuitos offline `Client`:** reemplazados `Client.request` (`0xC4BB78`), `Client.requestFront` (`0xC4BCF8`) y `Client.requestRetry` (`0xC4BDD0`) con `keepCb(...)` para completar al instante (`0 ms`) cualquier RPC de Dalcom no enganchado sin abrir sockets ni colgar coroutines; retiradas las redirecciones obsoletas a `10.0.2.2:8000` en `Client.endpoint`, `libc.so!getaddrinfo` y `libc.so!connect`.
+* **Telemetría, Firebase, Tracking y Facebook desactivados con `Memory.patchCode` (flush I-Cache ARM64) + `keepCb(...)`:** añadidos `TrackingBusinessControl.{SendProvideList,SendProvideList_EarnAds,SendDiamond,SendRhythmPoint}` (`0x14DFFC0`, `0x14E0270`, `0x14E0A88`, `0x14E0C9C`), `TrackingControl.{TrackPurchase,TrackEvent(x3),StartSession,EndSession,SetTargetingData}` (`0x14E3C1C`, `0x14E3CB8`, `0x14E3CBC`, `0x14E026C`, `0x14E4EC0`, `0x14E4E64`, `0x14E4F1C`), `FirebaseControl.{InitializeFirebase,RequestFCMToken,CheckAppOpenByNotification,SendAppOpenToServer,SubscribeTopic,UnSubscribeTopic,SetUserID}` (`0xD328C0..0xD340B8`) y `FacebookControl.Init` (`0xD2D7D0`); eliminados 4 doble-parcheos (`0x14E32A4`, `0x14E36C4`, `0xD45BAC`, `0xD45408`); añadidos callbacks `keepCb(...)` para `FirebaseControl.Initialize` (`0xD325A8`), `TrackingControl.{Request,Show}PlacementContent` (`0x14E43A4`, `0x14E44E4`), `KeyVault`, `NetworkControl`, `AdPopcorn` y `Scene.Update` (`0xD5330C`).
+
+#### 3. Resultados Comparativos Antes vs Después (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS** (diff neto en `libscript.js`: **+152 / -318 líneas**).
+* **Tiempos de transición (Antes → Después):**
+  - `Lobby → CardBook`: **543 ms → 260 ms (-52%)**
+  - `Lobby → SelectMusic (Ready)`: **333 ms → 253 ms (-24%)**
+  - `SelectMusic → Lobby`: **timeout/crash (15,000 ms) → 50 ms**
+  - **Circuito completo de 6 escenas:** **28,713 ms → 19,229 ms (-33%)**, PID intacto (`16983` / `17652`).
+* **Auditoría de Red, Spam y Estabilidad (sesión completa `Cold Boot → Title → Lobby → Inventory → CardBook → Lobby → Shop → Lobby → SelectMusic`):**
+  - `OFFLINE RPC` fugados: **0** | `DNS/PORT REDIRECT (10.0.2.2:8000)`: **0** | `REQUSET IS NOT OK / -30002`: **0**
+  - `INSTANTIATE` spam: **74 → 0** | `SCROLLER GetCellView` spam: **44 → 0** | `CS POLL` infinito: **detenido tras boot** | `IL2CPP LOCK` spam: **0**
+  - `NullReferenceException`: **0** | `SIGSEGV / SIGABRT`: **0** | Artist Pack firmas & voces: **PASS**.

@@ -50,6 +50,24 @@
 
 ---
 
+## ⚡ Performance & Offline Optimization Benchmarks
+
+Measured on `emulator-5554` before and after removing obsolete global file-open syscall traps (`open`/`openat`/duplicate `AAssetManager_open`), eliminating dead `10.0.2.2:8000` socket redirections via an immediate `Client.request` offline circuit breaker, patching remaining background telemetry/SDK calls (`TrackingBusinessControl`, `TrackingControl`, `FirebaseControl`, `FacebookControl`) with ARM64 `Memory.patchCode`, and silencing hot-path `UnityMain` polling/logging:
+
+| Metric / Test | Before (Baseline) | After (Optimized) |
+| :--- | :---: | :---: |
+| `Lobby → CardBook` | `543 ms` | **`260 ms` (-52%)** |
+| `Lobby → SelectMusic (Ready)` | `333 ms` | **`253 ms` (-24%)** |
+| `SelectMusic → Lobby` | `15,000 ms` (timeout/crash) | **`50 ms`** |
+| **Full 6-Scene Navigation Circuit** | `28,713 ms` | **`19,229 ms` (-33%)** |
+| `INSTANTIATE` / `SCROLLER` Log Spam | `74` / `44` | **`0` / `0`** |
+| Infinite `CS POLL` / `IL2CPP LOCK` | Infinite loop (`#5800+`) / `1` | **Stopped after boot / `0`** |
+| Leaked `OFFLINE RPC` / `10.0.2.2` / `-30002` | Active `10.0.2.2` redirects | **`0` / `0` / `0`** |
+| `NullReferenceException` / `SIGSEGV` / `SIGABRT` | 1 `SIGABRT` in circuit | **`0` / `0` / `0`** |
+| Functional Regression (Lobby, Shop, Artist Pack & Voices) | — | **PASS** |
+
+---
+
 ## 📸 Screenshots
 
 | Title Screen (`TOUCH TO START`) | Lobby (`weoihxd` + League & Shop) |
