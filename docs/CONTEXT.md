@@ -6087,3 +6087,41 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
   - `PROFILE SELECT` (`qa_standalone_04_profile_select.png`): `756 disk-backed profiles`, 9/9 HeeJin, 9/9 HyunJin y 9/9 HaSeul con 0 siluetas grises.
   - `More → Help` (`qa_standalone_05_help.png`) y `More → Notice` (`qa_standalone_06_notice.png`): guías `lkjoiulkj/` y artes `pzoxicubyb/` renderizados nítidamente.
   - `Settings → Check Timing` (`qa_standalone_07_checktiming.png`): entrada limpia sin crash, fondo OT12 `[+ +]`, pausa en `CHECK YOUR RHYTHM / TOUCH TO START`, notas de calibración activas y retorno limpio al Lobby.
+
+---
+
+### ✅ CHECKPOINT 64 — Restauración Nativa de First Clear Card Pack Reward (`Custom/Popup_Card_Get` / `OpenCardPackView`) (2026-12-18)
+
+#### 1. Arquitectura Nativa de Recompensas en `ResultScene`
+* **Tubería nativa verificada en `libil2cpp.so`:**
+  - `ResultScene.ResultPlayComplete` (`0xF960CC`) ejecuta `ProvideControl.Clear()` (`0xDF1B0C`) y `ProvideControl.AddRewards(list, tag, -1)` (`0xDF819C`) para los 5 tags oficiales: `"clearReward"`, `"burningTime"`, `"combackBonus"`, `"leagueBonus"` y `"anniversaryBonus"`.
+  - Al concluir las animaciones de puntaje/estrellas y popups previos (`Popup_New_Record` / `LeagueLeaderCardPopup`), `ResultScene.<SetStateResultReward>d__50.MoveNext` (`0xBE6BC0`) invoca `ProvideControl.Open(p, callback, "clearReward")` (`0xDF85F0`) → `OpenPopup("clearReward")` (`0xDF884C`) → `OpenCard` (`0xDF9498`) → `OpenCardPack` (`0xDFE058`), abriendo automáticamente `Custom/Popup_Card_Get` (`OpenCardPackView`) cuando existe un `RecentProvide` con `tag = "clearReward"`, `item = 0` (`PaymentCategory.CARD_PACK_NORMAL`), `quantity = 1` y `Context = JArray([cardJson])`.
+* **Decisiones confirmadas:**
+  - **Disparador:** 1 vez por dificultad de cada canción (`easy` / `normal` / `hard`, hasta 3 sobres por canción; nunca en modo Rehearsal).
+  - **Grado:** Siempre Grado C (`grade = 0`, `level = 1`, `isPrism = false`), calculado vía `getCardBaseStats(0, 1, false)`.
+
+#### 2. Implementación Offline en [`app/src/main/assets/libscript.js`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js)
+* **Extensión de `createProvideListForRp`:** Soporta ahora `ent.item` (default `10` para RP), `ent.contextPtr` (escrito en `rpObj + 0x28` si no es nulo) y `ent.providableItemCode` (default `4`), en el mismo scope que `handleOfflineStageComplete`.
+* **Nuevo helper `generateFirstClearCardForSong(musicCode, profile, targetGrade)`:**
+  - Resuelve `groupData` y `analyticsData` desde `getMsdSongCatalog()[musicCode]` (92 canciones en `msd.json`).
+  - Construye/cachea pools desde `cdd.json` y `tmd.json` excluyendo cartas de material (`material === 1`, códigos `30001..30099`), `type !== 0` y temas con `rehearsalTheme === true`.
+  - Normaliza títulos quitando `[Verse N]` / `[Full]`, separadores `_` / ` - ` y puntuación; prioriza coincidencia exacta de tema dentro del mismo `groupID` (66 canciones con match directo), con fallback a temas normales (`limitedType === 0`) y luego al grupo completo (92/92 canciones cubiertas).
+  - Genera el esquema real del proyecto `{ objectID, energy, score, level: 1, cardID, grade: 0, isEquip: false, isLock: false, isPrism: false }` con `objectID >= 900001` único.
+* **Detección persistente en `handleOfflineStageComplete`:**
+  - Evalúa `!isRehearsal && musicCode > 0` antes de mutar grados previos, exigiendo `!rec.firstClearClaimed[diffKey]` y que el grado previo de la dificultad sea `null`/`undefined`/`< 0` (compatibilidad con perfiles existentes).
+  - Persiste `rec.firstClearClaimed[diffKey] = true`, agrega la carta a `profile.inventoryCards`, llama `savePlayerProfile(profile)` + `syncAccountOwnedCards()`, invalida `isCardBookDataEnsured = false` e inyecta la entrada `{ tag: "clearReward", item: 0, quantity: 1, contextPtr: jParse([firstClearCard]), providableItemCode: 0 }` en `provideList`.
+* **Fix de visibilidad de `ResultScene` al cerrar `CardGetPopup`:**
+  - En `Popup.Close.onLeave` (`0x114247C`) se agregó balanceo 1:1 para popups que cerraban sin disparar `OnShowPopupEvent(false)` y re-aseguramiento de `SceneControl.ShowScene()` (`0xD575F0`, idempotente cuando `SceneControl.static_fields + 0x78` `HideSceneCount <= 0`) al cerrar `CardGetPopup` y al completar el callback de `CommonPopupControl.OpenCardBookGradeupPopup` (`0xACB070`).
+* **Sincronización de librerías nativas:** `app/src/main/assets/libscript.js` propagado a `app/src/main/lib/arm64-v8a/libscript.so` y `app/src/main/lib/armeabi-v7a/libscript.so`; `node --check` pasó sin errores.
+
+#### 3. QA Visual + Logcat + `player_profile.json` en `emulator-5554` (`PASS ✅`)
+* **1.ª limpieza (`Hi High [Verse 1]`, `code=1001`, Easy, flujo nativo vía `IngameView.OnEnd()` → `SetStateStageClear` → `ResultScene`):**
+  - Logcat confirmó `[🎁 FIRST CLEAR] Selected cardID=1006/1003 (objectID=900001, grade=0, group=1001, match=theme_exact(hihigh))`, `[🃏 SHOP SYNC] AddCardList registered 1 new pack CardItems into live Inventory!` y apertura automática de `Custom/Popup_Card_Get`.
+  - Capturas verificadas: sobre animado naranja `CARD OPEN / 1 Card / Touch to open!` (`qa_fc_30_envelope.png`), revelación de carta Grado C Nivel 1 (`Kim Lip — Hi High [++]`, 1/5 estrellas, `Auto Equip` / `OK`, `qa_fc_31_reveal.png`), y retorno automático limpio a `ResultScene` visible (`CLEARED`, `310,000`, `Retry / Lobby / Music Select`, `qa_fc_35_final_return.png`) tras `OK`, sin stalls de red ni errores en `CardBook`.
+  - `player_profile.json`: `inventoryCards` pasó de `679 → 680` (0 duplicados), con `objectID: 900001`, `grade: 0`, `level: 1`, `isPrism: false` y `musicRecords["1001"].firstClearClaimed.easy = true`.
+* **2.ª limpieza (misma canción + Easy):**
+  - Logcat confirmó `[🎵 STAGE COMPLETE] song=1001, diff=0, score=310000, stars=3, earnedRP=536`, sin `FIRST CLEAR` ni `Popup_Card_Get`.
+  - `player_profile.json`: `total_cards` se mantuvo en `680` y `playCount` incrementó a `2`.
+* **Compilación y Firma Verificadas (`PASS ✅`):**
+  - `app-dev-debug.apk` (**161 MB**, `SHA-256: 7fc079f21ad00da86afe4997b322e96f45e8fa95807a0912f256ebd8fc7a5811`): compilado con `:app:assembleDevDebug`, firma v2 verificada con `apksigner verify`, instalado en `emulator-5554` y verificado sin override externo (`/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/libscript.js` eliminado).
+  - `app-standalone-release.apk` (**887 MB**, `standalone_files.zip`: 740.01 MB, **8,764 archivos activos**, `digest=8ce2485b6e1c57d0`, `SHA-256: 6558b1134cf8c1cd6b2e4ff2b2dc74e7a0ad230cff8dbcae47aa2559e8eb9a99`): empaquetado con `tools/deploy/build_standalone_assets.py`, compilado con `:app:assembleStandaloneRelease` y verificado con `apksigner verify` (APK Signature Scheme v2).

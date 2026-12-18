@@ -23079,6 +23079,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var buildingPopupStack = [];
                     var closingPopupStack = [];
                     var hiddenScenePopups = {};
+                    var hideSceneGlobalFn = new NativeFunction(baseAddr.add(0xD57338), "void", []);
+                    var showSceneGlobalFn = new NativeFunction(baseAddr.add(0xD575F0), "void", []);
                     try {
                         Interceptor.attach(baseAddr.add(0x114AE24), {
                             onEnter: function(args) {
@@ -23135,10 +23137,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             isCardBookDetailOpen = false;
                                             log("[🚪 CARDBOOK DETAIL CLOSE] CardBookDetailPopup closed; isCardBookDetailOpen set to false.");
                                         }
+                                        if (this.className === "CardGetPopup") {
+                                            try {
+                                                var scClsCg = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "SceneControl");
+                                                var scSfCg = (scClsCg && !scClsCg.isNull()) ? scClsCg.add(0xB8).readPointer() : NULL;
+                                                if (!scSfCg.isNull() && scSfCg.add(0x78).readS32() <= 0) {
+                                                    showSceneGlobalFn();
+                                                    log("[👁️ CARD_GET CLOSE] Re-ensured active scene visibility after CardGetPopup close!");
+                                                }
+                                            } catch (eCgShw) {}
+                                        }
                                     }
                                 } catch (eClsPopGo) {}
                                 if (this.popKey && hiddenScenePopups[this.popKey]) {
                                     delete hiddenScenePopups[this.popKey];
+                                    log("[👁️ ON_SHOW_POPUP] Balancing leaked HideScene() on Popup.Close exit (" + (this.className || "Popup") + ") -> ShowScene()");
+                                    try { showSceneGlobalFn(); } catch (eShwBal) {}
                                 }
                                 if (closingPopupStack.length > 0) closingPopupStack.pop();
                                 activeClosingPopupClass = closingPopupStack.length > 0
@@ -23153,9 +23167,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                     // TopViewControl.OnShowPopupEvent (0xB2EC60) -> Universal exact 1:1 HideScene/ShowScene balance across all popups
                     try {
-                        var hideSceneGlobalFn = new NativeFunction(baseAddr.add(0xD57338), "void", []);
-                        var showSceneGlobalFn = new NativeFunction(baseAddr.add(0xD575F0), "void", []);
-
                         Interceptor.replace(baseAddr.add(0xB2EC60), keepCb(new NativeCallback(function(thiz, show) {
                             if (show !== 0) {
                                 if (buildingPopupStack.length > 0) {
@@ -23391,6 +23402,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 log("[-] Error invoking OpenCardBookGradeupPopup callback: " + eCb.message);
                             }
                         }
+                        try {
+                            var scClsGu = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "SceneControl");
+                            var scSfGu = (scClsGu && !scClsGu.isNull()) ? scClsGu.add(0xB8).readPointer() : NULL;
+                            if (!scSfGu.isNull() && scSfGu.add(0x78).readS32() <= 0) {
+                                showSceneGlobalFn();
+                                log("[👁️ CARDBOOK] Re-ensured active scene visibility after OpenCardBookGradeupPopup!");
+                            }
+                        } catch (eGuShw) {}
                     }, "void", ["pointer", "bool", "pointer"])));
                     log("[+] Interceptor.replace installed on CommonPopupControl.OpenCardBookGradeupPopup (0xACB070)!");
                 } catch (eCbg) {
@@ -25768,10 +25787,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var rpObj = il2cpp_object_new(rpCls);
                             new NativeFunction(baseAddr.add(0xF87928), "void", ["pointer", "pointer"])(rpObj, NULL);
                             rpObj.add(0x10).writePointer(createIl2CppString(ent.tag || "rhythmPoint"));
-                            rpObj.add(0x18).writeS32(10); // PaymentCategory.FREE_RHYTHM_POINT
+                            rpObj.add(0x18).writeS32(ent.item !== undefined ? ent.item : 10); // Default: PaymentCategory.FREE_RHYTHM_POINT
                             rpObj.add(0x1C).writeU8(1);   // Nullable.hasValue = true
                             rpObj.add(0x20).writeS32(parseInt(ent.quantity, 10) || 0);
-                            rpObj.add(0x30).writeS32(4);  // ProvidableItem_Cash.FREE_RHYTHM_POINT
+                            if (ent.contextPtr && !ent.contextPtr.isNull()) {
+                                rpObj.add(0x28).writePointer(ent.contextPtr);
+                            }
+                            rpObj.add(0x30).writeS32(ent.providableItemCode !== undefined ? ent.providableItemCode : 4);  // Default: ProvidableItem_Cash.FREE_RHYTHM_POINT
 
                             var pdObj = il2cpp_object_new(pDataCls);
                             pdCtorFn(pdObj, rpObj, NULL);
@@ -25837,6 +25859,141 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             log("[-] Direct Action<int>.Invoke error: " + eInv.message + " -> falling back to safeInvokeActionInt");
                             safeInvokeActionInt(callbackPtr, 1000);
                         }
+                    }
+                }
+
+                var firstClearPoolsByGroup = null;
+
+                function extractTitleCandidates(analyticsData) {
+                    var res = [];
+                    if (!analyticsData || typeof analyticsData !== "string") return res;
+                    var part = analyticsData;
+                    var idxU = part.indexOf("_");
+                    var idxD = part.indexOf(" - ");
+                    if (idxU >= 0 && (idxD < 0 || idxU < idxD)) {
+                        part = part.slice(idxU + 1);
+                    } else if (idxD >= 0) {
+                        part = part.slice(idxD + 3);
+                    }
+                    part = part.replace(/\[verse\s*\d+\]/gi, "").replace(/\[full\]/gi, "").trim();
+                    var normFull = part.toLowerCase().replace(/[^a-z0-9]/g, "");
+                    if (normFull) res.push(normFull);
+                    var parenMatch = part.match(/\(([^)]+)\)/);
+                    if (parenMatch && parenMatch[1]) {
+                        var normParen = parenMatch[1].toLowerCase().replace(/[^a-z0-9]/g, "");
+                        if (normParen && res.indexOf(normParen) < 0) res.push(normParen);
+                    }
+                    return res;
+                }
+
+                function ensureFirstClearCardPools() {
+                    if (firstClearPoolsByGroup) return firstClearPoolsByGroup;
+                    firstClearPoolsByGroup = {};
+                    try {
+                        var tmdMap = {};
+                        var rawTmd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/tmd.json");
+                        if (rawTmd) {
+                            if (rawTmd.charCodeAt(0) === 0xFEFF) rawTmd = rawTmd.slice(1);
+                            var tArr = JSON.parse(rawTmd);
+                            for (var ti = 0; ti < tArr.length; ti++) {
+                                if (tArr[ti] && tArr[ti].code !== undefined) tmdMap[parseInt(tArr[ti].code, 10)] = tArr[ti];
+                            }
+                        }
+                        var rawCdd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/cdd.json");
+                        if (rawCdd) {
+                            if (rawCdd.charCodeAt(0) === 0xFEFF) rawCdd = rawCdd.slice(1);
+                            var cArr = JSON.parse(rawCdd);
+                            for (var ci = 0; ci < cArr.length; ci++) {
+                                var cm = cArr[ci];
+                                if (!cm || cm.material === 1 || (cm.type !== undefined && cm.type !== 0)) continue;
+                                var cCode = parseInt(cm.code, 10) || 0;
+                                if (cCode <= 0 || (cCode >= 30001 && cCode <= 30099)) continue;
+                                var tm = tmdMap[parseInt(cm.theme, 10)];
+                                if (tm && tm.rehearsalTheme) continue;
+                                var gid = parseInt(cm.groupID, 10) || 1001;
+                                if (!firstClearPoolsByGroup[gid]) {
+                                    firstClearPoolsByGroup[gid] = { all: [], normal: [], byThemeNorm: {} };
+                                }
+                                var bucket = firstClearPoolsByGroup[gid];
+                                bucket.all.push(cCode);
+                                var isLe = !!(tm && (parseInt(tm.limitedType, 10) || 0) !== 0);
+                                if (!isLe) bucket.normal.push(cCode);
+                                if (tm && tm.analyticsData) {
+                                    var keys = extractTitleCandidates(tm.analyticsData);
+                                    for (var ki = 0; ki < keys.length; ki++) {
+                                        var k = keys[ki];
+                                        if (!bucket.byThemeNorm[k]) bucket.byThemeNorm[k] = [];
+                                        bucket.byThemeNorm[k].push(cCode);
+                                    }
+                                }
+                            }
+                        }
+                    } catch (eFcp) {
+                        log("[-] ensureFirstClearCardPools error: " + eFcp.message);
+                    }
+                    return firstClearPoolsByGroup;
+                }
+
+                function generateFirstClearCardForSong(musicCode, profile, targetGrade) {
+                    try {
+                        var grade = (targetGrade !== undefined && targetGrade !== null) ? parseInt(targetGrade, 10) : 0;
+                        var catalog = getMsdSongCatalog();
+                        var meta = catalog ? catalog[musicCode] : null;
+                        var gid = (meta && meta.groupData) ? (parseInt(meta.groupData, 10) || 1001) : 1001;
+                        var pools = ensureFirstClearCardPools();
+                        var bucket = pools[gid];
+                        var chosenPool = null;
+                        var matchKind = "fallback_default";
+
+                        if (bucket) {
+                            if (meta && meta.analyticsData) {
+                                var songKeys = extractTitleCandidates(meta.analyticsData);
+                                for (var si = 0; si < songKeys.length; si++) {
+                                    var hit = bucket.byThemeNorm[songKeys[si]];
+                                    if (hit && hit.length > 0) {
+                                        chosenPool = hit;
+                                        matchKind = "theme_exact(" + songKeys[si] + ")";
+                                        break;
+                                    }
+                                }
+                            }
+                            if (!chosenPool && bucket.normal.length > 0) {
+                                chosenPool = bucket.normal;
+                                matchKind = "group_normal";
+                            }
+                            if (!chosenPool && bucket.all.length > 0) {
+                                chosenPool = bucket.all;
+                                matchKind = "group_all";
+                            }
+                        }
+                        if (!chosenPool || chosenPool.length === 0) {
+                            chosenPool = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
+                        }
+
+                        var existing = (profile && Array.isArray(profile.inventoryCards)) ? profile.inventoryCards : [];
+                        var maxObjId = 900000;
+                        for (var ei = 0; ei < existing.length; ei++) {
+                            var oid = parseInt(existing[ei].objectID, 10) || 0;
+                            if (oid > maxObjId) maxObjId = oid;
+                        }
+                        var cardID = chosenPool[Math.floor(Math.random() * chosenPool.length)];
+                        var stats = getCardBaseStats(grade, 1, false);
+                        var cardObj = {
+                            objectID: maxObjId + 1,
+                            energy: stats.energy,
+                            score: stats.score,
+                            level: 1,
+                            cardID: cardID,
+                            grade: grade,
+                            isEquip: false,
+                            isLock: false,
+                            isPrism: false
+                        };
+                        log("[🎁 FIRST CLEAR] Selected cardID=" + cardID + " (objectID=" + cardObj.objectID + ", grade=" + grade + ", group=" + gid + ", match=" + matchKind + ")");
+                        return cardObj;
+                    } catch (eGenFc) {
+                        log("[-] generateFirstClearCardForSong error: " + eGenFc.message);
+                        return null;
                     }
                 }
 
@@ -25914,8 +26071,36 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var rKey = String(musicCode);
                             var rec = profile.musicRecords[rKey];
                             if (!rec) {
-                                rec = { highscore: 0, easyScoreGrade: null, normalScoreGrade: null, hardScoreGrade: null, easyAllPerfect: false, normalAllPerfect: false, hardAllPerfect: false, updatedAt: 0, playCount: 0 };
+                                rec = { highscore: 0, easyScoreGrade: null, normalScoreGrade: null, hardScoreGrade: null, easyAllPerfect: false, normalAllPerfect: false, hardAllPerfect: false, firstClearClaimed: {}, updatedAt: 0, playCount: 0 };
                                 profile.musicRecords[rKey] = rec;
+                            }
+                            if (!rec.firstClearClaimed || typeof rec.firstClearClaimed !== "object") {
+                                rec.firstClearClaimed = {};
+                            }
+                            var diffKey = (difficult === 0) ? "easy" : ((difficult === 1) ? "normal" : "hard");
+                            var prevDiffGrade = (difficult === 0) ? rec.easyScoreGrade : ((difficult === 1) ? rec.normalScoreGrade : rec.hardScoreGrade);
+                            var isFirstClearForDiff = !rec.firstClearClaimed[diffKey] && (prevDiffGrade === null || prevDiffGrade === undefined || prevDiffGrade < 0);
+                            var firstClearCard = null;
+                            if (isFirstClearForDiff) {
+                                rec.firstClearClaimed[diffKey] = true;
+                                firstClearCard = generateFirstClearCardForSong(musicCode, profile, 0);
+                                if (firstClearCard) {
+                                    if (!Array.isArray(profile.inventoryCards)) profile.inventoryCards = [];
+                                    profile.inventoryCards.push(firstClearCard);
+                                    try {
+                                        var jParseFc = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                        var jArrFc = jParseFc(createIl2CppString(JSON.stringify([firstClearCard])), NULL);
+                                        rewardEntries.push({
+                                            tag: "clearReward",
+                                            item: 0,
+                                            quantity: 1,
+                                            contextPtr: jArrFc,
+                                            providableItemCode: 0
+                                        });
+                                    } catch (eFcJson) {
+                                        log("[-] First Clear JArray build error: " + eFcJson.message);
+                                    }
+                                }
                             }
                             var prevHigh = parseInt(rec.highscore, 10) || 0;
                             var isNewRec = totalScore > prevHigh;
@@ -25923,7 +26108,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             rec.playCount = (parseInt(rec.playCount, 10) || 0) + 1;
                             rec.updatedAt = Date.now();
                             try {
-                                var mMetaProg = (typeof musicMetaByCode !== "undefined") ? musicMetaByCode[musicCode] : null;
+                                var mMetaProg = (typeof musicMetaByCode !== "undefined" && musicMetaByCode[musicCode]) ? musicMetaByCode[musicCode] : (getMsdSongCatalog()[musicCode] || null);
                                 var gCodeProg = mMetaProg ? (parseInt(mMetaProg.groupData, 10) || 0) : 0;
                                 if (typeof globalThis.recordOfflineMissionProgress === "function") {
                                     globalThis.recordOfflineMissionProgress("song_clear", {
@@ -26011,12 +26196,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             // Update RP in profile & build ProvideControl list (ProvideControl.AddRewards will also notify/credit in-memory)
                             profile.rhythmPoint = (parseInt(profile.rhythmPoint, 10) || 0) + totalEarnedRp;
                             savePlayerProfile(profile);
+                            if (firstClearCard) {
+                                try { syncAccountOwnedCards(); } catch (eSyncFc) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbFc) {}
+                            }
 
                             if (rewardEntries.length > 0) {
                                 provideList = createProvideListForRp(rewardEntries);
                                 provideCount = rewardEntries.length;
                             }
-                            log("[🎵 STAGE COMPLETE] song=" + musicCode + ", diff=" + difficult + ", score=" + totalScore + ", stars=" + starCnt + ", earnedRP=" + totalEarnedRp + ", newRP=" + profile.rhythmPoint);
+                            log("[🎵 STAGE COMPLETE] song=" + musicCode + ", diff=" + difficult + ", score=" + totalScore + ", stars=" + starCnt + ", earnedRP=" + totalEarnedRp + ", newRP=" + profile.rhythmPoint + (firstClearCard ? (", firstClearCard=" + firstClearCard.cardID) : ""));
                         }
                     } catch (eSc) {
                         log("[-] Error in handleOfflineStageComplete: " + eSc.message);
@@ -26026,6 +26215,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 // Install Song Gameplay Hooks cleanly
                 try {
+                    // 0. CardBookControl.RegistWithProvideList (0x11C91AC) -> Offline safe guard to prevent online stalls on OpenCardPack close
+                    Interceptor.replace(baseAddr.add(0x11C91AC), keepCb(new NativeCallback(function (provideListPtr, cbPtr, tagPtr, flag, methodInfo) {
+                        try { isCardBookDataEnsured = false; } catch (eCbRegInv) {}
+                        if (cbPtr && !cbPtr.isNull()) {
+                            safeInvokeActionInt(cbPtr, 1000);
+                        }
+                    }, "void", ["pointer", "pointer", "pointer", "int", "pointer"])));
+
                     // 1. FavoriteControl.GetFavoriteDatas (0xD2FE08) & SetFavoriteDatas (0xD30430) & CheckToSendFavoriteDatas (0xD2FFC4)
                     Interceptor.replace(baseAddr.add(0xD2FE08), keepCb(new NativeCallback(function (callbackPtr, methodInfo) {
                         log("[⭐ FAVORITES] FavoriteControl.GetFavoriteDatas intercepted offline!");
