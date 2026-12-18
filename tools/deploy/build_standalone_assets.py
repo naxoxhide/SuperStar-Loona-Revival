@@ -34,7 +34,7 @@ ACTIVE_ASODHSG_DIRS = [
     ("weoihxd", None),       # Lobby wallpapers (_l, _s)
     ("aoeiwhslc", None),     # Card frames, stars, tier overlays (uhex/)
     ("hcxjx", None),         # In-game song backgrounds
-    ("kswoks", None),        # Title screen backgrounds (bg0..bg7)
+    ("kswoks", None),        # Title screen backgrounds (bg0..bg8+)
     ("halwuiefjs", None),    # User profile avatars
     ("bhfbfhbf", None),      # Collection & UI reward item icons
     ("foewghkc", None),      # Large group emblems
@@ -43,7 +43,31 @@ ACTIVE_ASODHSG_DIRS = [
     ("agewfcbxhaa", None),   # Theme name logos
     ("uhg", None),           # Prism card overlays
     ("vhydigygvd", None),    # Card artist name text images
-    ("xcvzbnsdosi", ("22001", "22002", "22003")),  # Only Chuu active extra profile icons
+    ("xcvzbnsdosi", None),   # Full extra profile avatars (478 prd.json profiles + Chuu + extras)
+    ("lkjoiulkj", None),     # Illustrated Help / Guide screens (Custom/Popup_Guide, Etapa 3)
+    ("pzoxicubyb", None),    # Notice / What's New artwork (UpdateNoticePopup, Etapa 3)
+    ("tgnbf", (              # Active Lobby banners & Event Mission artwork (25 active files, ~2.1 MB)
+        "1_en.i.bytes", "1_ko.i.bytes", "1_t_bg_en.i.bytes", "1_t_bg_ko.i.bytes", "1_t_en.i.bytes", "1_t_ko.i.bytes",
+        "2_en.i.bytes", "2_ko.i.bytes", "2_t_bg_en.i.bytes", "2_t_bg_ko.i.bytes", "2_t_en.i.bytes", "2_t_ko.i.bytes",
+        "3_en.i.bytes", "3_ko.i.bytes",
+        "yhgr1.i.bytes", "yhgr12.i.bytes", "yhgr24.i.bytes", "yhgr35.i.bytes", "yhgr47.i.bytes",
+        "yhgr56.i.bytes", "yhgr58.i.bytes", "yhgr70.i.bytes", "yhgr81.i.bytes", "yhgr92.i.bytes", "yhgr103.i.bytes",
+    )),
+    # Offline Shop active directories (excludes ~224 MB defunct live-service promos in wehgswoi/tyhjnvftyg & trfvgytrf)
+    ("wehgswoi/wadceg", None),        # Card Packs (Normal/Premium 5/10/30)
+    ("wehgswoi/ewsxvccewfd", None),   # Rhythm Points packs & tab backdrop
+    ("wehgswoi/hnu", None),           # Headphones packs & tab backdrop
+    ("wehgswoi/jklfds", None),        # Card Pack tab backdrop
+    ("wehgswoi/mnmcnxmnmnjfh", None), # Inventory Slot +20 & tab backdrop
+    ("wehgswoi/oihweg", None),        # Store product icons
+    ("wehgswoi/uybhjsdhsvb", None),   # Special items (Theme Exchanger, Power Up Cards, Selectors)
+    ("wehgswoi/zjhxcvasd", None),     # Diamonds packs & tab backdrop
+    ("wehgswoi/hufevcz", None),       # Recommended main shop banners
+    ("yhntgb", None),                 # Artist Pack shop cards
+    ("iuygbcoq", None),               # Artist Pack detail popups
+    ("plqaplqdkqpk", None),           # Card Selector R/S/A icons
+    ("qywuqhquh", None),              # UI / Shop / Gift icons
+    ("iuhfdsxckjcxn", None),          # Special Diamond shop banners
 ]
 
 # Complete active directories relative to app/src/files/
@@ -51,6 +75,8 @@ ACTIVE_FILES_DIRS = [
     ("asiudgasg/aweid", False),         # Beatmaps (.seq)
     ("asiudgasg/dslkjfsdalhh", False),  # Music, previews, voice audio (.a.bytes)
     ("asiudgasg/sdisgkdc", False),      # Decrypted .json & native .bin/.ver tables
+    ("asiudgasg/soidhskd", False),      # Difficulty-specific background videos (2/3/4.a.webm)
+    ("soidhskd", False),                # Main & title background videos (main_24.webm, title_24.webm)
     ("oiuio", False),                   # Tutorial audio & chart
     ("ehdhxnm", False),                 # Touch sync audio & chart
 ]
@@ -59,6 +85,8 @@ ACTIVE_ROOT_FILES = [
     ("asiudgasg/background_main.png", "asiudgasg/background_main.png"),
     ("asiudgasg/loona_loading_logo.png", "asiudgasg/loona_loading_logo.png"),
     ("asiudgasg/pedestal_watermark.png", "asiudgasg/pedestal_watermark.png"),
+    ("soidhskd/main_24.webm", "main_24.webm"),
+    ("soidhskd/title_24.webm", "title_24.webm"),
 ]
 
 COMPRESSED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".webm", ".ogg", ".mp3", ".mp4"}
@@ -182,18 +210,19 @@ def find_android_build_tool(tool_name: str) -> str:
     return found
 
 
-def package_standalone_apk_from_dev(keep_zip: bool = False):
-    """Assemble and debug-sign app-standalone-debug.apk from app-dev-debug.apk cleanly."""
-    dev_apk = os.path.join(PROJECT_ROOT, "app/build/outputs/apk/dev/debug/app-dev-debug.apk")
+def package_standalone_apk_from_dev(keep_zip: bool = False, build_type: str = "release"):
+    """Assemble and sign app-standalone-<build_type>.apk from app-dev-<build_type>.apk cleanly."""
+    dev_apk = os.path.join(PROJECT_ROOT, f"app/build/outputs/apk/dev/{build_type}/app-dev-{build_type}.apk")
     if not os.path.isfile(dev_apk):
-        raise FileNotFoundError(f"Dev APK not found: {dev_apk}. Run 'gradle assembleDevDebug' first.")
+        task_name = "assembleDevRelease" if build_type == "release" else "assembleDevDebug"
+        raise FileNotFoundError(f"Dev APK not found: {dev_apk}. Run './gradlew {task_name}' first.")
     if not os.path.isfile(OUT_ZIP) or not os.path.isfile(OUT_VERSION):
         raise FileNotFoundError("Missing standalone_files.zip; run without --skip-zip first.")
 
-    out_dir = os.path.join(PROJECT_ROOT, "app/build/outputs/apk/standalone/debug")
+    out_dir = os.path.join(PROJECT_ROOT, f"app/build/outputs/apk/standalone/{build_type}")
     os.makedirs(out_dir, exist_ok=True)
-    unaligned_apk = os.path.join(out_dir, "app-standalone-debug-unaligned.apk")
-    final_apk = os.path.join(out_dir, "app-standalone-debug.apk")
+    unaligned_apk = os.path.join(out_dir, f"app-standalone-{build_type}-unaligned.apk")
+    final_apk = os.path.join(out_dir, f"app-standalone-{build_type}.apk")
 
     zipalign = find_android_build_tool("zipalign")
     apksigner = find_android_build_tool("apksigner")
@@ -237,7 +266,8 @@ def package_standalone_apk_from_dev(keep_zip: bool = False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Print stats without writing output files.")
-    parser.add_argument("--package-apk", action="store_true", help="Package app-standalone-debug.apk from app-dev-debug.apk.")
+    parser.add_argument("--package-apk", action="store_true", help="Package app-standalone-<build-type>.apk from app-dev-<build-type>.apk.")
+    parser.add_argument("--build-type", choices=("release", "debug"), default="release", help="APK build type (default: release).")
     parser.add_argument("--skip-zip", action="store_true", help="Reuse existing standalone_files.zip when packaging APK.")
     parser.add_argument("--keep-zip", action="store_true", help="Keep standalone_files.zip after packaging APK.")
     args = parser.parse_args()
@@ -265,7 +295,7 @@ def main():
         print(f"Wrote {OUT_ZIP} ({zip_mb:.2f} MB) and version marker {OUT_VERSION}")
 
     if args.package_apk and not args.dry_run:
-        package_standalone_apk_from_dev(keep_zip=args.keep_zip)
+        package_standalone_apk_from_dev(keep_zip=args.keep_zip, build_type=args.build_type)
 
 
 if __name__ == "__main__":

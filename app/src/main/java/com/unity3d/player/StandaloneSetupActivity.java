@@ -124,14 +124,15 @@ public class StandaloneSetupActivity extends Activity {
                             if (entry.isDirectory()) {
                                 outFile.mkdirs();
                             } else {
-                                File parent = outFile.getParentFile();
-                                if (parent != null && !parent.exists()) {
-                                    parent.mkdirs();
-                                }
                                 if ("player_profile.json".equals(name) && outFile.exists() && outFile.length() > 0) {
+                                    Log.i(TAG, "Preserving existing player_profile.json during asset update.");
                                     zis.closeEntry();
                                     count++;
                                     continue;
+                                }
+                                File parent = outFile.getParentFile();
+                                if (parent != null && !parent.exists()) {
+                                    parent.mkdirs();
                                 }
                                 try (FileOutputStream fos = new FileOutputStream(outFile)) {
                                     int len;

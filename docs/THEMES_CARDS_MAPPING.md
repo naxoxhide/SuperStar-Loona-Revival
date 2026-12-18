@@ -1,9 +1,9 @@
 # 📖 Catálogo y Mapeo Técnico Exhaustivo de Temas y Cartas (Dalcomsoft Engine - SSLO)
 
 **Proyecto:** Revival Standalone SuperStar LOONA  
-**Total de Grupos:** 21  
-**Total de Temas:** 99 (31 Normales, 68 Limited Edition)  
-**Total de Cartas:** 1467 (731 Normales, 731 Prismas)  
+**Total de Grupos:** 22  
+**Total de Temas:** 100 (32 Normales, 68 Limited Edition)  
+**Total de Cartas:** 1473 (734 Normales, 734 Prismas)  
 
 ### 📐 Arquitectura de Assets: Equipadas vs. No Equipadas / Empty
 
@@ -40,6 +40,7 @@
 - [Grupo 19001: Love & Evil](#grupo-19001-love--evil) (3 temas)
 - [Grupo 20001: Mix & Match](#grupo-20001-mix--match) (2 temas)
 - [Grupo 21001: Max & Match](#grupo-21001-max--match) (2 temas)
+- [Grupo 22001: Chuu](#grupo-22001-chuu) (1 temas)
 
 ---
 
@@ -2499,4 +2500,24 @@
 | **JinSoul** | **Prism** | `21011` | [`21011_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/21011_s.i.bytes.png) | [`21011_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/21011_l.i.bytes.png) | [`21005_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/21005_s.i.bytes.png) | [`21005_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/21005_l.i.bytes.png) | ✅ OK |
 | **Choerry** | Normal | `21009` | [`21009_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/21009_s.i.bytes.png) | [`21009_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/21009_l.i.bytes.png) | [`21006_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/21006_s.i.bytes.png) | [`21006_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/21006_l.i.bytes.png) | ✅ OK |
 | **Choerry** | **Prism** | `21012` | [`21012_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/21012_s.i.bytes.png) | [`21012_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/21012_l.i.bytes.png) | [`21006_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/21006_s.i.bytes.png) | [`21006_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/21006_l.i.bytes.png) | ✅ OK |
+
+
+## <a id="grupo-22001-chuu"></a>Grupo 22001: Chuu
+- **Equipable Slots:** 3
+- **Emblema del Grupo:** [`asiudgasg/asodhsg/aweoijs/22001.i.bytes.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/aweoijs/22001.i.bytes.png)
+- **Cantidad de Temas:** 1
+
+### Tema 22001: Chuu — 🔹 **NORMAL**
+- **Theme Code:** `22001` | **ThemeType Code:** `0` | **CardBook Mark:** `[904]`
+- **Logo Grande (Equipada):** [`asiudgasg/asodhsg/agewfcbxhaa/22001_l.i.bytes.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/agewfcbxhaa/22001_l.i.bytes.png)
+- **Logo Pequeño (No Equipada):** [`asiudgasg/asodhsg/agewfcbxhaa/22001_s.i.bytes.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/agewfcbxhaa/22001_s.i.bytes.png)
+
+| Miembro / Slot | Tipo | Card ID | Equipada (S) [wadceg] | Equipada (L) [wadceg] | No Equipada (S) [empty] | No Equipada (L) [empty] | Estado |
+| :--- | :---: | :---: | :--- | :--- | :--- | :--- | :---: |
+| **Chuu** | Normal | `22001` | [`22001_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22001_s.i.bytes.png) | [`22001_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22001_l.i.bytes.png) | [`22001_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22001_s.i.bytes.png) | [`22001_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22001_l.i.bytes.png) | ✅ OK |
+| **Chuu** | **Prism** | `22004` | [`22004_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22004_s.i.bytes.png) | [`22004_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22004_l.i.bytes.png) | [`22001_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22001_s.i.bytes.png) | [`22001_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22001_l.i.bytes.png) | ✅ OK |
+| **Chuu** | Normal | `22002` | [`22002_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22002_s.i.bytes.png) | [`22002_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22002_l.i.bytes.png) | [`22002_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22002_s.i.bytes.png) | [`22002_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22002_l.i.bytes.png) | ✅ OK |
+| **Chuu** | **Prism** | `22005` | [`22005_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22005_s.i.bytes.png) | [`22005_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22005_l.i.bytes.png) | [`22002_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22002_s.i.bytes.png) | [`22002_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22002_l.i.bytes.png) | ✅ OK |
+| **Chuu** | Normal | `22003` | [`22003_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22003_s.i.bytes.png) | [`22003_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22003_l.i.bytes.png) | [`22003_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22003_s.i.bytes.png) | [`22003_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22003_l.i.bytes.png) | ✅ OK |
+| **Chuu** | **Prism** | `22006` | [`22006_s.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22006_s.i.bytes.png) | [`22006_l.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/wadceg/22006_l.i.bytes.png) | [`22003_s_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22003_s.i.bytes.png) | [`22003_l_em.png`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/files/asiudgasg/asodhsg/sdhgauwehdnu/22003_l.i.bytes.png) | ✅ OK |
 

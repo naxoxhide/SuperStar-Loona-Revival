@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090b16">
+    <meta name="description" content="Archivo visual editorial de los 22 grupos, 100 temas y 1.473 cartas de SuperStar LOONA con marcos Limited Edition y variantes Prism.">
+    <title>SuperStar LOONA: Archivo Ethereal de Cartas</title>
+    <link rel="preload" href="card_catalog_assets/fonts/cormorant-garamond-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="card_catalog_assets/fonts/pinyon-script-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="card_catalog_assets/fonts/hanken-grotesk-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="card_catalog_assets/viewer.css">
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem("sslo-ethereal-motion") === "paused") {
+                    document.documentElement.dataset.motion = "paused";
+                }
+                var savedBg = localStorage.getItem("sslo-ethereal-backdrop");
+                if (savedBg && /^hero-ethereal-[1-4]\.webp$/.test(savedBg)) {
+                    document.documentElement.dataset.backdrop = savedBg;
+                }
+            } catch (e) {}
+        })();
+    </script>
+</head>
+<body>
+    <a class="skip-link" href="#catalog">Saltar al archivo de cartas</a>
+
+    <!-- Atmospheric Ethereal Layer: Blurred official portrait + soft aura + film grain -->
+    <div class="ethereal-atmosphere" aria-hidden="true">
+        <div class="atmosphere-photo" id="atmospherePhoto"></div>
+        <div class="atmosphere-aura atmosphere-aura--rose"></div>
+        <div class="atmosphere-aura atmosphere-aura--lunar"></div>
+        <div class="atmosphere-vignette"></div>
+        <svg class="atmosphere-grain" viewBox="0 0 200 200" preserveAspectRatio="none">
+            <filter id="etherealGrainFilter">
+                <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" stitchTiles="stitch"/>
+            </filter>
+            <rect width="100%" height="100%" filter="url(#etherealGrainFilter)"/>
+        </svg>
+    </div>
+
+    <!-- Minimal Edge-Aligned Navigation -->
+    <nav class="site-nav" aria-label="Navegación principal">
+        <div class="shell site-nav-inner">
+            <a class="brand-mark" href="#top">
+                <span class="brand-moon" aria-hidden="true">
+                    <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+                        <circle cx="14" cy="14" r="12" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+                        <path d="M16.8 6.8a7.4 7.4 0 1 0 4.2 13.1A5.9 5.9 0 1 1 16.8 6.8Z" fill="currentColor"/>
+                    </svg>
+                </span>
+                <span class="brand-name">SuperStar LOONA</span>
+            </a>
+
+            <div class="nav-controls">
+                <button type="button" class="nav-btn" id="backdropCycleBtn" aria-label="Cambiar fotografía atmosférica de fondo">
+                    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="3" y="4" width="14" height="12" rx="2"/>
+                        <circle cx="7.5" cy="8.5" r="1.4"/>
+                        <path d="M3.5 14l4-3.8 2.8 2.6 2.4-2.1 3.8 3.3"/>
+                    </svg>
+                    <span id="backdropLabel">Escena 1/4</span>
+                </button>
+                <button type="button" class="nav-btn" id="motionToggleBtn">
+                    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="5" y="4" width="3.5" height="12" rx="1"/>
+                        <rect x="11.5" y="4" width="3.5" height="12" rx="1"/>
+                    </svg>
+                    <span id="motionToggleLabel">Pausar brillo</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Editorial Ethereal Hero: fits cleanly within 1280x800 above the fold -->
+    <header id="top" class="hero">
+        <div class="shell hero-grid">
+            <div class="hero-editorial">
+                <div class="hero-ornament" aria-hidden="true">
+                    <svg viewBox="0 0 88 20" width="88" height="20" fill="currentColor">
+                        <path d="M14 10l4-1.3L19.3 5l1.3 3.7 4 1.3-4 1.3-1.3 3.7-1.3-3.7L14 10Z" opacity="0.65"/>
+                        <path d="M36 10l6.2-2L44 2l1.8 6 6.2 2-6.2 2-1.8 6-1.8-6-6.2-2Z"/>
+                        <path d="M63.4 10l4-1.3L68.7 5l1.3 3.7 4 1.3-4 1.3-1.3 3.7-1.3-3.7-4-1.3Z" opacity="0.65"/>
+                    </svg>
+                </div>
+
+                <h1 class="hero-title">
+                    <span class="hero-title-word"><span class="swash-initial" aria-hidden="true">E</span><span class="sr-only">E</span>thereal</span>
+                    <span class="hero-title-sub">Archivo de Cartas LOONA</span>
+                </h1>
+
+                <p class="hero-lead">
+                    Colección documental de las 22 eras, 100 temas y cartas Normal, Prism y Limited Edition con sus marcos originales.
+                </p>
+
+                <div class="hero-actions">
+                    <a class="btn-primary" href="#catalog">Explorar archivo</a>
+                    <button type="button" class="btn-ghost" id="jumpChuuBtn">Ver era de Chuu</button>
+                    <button type="button" class="btn-ghost" id="jumpLimitedBtn">Solo Limited Edition</button>
+                </div>
+
+                <dl class="hero-metrics" id="statsRibbon" aria-label="Cifras reales del archivo">
+                    <!-- Poblado dinámicamente desde AUDIT_DATA -->
+                </dl>
+            </div>
+
+            <!-- Signature Luminous Portal Frame (Reference 2 & 3 fusion) -->
+            <div class="hero-portal-wrap">
+                <div class="light-portal" id="heroPortal" aria-label="Muestra interactiva de cartas con marco Limited Edition">
+                    <div class="light-portal-frame" aria-hidden="true"></div>
+                    <div class="light-portal-cards" id="heroShowcase">
+                        <!-- Poblado dinámicamente con 3 cartas destacadas reales (LE + Chuu Prism) -->
+                    </div>
+                    <div class="light-portal-reflection" aria-hidden="true"></div>
+                </div>
+                <div class="portal-grade-bar" role="group" aria-label="Previsualizar grado de marco">
+                    <span class="portal-grade-label">Grado de marco</span>
+                    <div class="grade-segmented" id="heroGradeButtons">
+                        <button type="button" class="grade-pill" data-grade="gradeC">C</button>
+                        <button type="button" class="grade-pill" data-grade="gradeB">B</button>
+                        <button type="button" class="grade-pill" data-grade="gradeA">A</button>
+                        <button type="button" class="grade-pill is-active" data-grade="gradeS" aria-pressed="true">S</button>
+                        <button type="button" class="grade-pill" data-grade="gradeR">R</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Sticky Glass Filter Bar -->
+    <section class="filter-dock" aria-label="Filtros del catálogo">
+        <form class="shell filter-bar" id="filterForm" role="search">
+            <div class="field">
+                <label for="groupSelect">Grupo o era</label>
+                <select id="groupSelect" name="group">
+                    <option value="ALL">Todos los grupos</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="typeSelect">Edición de tema</label>
+                <select id="typeSelect" name="type">
+                    <option value="ALL">Todas las ediciones</option>
+                    <option value="LE">Solo Limited</option>
+                    <option value="NORMAL">Solo normales</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="cardTypeSelect">Variante de carta</label>
+                <select id="cardTypeSelect" name="cardType">
+                    <option value="ALL">Normal y Prism</option>
+                    <option value="0">Solo normales</option>
+                    <option value="1">Solo Prismas</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="gradeSelect">Marco de grado</label>
+                <select id="gradeSelect" name="grade">
+                    <option value="gradeC">Grado C</option>
+                    <option value="gradeB">Grado B</option>
+                    <option value="gradeA">Grado A</option>
+                    <option value="gradeS" selected>Grado S</option>
+                    <option value="gradeR">Grado R</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="viewModeSelect">Vista de carta</label>
+                <select id="viewModeSelect" name="view">
+                    <option value="GALLERY" selected>Con marco</option>
+                    <option value="RAW_ONLY">Solo arte</option>
+                    <option value="LARGE_ONLY">L y vacía</option>
+                    <option value="ALL">Completa S y L</option>
+                    <option value="EMPTY_ONLY">Slots vacíos</option>
+                </select>
+            </div>
+
+            <div class="field field--search">
+                <label for="searchInput">Buscar</label>
+                <input type="search" id="searchInput" name="q" placeholder="Tema, integrante o ID" autocomplete="off">
+            </div>
+
+            <div class="field field--actions">
+                <button type="button" class="btn-reset" id="resetBtn">Restablecer</button>
+            </div>
+        </form>
+
+        <!-- Member Signature Chips -->
+        <div class="shell member-strip-wrap">
+            <div class="member-strip" id="memberStrip" role="group" aria-label="Filtrar por integrante de LOONA">
+                <!-- Poblado dinámicamente con las 12 integrantes -->
+            </div>
+            <p id="resultsSummary" class="results-summary" aria-live="polite">Cargando archivo…</p>
+        </div>
+    </section>
+
+    <!-- Main Archive Content -->
+    <main id="catalog" class="shell catalog-main" tabindex="-1">
+        <noscript>
+            <p class="noscript-banner">Este archivo interactivo requiere JavaScript para renderizar las 1.473 cartas desde <code>catalog_data.js</code>. Puedes consultar la versión estática en <a href="THEMES_CARDS_MAPPING.md">THEMES_CARDS_MAPPING.md</a>.</p>
+        </noscript>
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell site-footer-inner">
+            <p class="footer-brand">SuperStar LOONA Revival: Archivo Documental de Cartas</p>
+            <p class="footer-note">Assets oficiales extraídos del cliente del juego. Tipografías libres SIL OFL (Pinyon Script, Cormorant Garamond, Hanken Grotesk).</p>
+        </div>
+    </footer>
+
+    <!-- Native Modal Dialog with Declarative Light-Dismiss + JS Fallback -->
+    <dialog id="previewDialog" class="preview-dialog" closedby="any" aria-labelledby="previewDialogTitle">
+        <div class="dialog-panel">
+            <header class="dialog-head">
+                <div class="dialog-head-text">
+                    <h2 id="previewDialogTitle" class="dialog-title"></h2>
+                    <p id="previewDialogMeta" class="dialog-meta"></p>
+                </div>
+                <button type="button" class="dialog-close" id="previewCloseBtn" aria-label="Cerrar vista detallada">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                        <path d="M5 5l10 10M15 5L5 15"/>
+                    </svg>
+                </button>
+            </header>
+
+            <div class="dialog-body">
+                <div class="dialog-stage">
+                    <div class="dialog-card-stage" id="dialogCardStage">
+                        <img id="previewDialogImg" class="dialog-photo" src="../app/src/files/asiudgasg/asodhsg/wadceg/22004_l.i.bytes.png" alt="Vista detallada de carta seleccionada" width="226" height="318">
+                        <img id="previewDialogFrame" class="dialog-frame" src="../app/src/files/asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_l.i.bytes.png" alt="" aria-hidden="true" hidden>
+                        <div id="previewDialogPrism" class="prism-sheen" aria-hidden="true" hidden></div>
+                    </div>
+                </div>
+
+                <div class="dialog-details">
+                    <div class="dialog-control-group">
+                        <span class="dialog-label">Variante visible</span>
+                        <div class="dialog-tabs" id="dialogVariantTabs" role="group" aria-label="Cambiar variante de imagen">
+                            <button type="button" class="dialog-tab is-active" data-variant="framed">Con marco</button>
+                            <button type="button" class="dialog-tab" data-variant="rawL">Arte L</button>
+                            <button type="button" class="dialog-tab" data-variant="rawS">Arte S</button>
+                            <button type="button" class="dialog-tab" data-variant="emptyL">Vacía L</button>
+                        </div>
+                    </div>
+
+                    <div class="dialog-control-group" id="dialogGradeGroup">
+                        <span class="dialog-label">Grado de marco</span>
+                        <div class="grade-segmented" id="dialogGradeButtons" role="group" aria-label="Grado del marco en vista detallada">
+                            <button type="button" class="grade-pill" data-grade="gradeC">C</button>
+                            <button type="button" class="grade-pill" data-grade="gradeB">B</button>
+                            <button type="button" class="grade-pill" data-grade="gradeA">A</button>
+                            <button type="button" class="grade-pill" data-grade="gradeS">S</button>
+                            <button type="button" class="grade-pill" data-grade="gradeR">R</button>
+                        </div>
+                    </div>
+
+                    <dl class="dialog-specs" id="dialogSpecs"></dl>
+
+                    <div class="dialog-path-row">
+                        <code id="previewDialogPath" class="dialog-path"></code>
+                        <button type="button" class="btn-copy" id="copyPathBtn">Copiar ruta</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <script src="card_catalog_assets/catalog_data.js"></script>
+    <script src="card_catalog_assets/viewer.js"></script>
+</body>
+</html>

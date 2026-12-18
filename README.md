@@ -21,8 +21,8 @@
 3. **IL2CPP Instrumentation & Client Patches:**
    - ARM64 / ARMv7 symbol analysis via `dump/dump.cs` (`il2cpp_runtime_invoke`, native RVA trampolines, GOT metadata patching, `libunity.so` TLS/crash shields, `libminiaudio.so` Vorbis audio sample-rate & EOF shields).
 4. **Dual-Flavor Android Build (`dev` & `standalone`):**
-   - Fast iterative `dev` APK (~159 MB) for emulator/ADB workflows.
-   - Self-contained `standalone` APK (~823 MB) bundling **7,378** actively used game assets with automatic first-launch extraction (`StandaloneSetupActivity`)—ready to install directly on physical Android phones without `adb push`.
+   - Fast iterative `dev` APK (~161 MB) for emulator/ADB workflows.
+   - Self-contained `standalone` release APK (~887 MB) bundling **8,764** actively used game assets (`standalone_files.zip`, 740 MB) with automatic first-launch extraction (`StandaloneSetupActivity`)—ready to install directly on physical Android phones without `adb push`.
 
 ---
 
@@ -30,18 +30,23 @@
 
 - **Title & Lobby Scenes:**
   - Instant offline auto-login and `TOUCH TO START` transition into `LobbyScene`.
-  - Crisp `1024x1024` wallpaper rendering (`mipChain = false`, `FilterMode.Bilinear`, `TextureWrapMode.Clamp`, `anisoLevel = 8`) with dynamic Canvas-based `1:1` cover sizing on both Title (`kswoks/bg0..bg7`) and Lobby (`weoihxd/*_l.i.bytes`).
-  - Restored full left & right diamond menus including **League** and **Shop**, backed by unified native modal notices (`"Shop (Offline Mode)"` and `"League (Offline Mode)"`) across Lobby, Select Music, Inventory, Card Book, Profile Purchase, and Wallpaper Edit.
+  - Crisp `1024x1024` wallpaper rendering (`mipChain = false`, `FilterMode.Bilinear`, `TextureWrapMode.Clamp`, `anisoLevel = 8`) with dynamic Canvas-based `1:1` cover sizing on both Title (`kswoks/bg0..bg8`) and Lobby (`weoihxd/*_l.i.bytes`).
+  - **Offline Shop, Weekly League, Missions & Lobby Systems:**
+    - Full **Shop** with Card Packs, Special, and Recommend tabs plus native animated card pack opening (`OpenCardPackView`) and persistent RP/Diamond balances.
+    - **Weekly League** (`Custom/Popup_League_Weekly`) with live countdown, 20 ranked players, `Reward Info`, and rival `User Info` popups.
+    - **Daily & Weekly Missions**, **Events** (with genuine `tgnbf` artwork), **Star Pass**, **Attendance**, **Notice (`WHAT'S NEW`)**, and **Help Guide** (all 17 `gde.json` chapters with `lkjoiulkj` illustrated guides).
 - **Inventory, Power Up & Card Book:**
   - Dynamic multi-slot rendering supporting 12-member (`[X X]`, `[+ +]`), sub-unit (`1/3`, `ODD EYE CIRCLE`, `yyxy`), and soloist groups (3–11 slots), including custom `EmptyCard` placeholders and normalized `_l` (`226x318`) / `_s` (`116x156`) tier frames.
   - Full **Equip**, **Auto Equip**, **Unequip All**, **Card Lock**, **Favorite Card**, **Power Up**, **S5 → R1 Upgrade** (up to `R50`), **Theme Exchanger**, and **Bundle Sell** with persistent **RP** and **Diamond** accounting.
   - Complete **Card Book** browsing, normal & prism views, theme/card collection point tiers (`cac.json`), and up to 5 favorite groups.
-- **Rhythm Gameplay & Result Screen:**
+- **Rhythm Gameplay, First Clear Rewards & Calibration:**
   - Offline playback across **92 tracks** (`SelectMusicScene` → `IngameLoadingScene` → `IngameScene` → `ResultScene`), loading `.a.bytes` Vorbis audio and `.seq` beatmaps natively.
+  - **Native First Clear Card Pack Reward (`Custom/Popup_Card_Get`):** Completing any song for the first time at a given difficulty (`Easy`, `Normal`, `Hard`, non-Rehearsal) automatically triggers the native animated card envelope in `ResultScene`, awarding 1 Grade C (`level 1`, non-Prism) card matched to the song's theme/group and persisting it to `player_profile.json`, `InventoryControl`, and `CardBook`.
+  - **Settings → Check Timing (`TouchSync` / `AutoSync`):** Full offline timing calibration with local background and `sync.a.bytes` / `sync.seq` beatmap.
   - **Chuu Integration:** Added Chuu (`22001..22006`) across `lcd.json`, `grd.json`, `atd.json`, `tmd.json`, `cdd.json`, `prd.json`, and `msd.json`, making ***Heart Attack (츄) [Verse 1]*** playable end-to-end with Vocal/Dance/Rhythm cards, handwritten/regular logos, album cover, in-game background, and result cards.
   - Persistent high scores, rainbow clear stars, RP rewards, and authentic headphone consumption (`20/20` max, `20-minute` recharge timer persisted offline).
 - **User Profile & Lobby Wallpapers:**
-  - Full `My Info` and `Edit My Info` flows: nickname, status message, profile colors, Favorite Card/Theme, `76` Lobby wallpapers (`11` free base), and `329` profile avatars (including 3 distinct circular avatars for Chuu).
+  - Full `My Info` and `Edit My Info` flows: nickname, status message, profile colors, Favorite Card/Theme, `76` Lobby wallpapers (`11` free base), and all **756/756** disk-backed profile avatars (`halwuiefjs/` + `xcvzbnsdosi/`, including Chuu) with zero missing silhouettes.
 
 ---
 
@@ -62,6 +67,10 @@
 | Result Screen (`CLEARED` & RP Sync) | Profile Selector (`Chuu` Avatars) |
 | :---: | :---: |
 | ![Result Screen](docs/walkthroughs/media/result_heart_attack.png) | ![Profile Chuu Avatars](docs/walkthroughs/media/profile_chuu_avatars.png) |
+
+| First Clear Card Pack (`Custom/Popup_Card_Get`) | First Clear Reveal (Grade C Theme Card) |
+| :---: | :---: |
+| ![First Clear Envelope](docs/walkthroughs/media/qa_fc_30_envelope.png) | ![First Clear Reveal](docs/walkthroughs/media/qa_fc_31_reveal.png) |
 
 ---
 
@@ -111,14 +120,14 @@
 
 ### Option A: Self-Contained Mobile APK (`standalone` — No `adb push` Needed)
 
-Builds `app-dev-debug.apk`, packages only the **7,378 active assets** (excluding ~625 MB of unused online store/event/raw assets and macOS metadata, without POSIX symlinks for FUSE/sdcardfs compatibility), aligns, and debug-signs the mobile APK:
+Packages the **8,764 active assets** into `app/src/standalone/assets/standalone_files.zip` (740 MB, without POSIX symlinks for FUSE/sdcardfs compatibility) and builds the signed release APK:
 
 ```bash
-gradle assembleDevDebug
-python3 tools/deploy/build_standalone_assets.py --package-apk
+python3 tools/deploy/build_standalone_assets.py
+gradle :app:assembleStandaloneRelease
 ```
 
-Output: `app/build/outputs/apk/standalone/debug/app-standalone-debug.apk` (~823 MB).  
+Output: `app/build/outputs/apk/standalone/release/app-standalone-release.apk` (~887 MB).  
 Install directly on a physical device or emulator—on first launch, `StandaloneSetupActivity` extracts assets once into `Android/data/com.dalcomsoft.sslo/files/` while preserving any existing `player_profile.json`.
 
 ### Option B: Fast Developer Workflow (`dev` + ADB Asset Sync)

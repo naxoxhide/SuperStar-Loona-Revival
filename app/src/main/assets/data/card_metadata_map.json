@@ -507,1026 +507,1482 @@
     "1001": {
       "code": 1001,
       "group": 1001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "[+ +]_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1001_l.i.bytes"
     },
     "1002": {
       "code": 1002,
       "group": 1001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "[+ +]_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1002_l.i.bytes"
     },
     "1003": {
       "code": 1003,
       "group": 1001,
+      "localeName": 10000103,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "[+ +]_HaSeul",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1003_l.i.bytes"
     },
     "1004": {
       "code": 1004,
       "group": 1001,
+      "localeName": 10000104,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "[+ +]_YeoJin",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1004.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1004_l.i.bytes"
     },
     "1005": {
       "code": 1005,
       "group": 1001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "[+ +]_ViVi",
       "orderIndex": 4,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1005_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1005_l.i.bytes"
     },
     "1006": {
       "code": 1006,
       "group": 1001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "[+ +]_Kim Lip",
       "orderIndex": 5,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1006_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1006_l.i.bytes"
     },
     "1007": {
       "code": 1007,
       "group": 1001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "[+ +]_JinSoul",
       "orderIndex": 6,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1007_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1007_l.i.bytes"
     },
     "1008": {
       "code": 1008,
       "group": 1001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "[+ +]_Choerry",
       "orderIndex": 7,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1008_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1008_l.i.bytes"
     },
     "1009": {
       "code": 1009,
       "group": 1001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "[+ +]_Yves",
       "orderIndex": 8,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1009_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1009_l.i.bytes"
     },
     "1010": {
       "code": 1010,
       "group": 1001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "[+ +]_Go Won",
       "orderIndex": 9,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1010_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1010_l.i.bytes"
     },
     "1011": {
       "code": 1011,
       "group": 1001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "[+ +]_Olivia Hye",
       "orderIndex": 10,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/1011_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/1011_l.i.bytes"
     },
     "2001": {
       "code": 2001,
       "group": 2001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "[x x]_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2001_l.i.bytes"
     },
     "2002": {
       "code": 2002,
       "group": 2001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "[x x]_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2002_l.i.bytes"
     },
     "2003": {
       "code": 2003,
       "group": 2001,
+      "localeName": 10000103,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "[x x]_HaSeul",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2003_l.i.bytes"
     },
     "2004": {
       "code": 2004,
       "group": 2001,
+      "localeName": 10000104,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "[x x]_YeoJin",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1004.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2004_l.i.bytes"
     },
     "2005": {
       "code": 2005,
       "group": 2001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "[x x]_ViVi",
       "orderIndex": 4,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2005_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2005_l.i.bytes"
     },
     "2006": {
       "code": 2006,
       "group": 2001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "[x x]_Kim Lip",
       "orderIndex": 5,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2006_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2006_l.i.bytes"
     },
     "2007": {
       "code": 2007,
       "group": 2001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "[x x]_JinSoul",
       "orderIndex": 6,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2007_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2007_l.i.bytes"
     },
     "2008": {
       "code": 2008,
       "group": 2001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "[x x]_Choerry",
       "orderIndex": 7,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2008_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2008_l.i.bytes"
     },
     "2009": {
       "code": 2009,
       "group": 2001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "[x x]_Yves",
       "orderIndex": 8,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2009_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2009_l.i.bytes"
     },
     "2010": {
       "code": 2010,
       "group": 2001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "[x x]_Go Won",
       "orderIndex": 9,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2010_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2010_l.i.bytes"
     },
     "2011": {
       "code": 2011,
       "group": 2001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "[x x]_Olivia Hye",
       "orderIndex": 10,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/2011_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/2011_l.i.bytes"
     },
     "3001": {
       "code": 3001,
       "group": 3001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "[#]_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3001_l.i.bytes"
     },
     "3002": {
       "code": 3002,
       "group": 3001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "[#]_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3002_l.i.bytes"
     },
     "3003": {
       "code": 3003,
       "group": 3001,
+      "localeName": 10000104,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "[#]_YeoJin",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1004.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3003_l.i.bytes"
     },
     "3004": {
       "code": 3004,
       "group": 3001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "[#]_ViVi",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3004_l.i.bytes"
     },
     "3005": {
       "code": 3005,
       "group": 3001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "[#]_Kim Lip",
       "orderIndex": 4,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3005_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3005_l.i.bytes"
     },
     "3006": {
       "code": 3006,
       "group": 3001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "[#]_JinSoul",
       "orderIndex": 5,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3006_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3006_l.i.bytes"
     },
     "3007": {
       "code": 3007,
       "group": 3001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "[#]_Choerry",
       "orderIndex": 6,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3007_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3007_l.i.bytes"
     },
     "3008": {
       "code": 3008,
       "group": 3001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "[#]_Yves",
       "orderIndex": 7,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3008_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3008_l.i.bytes"
     },
     "3009": {
       "code": 3009,
       "group": 3001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "[#]_Go Won",
       "orderIndex": 8,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3009_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3009_l.i.bytes"
     },
     "3010": {
       "code": 3010,
       "group": 3001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "[#]_Olivia Hye",
       "orderIndex": 9,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/3010_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/3010_l.i.bytes"
     },
     "4001": {
       "code": 4001,
       "group": 4001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "[12:00]_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4001_l.i.bytes"
     },
     "4002": {
       "code": 4002,
       "group": 4001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "[12:00]_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4002_l.i.bytes"
     },
     "4003": {
       "code": 4003,
       "group": 4001,
+      "localeName": 10000104,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "[12:00]_YeoJin",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1004.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4003_l.i.bytes"
     },
     "4004": {
       "code": 4004,
       "group": 4001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "[12:00]_ViVi",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4004_l.i.bytes"
     },
     "4005": {
       "code": 4005,
       "group": 4001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "[12:00]_Kim Lip",
       "orderIndex": 4,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4005_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4005_l.i.bytes"
     },
     "4006": {
       "code": 4006,
       "group": 4001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "[12:00]_JinSoul",
       "orderIndex": 5,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4006_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4006_l.i.bytes"
     },
     "4007": {
       "code": 4007,
       "group": 4001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "[12:00]_Choerry",
       "orderIndex": 6,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4007_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4007_l.i.bytes"
     },
     "4008": {
       "code": 4008,
       "group": 4001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "[12:00]_Yves",
       "orderIndex": 7,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4008_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4008_l.i.bytes"
     },
     "4009": {
       "code": 4009,
       "group": 4001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "[12:00]_Go Won",
       "orderIndex": 8,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4009_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4009_l.i.bytes"
     },
     "4010": {
       "code": 4010,
       "group": 4001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "[12:00]_Olivia Hye",
       "orderIndex": 9,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/4010_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/4010_l.i.bytes"
     },
     "5001": {
       "code": 5001,
       "group": 5001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "[&]_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5001_l.i.bytes"
     },
     "5002": {
       "code": 5002,
       "group": 5001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "[&]_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5002_l.i.bytes"
     },
     "5003": {
       "code": 5003,
       "group": 5001,
+      "localeName": 10000103,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "[&]_HaSeul",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5003_l.i.bytes"
     },
     "5004": {
       "code": 5004,
       "group": 5001,
+      "localeName": 10000104,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "[&]_YeoJin",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1004.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5004_l.i.bytes"
     },
     "5005": {
       "code": 5005,
       "group": 5001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "[&]_ViVi",
       "orderIndex": 4,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5005_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5005_l.i.bytes"
     },
     "5006": {
       "code": 5006,
       "group": 5001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "[&]_Kim Lip",
       "orderIndex": 5,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5006_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5006_l.i.bytes"
     },
     "5007": {
       "code": 5007,
       "group": 5001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "[&]_JinSoul",
       "orderIndex": 6,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5007_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5007_l.i.bytes"
     },
     "5008": {
       "code": 5008,
       "group": 5001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "[&]_Choerry",
       "orderIndex": 7,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5008_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5008_l.i.bytes"
     },
     "5009": {
       "code": 5009,
       "group": 5001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "[&]_Yves",
       "orderIndex": 8,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5009_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5009_l.i.bytes"
     },
     "5010": {
       "code": 5010,
       "group": 5001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "[&]_Go Won",
       "orderIndex": 9,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5010_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5010_l.i.bytes"
     },
     "5011": {
       "code": 5011,
       "group": 5001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "[&]_Olivia Hye",
       "orderIndex": 10,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/5011_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/5011_l.i.bytes"
     },
     "6001": {
       "code": 6001,
       "group": 6001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "Flip That_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6001_l.i.bytes"
     },
     "6002": {
       "code": 6002,
       "group": 6001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "Flip That_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6002_l.i.bytes"
     },
     "6003": {
       "code": 6003,
       "group": 6001,
+      "localeName": 10000103,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "Flip That_HaSeul",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6003_l.i.bytes"
     },
     "6004": {
       "code": 6004,
       "group": 6001,
+      "localeName": 10000104,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "Flip That_YeoJin",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1004.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6004_l.i.bytes"
     },
     "6005": {
       "code": 6005,
       "group": 6001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "Flip That_ViVi",
       "orderIndex": 4,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6005_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6005_l.i.bytes"
     },
     "6006": {
       "code": 6006,
       "group": 6001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "Flip That_Kim Lip",
       "orderIndex": 5,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6006_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6006_l.i.bytes"
     },
     "6007": {
       "code": 6007,
       "group": 6001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "Flip That_JinSoul",
       "orderIndex": 6,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6007_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6007_l.i.bytes"
     },
     "6008": {
       "code": 6008,
       "group": 6001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "Flip That_Choerry",
       "orderIndex": 7,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6008_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6008_l.i.bytes"
     },
     "6009": {
       "code": 6009,
       "group": 6001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "Flip That_Yves",
       "orderIndex": 8,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6009_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6009_l.i.bytes"
     },
     "6010": {
       "code": 6010,
       "group": 6001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "Flip That_Go Won",
       "orderIndex": 9,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6010_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6010_l.i.bytes"
     },
     "6011": {
       "code": 6011,
       "group": 6001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "Flip That_Olivia Hye",
       "orderIndex": 10,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/6011_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/6011_l.i.bytes"
     },
     "7001": {
       "code": 7001,
       "group": 7001,
+      "localeName": 10000112,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "HeeJin_HeeJin Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/7001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/7001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/7001_l.i.bytes"
     },
     "7002": {
       "code": 7002,
       "group": 7001,
+      "localeName": 10000113,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "HeeJin_HeeJin Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/7002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/7002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/7002_l.i.bytes"
     },
     "7003": {
       "code": 7003,
       "group": 7001,
+      "localeName": 10000114,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "HeeJin_HeeJin Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/7003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/7003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/7003_l.i.bytes"
     },
     "8001": {
       "code": 8001,
       "group": 8001,
+      "localeName": 10000115,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "HyunJin_HyunJin Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/8001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/8001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/8001_l.i.bytes"
     },
     "8002": {
       "code": 8002,
       "group": 8001,
+      "localeName": 10000116,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "HyunJin_HyunJin Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/8002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/8002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/8002_l.i.bytes"
     },
     "8003": {
       "code": 8003,
       "group": 8001,
+      "localeName": 10000117,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "HyunJin_HyunJin Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/8003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/8003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/8003_l.i.bytes"
     },
     "9001": {
       "code": 9001,
       "group": 9001,
+      "localeName": 10000118,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "HaSeul_HaSeul Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/9001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/9001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/9001_l.i.bytes"
     },
     "9002": {
       "code": 9002,
       "group": 9001,
+      "localeName": 10000119,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "HaSeul_HaSeul Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/9002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/9002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/9002_l.i.bytes"
     },
     "9003": {
       "code": 9003,
       "group": 9001,
+      "localeName": 10000120,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "HaSeul_HaSeul Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/9003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/9003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/9003_l.i.bytes"
     },
     "10001": {
       "code": 10001,
       "group": 10001,
+      "localeName": 10000121,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "YeoJin_YeoJin Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/10001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/10001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/10001_l.i.bytes"
     },
     "10002": {
       "code": 10002,
       "group": 10001,
+      "localeName": 10000122,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "YeoJin_YeoJin Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/10002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/10002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/10002_l.i.bytes"
     },
     "10003": {
       "code": 10003,
       "group": 10001,
+      "localeName": 10000123,
+      "birthday": 10050104,
+      "artistType": 1,
       "name": "YeoJin",
       "analyticsData": "YeoJin_YeoJin Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/10003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/10003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/10003_l.i.bytes"
     },
     "11001": {
       "code": 11001,
       "group": 11001,
+      "localeName": 10000124,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "ViVi_ViVi Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/11001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/11001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/11001_l.i.bytes"
     },
     "11002": {
       "code": 11002,
       "group": 11001,
+      "localeName": 10000125,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "ViVi_ViVi Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/11002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/11002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/11002_l.i.bytes"
     },
     "11003": {
       "code": 11003,
       "group": 11001,
+      "localeName": 10000126,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "ViVi_ViVi Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/11003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/11003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/11003_l.i.bytes"
     },
     "12001": {
       "code": 12001,
       "group": 12001,
+      "localeName": 10000127,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "Kim Lip_Kim Lip Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/12001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/12001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/12001_l.i.bytes"
     },
     "12002": {
       "code": 12002,
       "group": 12001,
+      "localeName": 10000128,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "Kim Lip_Kim Lip Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/12002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/12002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/12002_l.i.bytes"
     },
     "12003": {
       "code": 12003,
       "group": 12001,
+      "localeName": 10000129,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "Kim Lip_Kim Lip Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/12003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/12003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/12003_l.i.bytes"
     },
     "13001": {
       "code": 13001,
       "group": 13001,
+      "localeName": 10000130,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "JinSoul_JinSoul Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/13001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/13001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/13001_l.i.bytes"
     },
     "13002": {
       "code": 13002,
       "group": 13001,
+      "localeName": 10000131,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "JinSoul_JinSoul Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/13002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/13002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/13002_l.i.bytes"
     },
     "13003": {
       "code": 13003,
       "group": 13001,
+      "localeName": 10000132,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "JinSoul_JinSoul Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/13003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/13003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/13003_l.i.bytes"
     },
     "14001": {
       "code": 14001,
       "group": 14001,
+      "localeName": 10000133,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "Choerry_Choerry Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/14001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/14001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/14001_l.i.bytes"
     },
     "14002": {
       "code": 14002,
       "group": 14001,
+      "localeName": 10000134,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "Choerry_Choerry Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/14002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/14002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/14002_l.i.bytes"
     },
     "14003": {
       "code": 14003,
       "group": 14001,
+      "localeName": 10000135,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "Choerry_Choerry Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/14003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/14003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/14003_l.i.bytes"
     },
     "15001": {
       "code": 15001,
       "group": 15001,
+      "localeName": 10000136,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "Yves_Yves Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/15001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/15001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/15001_l.i.bytes"
     },
     "15002": {
       "code": 15002,
       "group": 15001,
+      "localeName": 10000137,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "Yves_Yves Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/15002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/15002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/15002_l.i.bytes"
     },
     "15003": {
       "code": 15003,
       "group": 15001,
+      "localeName": 10000138,
+      "birthday": 10050109,
+      "artistType": 1,
       "name": "Yves",
       "analyticsData": "Yves_Yves Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/15003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/15003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/15003_l.i.bytes"
     },
     "16001": {
       "code": 16001,
       "group": 16001,
+      "localeName": 10000139,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "Go Won_Go Won Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/16001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/16001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/16001_l.i.bytes"
     },
     "16002": {
       "code": 16002,
       "group": 16001,
+      "localeName": 10000140,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "Go Won_Go Won Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/16002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/16002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/16002_l.i.bytes"
     },
     "16003": {
       "code": 16003,
       "group": 16001,
+      "localeName": 10000141,
+      "birthday": 10050110,
+      "artistType": 1,
       "name": "Go Won",
       "analyticsData": "Go Won_Go Won Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/16003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/16003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/16003_l.i.bytes"
     },
     "17001": {
       "code": 17001,
       "group": 17001,
+      "localeName": 10000142,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "Olivia Hye_Olivia Hye Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/17001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/17001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/17001_l.i.bytes"
     },
     "17002": {
       "code": 17002,
       "group": 17001,
+      "localeName": 10000143,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "Olivia Hye_Olivia Hye Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/17002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/17002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/17002_l.i.bytes"
     },
     "17003": {
       "code": 17003,
       "group": 17001,
+      "localeName": 10000144,
+      "birthday": 10050111,
+      "artistType": 1,
       "name": "Olivia Hye",
       "analyticsData": "Olivia Hye_Olivia Hye Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/17003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/17003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/17003_l.i.bytes"
     },
     "18001": {
       "code": 18001,
       "group": 18001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "Love&Live_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/18001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/18001_l.i.bytes"
     },
     "18002": {
       "code": 18002,
       "group": 18001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "Love&Live_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/18002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/18002_l.i.bytes"
     },
     "18003": {
       "code": 18003,
       "group": 18001,
+      "localeName": 10000103,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "Love&Live_HaSeul",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/18003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/18003_l.i.bytes"
     },
     "18004": {
       "code": 18004,
       "group": 18001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "Love&Live_ViVi",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/18004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/18004_l.i.bytes"
     },
     "19001": {
       "code": 19001,
       "group": 19001,
+      "localeName": 10000101,
+      "birthday": 10050101,
+      "artistType": 1,
       "name": "HeeJin",
       "analyticsData": "Love&Evil_HeeJin",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/19001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/19001_l.i.bytes"
     },
     "19002": {
       "code": 19002,
       "group": 19001,
+      "localeName": 10000102,
+      "birthday": 10050102,
+      "artistType": 1,
       "name": "HyunJin",
       "analyticsData": "Love&Evil_HyunJin",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/19002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/19002_l.i.bytes"
     },
     "19003": {
       "code": 19003,
       "group": 19001,
+      "localeName": 10000103,
+      "birthday": 10050103,
+      "artistType": 1,
       "name": "HaSeul",
       "analyticsData": "Love&Evil_HaSeul",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/19003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/19003_l.i.bytes"
     },
     "19004": {
       "code": 19004,
       "group": 19001,
+      "localeName": 10000105,
+      "birthday": 10050105,
+      "artistType": 1,
       "name": "ViVi",
       "analyticsData": "Love&Evil_ViVi",
       "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1005.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/19004_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/19004_l.i.bytes"
     },
     "20001": {
       "code": 20001,
       "group": 20001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "Mix&Match_Kim Lip",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/20001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/20001_l.i.bytes"
     },
     "20002": {
       "code": 20002,
       "group": 20001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "Mix&Match_JinSoul",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/20002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/20002_l.i.bytes"
     },
     "20003": {
       "code": 20003,
       "group": 20001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "Mix&Match_Choerry",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/20003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/20003_l.i.bytes"
     },
     "21001": {
       "code": 21001,
       "group": 21001,
+      "localeName": 10000106,
+      "birthday": 10050106,
+      "artistType": 1,
       "name": "Kim Lip",
       "analyticsData": "Max&Match_Kim Lip",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1006.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/21001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/21001_l.i.bytes"
     },
     "21002": {
       "code": 21002,
       "group": 21001,
+      "localeName": 10000107,
+      "birthday": 10050107,
+      "artistType": 1,
       "name": "JinSoul",
       "analyticsData": "Max&Match_JinSoul",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1007.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/21002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/21002_l.i.bytes"
     },
     "21003": {
       "code": 21003,
       "group": 21001,
+      "localeName": 10000108,
+      "birthday": 10050108,
+      "artistType": 1,
       "name": "Choerry",
       "analyticsData": "Max&Match_Choerry",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1008.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/21003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/21003_l.i.bytes"
     },
     "22001": {
       "code": 22001,
       "group": 22001,
+      "localeName": 10000145,
+      "birthday": 10050112,
+      "artistType": 1,
       "name": "Chuu",
       "analyticsData": "Chuu_Chuu Vocal",
       "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/22001.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/22001_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/22001_l.i.bytes"
     },
     "22002": {
       "code": 22002,
       "group": 22001,
+      "localeName": 10000145,
+      "birthday": 10050112,
+      "artistType": 1,
       "name": "Chuu",
       "analyticsData": "Chuu_Chuu Dance",
       "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/22002.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/22002_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/22002_l.i.bytes"
     },
     "22003": {
       "code": 22003,
       "group": 22001,
+      "localeName": 10000145,
+      "birthday": 10050112,
+      "artistType": 1,
       "name": "Chuu",
       "analyticsData": "Chuu_Chuu Rhythm",
       "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/22003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/22003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/22003_l.i.bytes"
     }
@@ -1538,6 +1994,7 @@
       "analyticsData": "[+ +]_Hi High",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1001_l.i.bytes",
@@ -1549,6 +2006,7 @@
       "analyticsData": "[+ +]_HEAT",
       "limitedType": 1,
       "themeTypeCode": 4,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1002_l.i.bytes",
@@ -1560,6 +2018,7 @@
       "analyticsData": "[+ +]_Stylish",
       "limitedType": 1,
       "themeTypeCode": 9,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1003_l.i.bytes",
@@ -1571,6 +2030,7 @@
       "analyticsData": "[+ +]_Take me High",
       "limitedType": 1,
       "themeTypeCode": 25,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1004_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1004_l.i.bytes",
@@ -1582,6 +2042,7 @@
       "analyticsData": "[+ +]_Perfect Love",
       "limitedType": 1,
       "themeTypeCode": 40,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1005_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1005_l.i.bytes",
@@ -1593,6 +2054,7 @@
       "analyticsData": "[+ +]_favOriTe",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1006_l.i.bytes",
@@ -1604,6 +2066,7 @@
       "analyticsData": "[+ +]_You know you know",
       "limitedType": 1,
       "themeTypeCode": 49,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1007_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1007_l.i.bytes",
@@ -1615,6 +2078,7 @@
       "analyticsData": "[+ +]_Only you love",
       "limitedType": 1,
       "themeTypeCode": 66,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1008_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1008_l.i.bytes",
@@ -1626,6 +2090,7 @@
       "analyticsData": "[+ +]_Make you mine",
       "limitedType": 1,
       "themeTypeCode": 67,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1009_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/1009_l.i.bytes",
@@ -1637,6 +2102,7 @@
       "analyticsData": "[x x]_Butterfly",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2001_l.i.bytes",
@@ -1648,6 +2114,7 @@
       "analyticsData": "[x x]_Satellite",
       "limitedType": 1,
       "themeTypeCode": 12,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2002_l.i.bytes",
@@ -1659,6 +2126,7 @@
       "analyticsData": "[x x]_Where you at",
       "limitedType": 1,
       "themeTypeCode": 19,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2003_l.i.bytes",
@@ -1670,6 +2138,7 @@
       "analyticsData": "[x x]_Colors",
       "limitedType": 1,
       "themeTypeCode": 28,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2004_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2004_l.i.bytes",
@@ -1681,6 +2150,7 @@
       "analyticsData": "[x x]_Curiosity",
       "limitedType": 1,
       "themeTypeCode": 37,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2005_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2005_l.i.bytes",
@@ -1692,6 +2162,7 @@
       "analyticsData": "[x x]_Wing Wing Wing",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2006_l.i.bytes",
@@ -1703,6 +2174,7 @@
       "analyticsData": "[x x]_Wanna go",
       "limitedType": 1,
       "themeTypeCode": 68,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2007_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/2007_l.i.bytes",
@@ -1714,6 +2186,7 @@
       "analyticsData": "[#]_Number 1",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3001_l.i.bytes",
@@ -1725,6 +2198,7 @@
       "analyticsData": "[#]_Oh (Yes I Am)",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3002_l.i.bytes",
@@ -1736,6 +2210,7 @@
       "analyticsData": "[#]_So What",
       "limitedType": 1,
       "themeTypeCode": 10,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3003_l.i.bytes",
@@ -1747,6 +2222,7 @@
       "analyticsData": "[#]_365",
       "limitedType": 1,
       "themeTypeCode": 20,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3004_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3004_l.i.bytes",
@@ -1758,6 +2234,7 @@
       "analyticsData": "[#]_My Number 1",
       "limitedType": 1,
       "themeTypeCode": 27,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3005_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3005_l.i.bytes",
@@ -1769,6 +2246,7 @@
       "analyticsData": "[#]_I'm so bad",
       "limitedType": 1,
       "themeTypeCode": 36,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3006_l.i.bytes",
@@ -1780,6 +2258,7 @@
       "analyticsData": "[#]_Who am I ",
       "limitedType": 1,
       "themeTypeCode": 44,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3007_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3007_l.i.bytes",
@@ -1791,6 +2270,7 @@
       "analyticsData": "[#]_Four Seasons",
       "limitedType": 1,
       "themeTypeCode": 53,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3008_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/3008_l.i.bytes",
@@ -1802,6 +2282,7 @@
       "analyticsData": "[12:00]_Fall Again",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4001_l.i.bytes",
@@ -1813,6 +2294,7 @@
       "analyticsData": "[12:00]_Why Not?",
       "limitedType": 1,
       "themeTypeCode": 3,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4002_l.i.bytes",
@@ -1824,6 +2306,7 @@
       "analyticsData": "[12:00]_OOPS!",
       "limitedType": 1,
       "themeTypeCode": 7,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4003_l.i.bytes",
@@ -1835,6 +2318,7 @@
       "analyticsData": "[12:00]_Voice",
       "limitedType": 1,
       "themeTypeCode": 11,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4004_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4004_l.i.bytes",
@@ -1846,6 +2330,7 @@
       "analyticsData": "[12:00]_Hide & Seek",
       "limitedType": 1,
       "themeTypeCode": 16,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4005_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4005_l.i.bytes",
@@ -1857,6 +2342,7 @@
       "analyticsData": "[12:00]_Your Voice",
       "limitedType": 1,
       "themeTypeCode": 23,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4006_l.i.bytes",
@@ -1868,6 +2354,7 @@
       "analyticsData": "[12:00]_Universe",
       "limitedType": 1,
       "themeTypeCode": 31,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4007_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4007_l.i.bytes",
@@ -1879,6 +2366,7 @@
       "analyticsData": "[12:00]_I love myself",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4008_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4008_l.i.bytes",
@@ -1890,6 +2378,7 @@
       "analyticsData": "[12:00]_don't mind",
       "limitedType": 1,
       "themeTypeCode": 41,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4009_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4009_l.i.bytes",
@@ -1901,6 +2390,7 @@
       "analyticsData": "[12:00]_Dam Di Dam",
       "limitedType": 1,
       "themeTypeCode": 46,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4010_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4010_l.i.bytes",
@@ -1912,6 +2402,7 @@
       "analyticsData": "[12:00]_I like it like that",
       "limitedType": 1,
       "themeTypeCode": 62,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4011_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4011_l.i.bytes",
@@ -1923,6 +2414,7 @@
       "analyticsData": "[12:00]_Starlight",
       "limitedType": 1,
       "themeTypeCode": 65,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4012_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/4012_l.i.bytes",
@@ -1934,6 +2426,7 @@
       "analyticsData": "[&]_PTT",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5001_l.i.bytes",
@@ -1945,6 +2438,7 @@
       "analyticsData": "[&]_Be Honest",
       "limitedType": 1,
       "themeTypeCode": 2,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5002_l.i.bytes",
@@ -1956,6 +2450,7 @@
       "analyticsData": "[&]_WOW",
       "limitedType": 1,
       "themeTypeCode": 6,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5003_l.i.bytes",
@@ -1967,6 +2462,7 @@
       "analyticsData": "[&]_Dance On My own",
       "limitedType": 1,
       "themeTypeCode": 8,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5004_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5004_l.i.bytes",
@@ -1978,6 +2474,7 @@
       "analyticsData": "[&]_Time to Shine",
       "limitedType": 1,
       "themeTypeCode": 14,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5005_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5005_l.i.bytes",
@@ -1989,6 +2486,7 @@
       "analyticsData": "[&]_A Different Night",
       "limitedType": 1,
       "themeTypeCode": 21,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5006_l.i.bytes",
@@ -2000,6 +2498,7 @@
       "analyticsData": "[&]_Paint the Town",
       "limitedType": 1,
       "themeTypeCode": 38,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5007_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5007_l.i.bytes",
@@ -2011,6 +2510,7 @@
       "analyticsData": "[&]_U R",
       "limitedType": 1,
       "themeTypeCode": 45,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5008_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5008_l.i.bytes",
@@ -2022,6 +2522,7 @@
       "analyticsData": "[&]_Hury Hury",
       "limitedType": 1,
       "themeTypeCode": 47,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5009_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5009_l.i.bytes",
@@ -2033,6 +2534,7 @@
       "analyticsData": "[&]_Every night",
       "limitedType": 1,
       "themeTypeCode": 48,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5010_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/5010_l.i.bytes",
@@ -2044,6 +2546,7 @@
       "analyticsData": "Summer Special [Flip That]_Need U",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6001_l.i.bytes",
@@ -2055,6 +2558,7 @@
       "analyticsData": "[Flip That]_Pale Blue Dot",
       "limitedType": 1,
       "themeTypeCode": 1,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6002_l.i.bytes",
@@ -2066,6 +2570,7 @@
       "analyticsData": "[Flip That]_LOONATHEWORLD",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6003_l.i.bytes",
@@ -2077,6 +2582,7 @@
       "analyticsData": "[Flip That]_Flip That",
       "limitedType": 1,
       "themeTypeCode": 5,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6004_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6004_l.i.bytes",
@@ -2088,6 +2594,7 @@
       "analyticsData": "[Flip That]_Playback",
       "limitedType": 1,
       "themeTypeCode": 15,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6005_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6005_l.i.bytes",
@@ -2099,6 +2606,7 @@
       "analyticsData": "[Flip That]_POSE",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6006_l.i.bytes",
@@ -2110,6 +2618,7 @@
       "analyticsData": "[Flip That]_Bring the light",
       "limitedType": 1,
       "themeTypeCode": 26,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6007_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6007_l.i.bytes",
@@ -2121,6 +2630,7 @@
       "analyticsData": "[Flip That]_go my way",
       "limitedType": 1,
       "themeTypeCode": 39,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6008_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6008_l.i.bytes",
@@ -2132,6 +2642,7 @@
       "analyticsData": "[Flip That]_that that",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6009_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6009_l.i.bytes",
@@ -2143,6 +2654,7 @@
       "analyticsData": "[Flip That]_Under the sky",
       "limitedType": 1,
       "themeTypeCode": 52,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6010_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/6010_l.i.bytes",
@@ -2154,6 +2666,7 @@
       "analyticsData": "HeeJin_HeeJin",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/7001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/7001_l.i.bytes",
@@ -2165,6 +2678,7 @@
       "analyticsData": "HeeJin_Oh my god yes",
       "limitedType": 1,
       "themeTypeCode": 50,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/7002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/7002_l.i.bytes",
@@ -2176,6 +2690,7 @@
       "analyticsData": "HeeJin_ViViD Mix",
       "limitedType": 1,
       "themeTypeCode": 51,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/7003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/7003_l.i.bytes",
@@ -2187,6 +2702,7 @@
       "analyticsData": "HyunJin_HyunJin",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/8001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/8001_l.i.bytes",
@@ -2198,6 +2714,7 @@
       "analyticsData": "HyunJin_I'll Be There",
       "limitedType": 1,
       "themeTypeCode": 54,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/8002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/8002_l.i.bytes",
@@ -2209,6 +2726,7 @@
       "analyticsData": "HyunJin_Baby Cat",
       "limitedType": 1,
       "themeTypeCode": 55,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/8003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/8003_l.i.bytes",
@@ -2220,6 +2738,7 @@
       "analyticsData": "HaSeul_HaSeul",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/9001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/9001_l.i.bytes",
@@ -2231,6 +2750,7 @@
       "analyticsData": "HaSeul_The Carol",
       "limitedType": 1,
       "themeTypeCode": 42,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/9002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/9002_l.i.bytes",
@@ -2242,6 +2762,7 @@
       "analyticsData": "HaSeul_HaSuli",
       "limitedType": 1,
       "themeTypeCode": 43,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/9003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/9003_l.i.bytes",
@@ -2253,6 +2774,7 @@
       "analyticsData": "YeoJin_YeoJin",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/10001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/10001_l.i.bytes",
@@ -2264,6 +2786,7 @@
       "analyticsData": "YeoJin_My Sunday",
       "limitedType": 1,
       "themeTypeCode": 56,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/10002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/10002_l.i.bytes",
@@ -2275,6 +2798,7 @@
       "analyticsData": "YeoJin_Kong",
       "limitedType": 1,
       "themeTypeCode": 57,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/10003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/10003_l.i.bytes",
@@ -2286,6 +2810,7 @@
       "analyticsData": "ViVi_ViVi",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/11001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/11001_l.i.bytes",
@@ -2297,6 +2822,7 @@
       "analyticsData": "ViVI_I Need You",
       "limitedType": 1,
       "themeTypeCode": 63,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/11002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/11002_l.i.bytes",
@@ -2308,6 +2834,7 @@
       "analyticsData": "ViVi_ViVi WAY",
       "limitedType": 1,
       "themeTypeCode": 64,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/11003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/11003_l.i.bytes",
@@ -2319,6 +2846,7 @@
       "analyticsData": "Kim Lip_Kim Lip",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/12001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/12001_l.i.bytes",
@@ -2330,6 +2858,7 @@
       "analyticsData": "Kim Lip_Twilight",
       "limitedType": 1,
       "themeTypeCode": 17,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/12002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/12002_l.i.bytes",
@@ -2341,6 +2870,7 @@
       "analyticsData": "Kim Lip_QueenLip",
       "limitedType": 1,
       "themeTypeCode": 18,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/12003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/12003_l.i.bytes",
@@ -2352,6 +2882,7 @@
       "analyticsData": "JinSoul_JinSoul",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/13001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/13001_l.i.bytes",
@@ -2363,6 +2894,7 @@
       "analyticsData": "JinSoul_Love Letter",
       "limitedType": 1,
       "themeTypeCode": 34,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/13002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/13002_l.i.bytes",
@@ -2374,6 +2906,7 @@
       "analyticsData": "JinSoul_Jindori",
       "limitedType": 1,
       "themeTypeCode": 35,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/13003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/13003_l.i.bytes",
@@ -2385,6 +2918,7 @@
       "analyticsData": "Choerry_Choerry",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/14001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/14001_l.i.bytes",
@@ -2396,6 +2930,7 @@
       "analyticsData": "Choerry_Puzzle",
       "limitedType": 1,
       "themeTypeCode": 32,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/14002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/14002_l.i.bytes",
@@ -2407,6 +2942,7 @@
       "analyticsData": "Choerry_Cherry",
       "limitedType": 1,
       "themeTypeCode": 33,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/14003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/14003_l.i.bytes",
@@ -2418,6 +2954,7 @@
       "analyticsData": "Yves_Yves",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/15001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/15001_l.i.bytes",
@@ -2429,6 +2966,7 @@
       "analyticsData": "Yves_D-1",
       "limitedType": 1,
       "themeTypeCode": 29,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/15002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/15002_l.i.bytes",
@@ -2440,6 +2978,7 @@
       "analyticsData": "Yves_Baby Apple",
       "limitedType": 1,
       "themeTypeCode": 30,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/15003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/15003_l.i.bytes",
@@ -2451,6 +2990,7 @@
       "analyticsData": "Go Won_Go Won",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/16001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/16001_l.i.bytes",
@@ -2462,6 +3002,7 @@
       "analyticsData": "Yves_D-1",
       "limitedType": 1,
       "themeTypeCode": 60,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/16002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/16002_l.i.bytes",
@@ -2473,6 +3014,7 @@
       "analyticsData": "Go Won_My Fairy",
       "limitedType": 1,
       "themeTypeCode": 61,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/16003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/16003_l.i.bytes",
@@ -2484,6 +3026,7 @@
       "analyticsData": "Olivia Hye_Olivia Hye",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/17001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/17001_l.i.bytes",
@@ -2495,6 +3038,7 @@
       "analyticsData": "Olivia Hye_Rosy",
       "limitedType": 1,
       "themeTypeCode": 58,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/17002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/17002_l.i.bytes",
@@ -2506,6 +3050,7 @@
       "analyticsData": "Olivia Hye_Olivia Honey",
       "limitedType": 1,
       "themeTypeCode": 59,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/17003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/17003_l.i.bytes",
@@ -2517,6 +3062,7 @@
       "analyticsData": "Love&Live_Love & Live",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/18001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/18001_l.i.bytes",
@@ -2528,6 +3074,7 @@
       "analyticsData": "Love&Live_Valentine Girl",
       "limitedType": 1,
       "themeTypeCode": 22,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/18002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/18002_l.i.bytes",
@@ -2539,6 +3086,7 @@
       "analyticsData": "Love&Live_You and Me",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/18003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/18003_l.i.bytes",
@@ -2550,6 +3098,7 @@
       "analyticsData": "Love&Evil_Rain 51db",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/19001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/19001_l.i.bytes",
@@ -2561,6 +3110,7 @@
       "analyticsData": "Love&Evil_Sonatine",
       "limitedType": 1,
       "themeTypeCode": 24,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/19002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/19002_l.i.bytes",
@@ -2572,6 +3122,7 @@
       "analyticsData": "Love&Evil_Fairy Tale",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/19003_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/19003_l.i.bytes",
@@ -2583,6 +3134,7 @@
       "analyticsData": "Mix&Match_LOONATIC",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/20001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/20001_l.i.bytes",
@@ -2594,6 +3146,7 @@
       "analyticsData": "Mix&Match_Girl Front",
       "limitedType": 1,
       "themeTypeCode": 13,
+      "effectType": 0,
       "themePercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/20002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/20002_l.i.bytes",
@@ -2605,6 +3158,7 @@
       "analyticsData": "Max&Match_Sweet Crazy Love",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/21001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/21001_l.i.bytes",
@@ -2616,6 +3170,7 @@
       "analyticsData": "Max&Match_Uncover",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/21002_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/21002_l.i.bytes",
@@ -2627,6 +3182,7 @@
       "analyticsData": "Chuu_Chuu",
       "limitedType": 0,
       "themeTypeCode": 0,
+      "effectType": 0,
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/22001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/22001_l.i.bytes",
@@ -2640,7 +3196,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/0b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/0_r_s.i.bytes",
+      "emblemPosition": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "namePosition": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "1": {
       "code": 1,
@@ -2648,7 +3216,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/1b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/1_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "2": {
       "code": 2,
@@ -2656,7 +3236,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/2b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/2_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "3": {
       "code": 3,
@@ -2664,7 +3256,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/3b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/3_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "4": {
       "code": 4,
@@ -2672,7 +3276,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/4b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/4_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "5": {
       "code": 5,
@@ -2680,7 +3296,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/5b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/5_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "6": {
       "code": 6,
@@ -2688,7 +3316,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/6b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/6_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "7": {
       "code": 7,
@@ -2696,7 +3336,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/7b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/7_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "8": {
       "code": 8,
@@ -2704,7 +3356,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/8b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/8_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "9": {
       "code": 9,
@@ -2712,7 +3376,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/9b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/9_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "10": {
       "code": 10,
@@ -2720,7 +3396,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/10b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/10_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "11": {
       "code": 11,
@@ -2728,7 +3416,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/11b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/11_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "12": {
       "code": 12,
@@ -2736,7 +3436,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/12b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/12_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "13": {
       "code": 13,
@@ -2744,7 +3456,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/13b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/13_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": -2.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "14": {
       "code": 14,
@@ -2752,7 +3476,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/14b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/14_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "15": {
       "code": 15,
@@ -2760,7 +3496,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/15b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/15_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "16": {
       "code": 16,
@@ -2768,7 +3516,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/16b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/16_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "17": {
       "code": 17,
@@ -2776,7 +3536,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/17b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/17_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "18": {
       "code": 18,
@@ -2784,7 +3556,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/18b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/18_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "19": {
       "code": 19,
@@ -2792,7 +3576,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/19b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/19_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "20": {
       "code": 20,
@@ -2800,7 +3596,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/20b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/20_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "21": {
       "code": 21,
@@ -2808,7 +3616,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/21b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/21_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "22": {
       "code": 22,
@@ -2816,7 +3636,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/22b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/22_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "23": {
       "code": 23,
@@ -2824,7 +3656,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/23b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/23_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "24": {
       "code": 24,
@@ -2832,7 +3676,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/24b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/24_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "25": {
       "code": 25,
@@ -2840,7 +3696,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/25b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/25_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "26": {
       "code": 26,
@@ -2848,7 +3716,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/26b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/26_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "27": {
       "code": 27,
@@ -2856,7 +3736,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/27b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/27_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "28": {
       "code": 28,
@@ -2864,7 +3756,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/28b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/28_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "29": {
       "code": 29,
@@ -2872,7 +3776,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/29b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/29_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "30": {
       "code": 30,
@@ -2880,7 +3796,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/30b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/30_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "31": {
       "code": 31,
@@ -2888,7 +3816,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/31b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/31_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "32": {
       "code": 32,
@@ -2896,7 +3836,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/32b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/32_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "33": {
       "code": 33,
@@ -2904,7 +3856,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/33b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/33_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "34": {
       "code": 34,
@@ -2912,7 +3876,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/34b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/34_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "35": {
       "code": 35,
@@ -2920,7 +3896,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/35b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/35_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "36": {
       "code": 36,
@@ -2928,7 +3916,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/36b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/36_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "37": {
       "code": 37,
@@ -2936,7 +3936,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/37b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/37_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "38": {
       "code": 38,
@@ -2944,7 +3956,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/38b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/38_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "39": {
       "code": 39,
@@ -2952,7 +3976,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/39b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/39_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "40": {
       "code": 40,
@@ -2960,7 +3996,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/40b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/40_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "41": {
       "code": 41,
@@ -2968,7 +4016,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/41b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/41_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "42": {
       "code": 42,
@@ -2976,7 +4036,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/42b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/42_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "43": {
       "code": 43,
@@ -2984,7 +4056,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/43b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/43_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "44": {
       "code": 44,
@@ -2992,7 +4076,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/44b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/44_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "45": {
       "code": 45,
@@ -3000,7 +4096,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/45b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/45_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "46": {
       "code": 46,
@@ -3008,7 +4116,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/46b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/46_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "47": {
       "code": 47,
@@ -3016,7 +4136,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/47b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/47_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "48": {
       "code": 48,
@@ -3024,7 +4156,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/48b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/48_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "49": {
       "code": 49,
@@ -3032,7 +4176,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/49b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/49_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "50": {
       "code": 50,
@@ -3040,7 +4196,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/50b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/50_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "51": {
       "code": 51,
@@ -3048,7 +4216,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/51b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/51_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "52": {
       "code": 52,
@@ -3056,7 +4236,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/52b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/52_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "53": {
       "code": 53,
@@ -3064,7 +4256,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/53b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/53_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "54": {
       "code": 54,
@@ -3072,7 +4276,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/54b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/54_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": -8.0,
+        "y": 2.0
+      }
     },
     "55": {
       "code": 55,
@@ -3080,7 +4296,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/55b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/55_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "56": {
       "code": 56,
@@ -3088,7 +4316,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/56b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/56_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "57": {
       "code": 57,
@@ -3096,7 +4336,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/57b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/57_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "58": {
       "code": 58,
@@ -3104,7 +4356,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/58b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/58_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "59": {
       "code": 59,
@@ -3112,7 +4376,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/59b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/59_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "60": {
       "code": 60,
@@ -3120,7 +4396,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/60b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/60_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "61": {
       "code": 61,
@@ -3128,7 +4416,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/61b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/61_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "62": {
       "code": 62,
@@ -3136,7 +4436,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/62b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/62_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "63": {
       "code": 63,
@@ -3144,7 +4456,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/63b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/63_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "64": {
       "code": 64,
@@ -3152,7 +4476,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/64b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/64_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "65": {
       "code": 65,
@@ -3160,7 +4496,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/65b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/65_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "66": {
       "code": 66,
@@ -3168,7 +4516,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/66b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/66_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "67": {
       "code": 67,
@@ -3176,7 +4536,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/67b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/67_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     },
     "68": {
       "code": 68,
@@ -3184,7 +4556,19 @@
       "gradeB": "asiudgasg/asodhsg/aoeiwhslc/uhex/68b_s.i.bytes",
       "gradeA": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_a_s.i.bytes",
       "gradeS": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_s_s.i.bytes",
-      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_r_s.i.bytes"
+      "gradeR": "asiudgasg/asodhsg/aoeiwhslc/uhex/68_r_s.i.bytes",
+      "emblemPosition": {
+        "x": -8.0,
+        "y": -6.0
+      },
+      "namePosition": {
+        "x": -4.0,
+        "y": 6.0
+      },
+      "themePosition": {
+        "x": 0.0,
+        "y": 0.0
+      }
     }
   },
   "cards": {
