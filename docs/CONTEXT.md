@@ -6201,3 +6201,22 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 #### 3. Verificación (`PASS ✅`)
 * `node --check`, sincronía byte-a-byte (`cmp -s`) en `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
 * **Prueba de estrés en vivo (`emulator-5554`):** **10/10 ciclos consecutivos** de arranque en frío + *Touch to Start* → Lobby completados con **0 crashes** en `logcat -b crash`, PID intacto en 10/10, los 6 escudos instalados en 2 ms al arrancar y Lobby completamente hidratado (`Daily=5, Weekly=5, Ev1=57, IsEvent=1, IsStarPassOpen=1`, screenshot validada).
+
+---
+
+### ✅ CHECKPOINT 68 — Fix de Retratos de Cartas en Canje de Event Missions y Recompensas Offline (2026-12-19)
+
+#### 1. Causa Raíz Confirmada
+* **`generateOfflineRewardCards()` (`app/src/main/assets/libscript.js`):** `ensureOfflineShopCardPools()` devuelve arrays de enteros (`[1001, 1002, ...]`), pero `generateOfflineRewardCards` leía `meta.code` (siempre `undefined`) y usaba campos no canónicos (`code`, `locked`, `prism`, `equipped`) en vez del esquema oficial `Card` (`objectID`, `cardID`, `grade`, `level`, `energy`, `score`, `isEquip`, `isLock`, `isPrism`). Al abrir `CardGetPopup`, `card.cardID` llegaba como `0` (`wadceg/0_l.i.bytes` inexistente) y la carta se dibujaba sin retrato.
+* **Inconsistencias conectadas:** `buildSpecificCardRewardEntry()` leía `stats.scoreBonus`/`stats.hp` (`undefined`, ya que `getCardBaseStats()` devuelve `{ energy, score }`), y `grantOfflinePaymentCategory()` omitía `provideEntry.cards = cards` al construir entradas para `toNativeRecentProvideList()`.
+
+#### 2. Fixes Aplicados (`app/src/main/assets/libscript.js`, sincronizado en `arm64-v8a` / `armeabi-v7a`)
+* **`generateOfflineRewardCards()`:** toma `cardID` directamente del pool de enteros, calcula `getCardBaseStats(grade, 1, isPrism)` y emite el objeto `Card` canónico idéntico al Shop.
+* **`buildSpecificCardRewardEntry()` y `grantOfflinePaymentCategory()`:** alineados al esquema oficial (`energy`, `score`, `isEquip`, `isLock`, `isPrism`) y añadido `provideEntry.cards = cards`.
+* **Auto-reparación en `ensureProfileUserFields()`:** detecta y repara automáticamente cartas ya guardadas sin `cardID` válido en `player_profile.json` sin pérdida de inventario.
+
+#### 3. Verificación (`PASS ✅`)
+* `node --check`, `cmp -s` contra ambos `libscript.so`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **QA en vivo (`emulator-5554`):**
+  - Auto-reparación en boot: `[🃏 PROFILE REPAIR] Auto-repaired 17 inventory card(s) missing cardID!` → `corruptCards: 0`.
+  - Canje de Event Mission `code=47` (`Mission 5`, `A Grade Card`): `CardGetPopup` reveló **Go Won — `[&]` PTT (Grado A, `cardID=5010`, `objectID=5000050`)** con retrato completo, emblema, tema, estrellas y marco; `inventoryCards` subió `729 → 730` con `corruptCards: 0`.

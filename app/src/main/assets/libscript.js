@@ -2071,6 +2071,37 @@ function initIl2Cpp(module) {
                 if (!Array.isArray(profile.favoriteMusics)) profile.favoriteMusics = [];
                 if (!Array.isArray(profile.favoriteGroups)) profile.favoriteGroups = [];
                 if (!profile.musicRecords || typeof profile.musicRecords !== "object") profile.musicRecords = {};
+                if (Array.isArray(profile.inventoryCards)) {
+                    var repairedCards = 0;
+                    for (var rci = 0; rci < profile.inventoryCards.length; rci++) {
+                        var rc = profile.inventoryCards[rci];
+                        if (!rc || typeof rc !== "object") continue;
+                        var rcId = parseInt(rc.cardID, 10);
+                        if (!rcId || isNaN(rcId) || rcId <= 0) {
+                            var fallbackCid = parseInt(rc.code, 10);
+                            rc.cardID = (fallbackCid && !isNaN(fallbackCid) && fallbackCid > 0) ? fallbackCid : (1001 + (rci % 11));
+                            var rcGrade = Math.max(0, Math.min(4, parseInt(rc.grade, 10) || 0));
+                            var rcLvl = Math.max(1, parseInt(rc.level, 10) || 1);
+                            var rcPrism = !!(rc.isPrism || rc.prism);
+                            rc.grade = rcGrade;
+                            rc.level = rcLvl;
+                            rc.isPrism = rcPrism;
+                            rc.isEquip = !!(rc.isEquip || rc.equipped);
+                            rc.isLock = !!(rc.isLock || rc.locked);
+                            if (rc.energy === undefined || rc.energy === null) rc.energy = 100 + rcGrade * 15;
+                            if (rc.score === undefined || rc.score === null) rc.score = 100 + rcGrade * 20;
+                            delete rc.code;
+                            delete rc.prism;
+                            delete rc.equipped;
+                            delete rc.locked;
+                            repairedCards++;
+                        }
+                    }
+                    if (repairedCards > 0) {
+                        log("[🃏 PROFILE REPAIR] Auto-repaired " + repairedCards + " inventory card(s) missing cardID!");
+                        try { savePlayerProfile(profile); } catch (eRepSv) {}
+                    }
+                }
                 if (profile.lastHeadphoneChargeMs === undefined || profile.lastHeadphoneChargeMs === null || isNaN(parseInt(profile.lastHeadphoneChargeMs, 10))) {
                     profile.lastHeadphoneChargeMs = Date.now();
                 }
@@ -28193,18 +28224,23 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var loG = Math.max(0, Math.min(4, minGrade || 0));
                             var hiG = Math.max(loG, Math.min(4, maxGrade !== undefined ? maxGrade : loG));
                             for (var i = 0; i < count; i++) {
-                                var meta = pool[Math.floor(Math.random() * pool.length)];
+                                var rawEntry = pool[Math.floor(Math.random() * pool.length)];
+                                var cardID = (typeof rawEntry === "number" && rawEntry > 0)
+                                    ? rawEntry
+                                    : (rawEntry && (parseInt(rawEntry.cardID || rawEntry.code, 10) || 1001)) || 1001;
                                 var grade = loG + Math.floor(Math.random() * (hiG - loG + 1));
-                                var isPrism = (grade >= 2 && Math.random() < 0.15) ? 1 : 0;
+                                var isPrism = (grade >= 2 && Math.random() < 0.15);
+                                var stats = getCardBaseStats(grade, 1, isPrism);
                                 cards.push({
                                     objectID: nextId++,
-                                    code: meta.code,
-                                    grade: grade,
+                                    energy: stats.energy,
+                                    score: stats.score,
                                     level: 1,
-                                    locked: false,
-                                    prism: isPrism,
-                                    equipped: false,
-                                    createdAt: Date.now()
+                                    cardID: cardID,
+                                    grade: grade,
+                                    isEquip: false,
+                                    isLock: false,
+                                    isPrism: isPrism
                                 });
                             }
                         } catch (eGrc) {
@@ -28246,6 +28282,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             provideEntry.item = 1; // CARD_PACK_PREMIUM -> native CardGetPopup reveal
                             provideEntry.quantity = cards.length;
                             provideEntry.providableItemCode = 1;
+                            provideEntry.cards = cards;
                         } else {
                             // Default fallback: grant RP
                             profile.rhythmPoint = (parseInt(profile.rhythmPoint, 10) || 0) + qty;
@@ -29593,15 +29630,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var stats = getCardBaseStats(targetGrade, 1, !!isPrismFlag);
                             var newCard = {
                                 objectID: maxObjId + 1,
+                                energy: stats.energy,
+                                score: stats.score,
+                                level: 1,
                                 cardID: cardCode,
                                 grade: targetGrade,
-                                level: 1,
-                                experience: 0,
-                                locked: false,
-                                isPrism: !!isPrismFlag,
-                                scoreBonus: stats.scoreBonus,
-                                hp: stats.hp,
-                                createdAt: Date.now()
+                                isEquip: false,
+                                isLock: false,
+                                isPrism: !!isPrismFlag
                             };
                             profile.inventoryCards.push(newCard);
                             try { syncAccountOwnedCards(); } catch (eScSpec) {}
