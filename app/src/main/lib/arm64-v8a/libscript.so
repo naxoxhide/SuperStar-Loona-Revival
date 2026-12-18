@@ -1821,69 +1821,6 @@ function initIl2Cpp(module) {
             }
 
             function createDefaultProfile(nickname) {
-                var invCards = [];
-                // 11 cards equipped for LOONA (Theme: Hi High, 1001-1011): ~15% Grade R (lvl 1-5) + lower grades for Power Up testing
-                var defGrades = [4, 3, 2, 1, 0, 4, 3, 2, 1, 0, 2];
-                var defLevels = [3, 4, 2, 5, 1, 2, 3, 4, 2, 3, 5];
-                function calcStat(gr, lv) {
-                    if (gr === 0) return { s: 10 + (lv - 1) * 3, e: 10 + (lv - 1) * 3 };
-                    if (gr === 1) return { s: 25 + (lv - 1) * 3, e: 25 + (lv - 1) * 3 };
-                    if (gr === 2) return { s: 40 + (lv - 1) * 5, e: 40 + (lv - 1) * 5 };
-                    if (gr === 3) return { s: 65 + (lv - 1) * 7, e: 65 + (lv - 1) * 7 };
-                    return { s: Math.min(199, 101 + (lv - 1) * 2), e: 100 };
-                }
-                for (var i = 0; i < 11; i++) {
-                    var dg = defGrades[i];
-                    var dl = defLevels[i];
-                    var dst = calcStat(dg, dl);
-                    invCards.push({
-                        objectID: 100001 + i,
-                        cardID: 1001 + i,
-                        grade: dg,
-                        level: dl,
-                        energy: dst.e,
-                        score: dst.s,
-                        isEquip: true,
-                        isLock: false,
-                        isPrism: false
-                    });
-                }
-                // 1 Prism card (1012 - HeeJin Prism)
-                invCards.push({
-                    objectID: 100012,
-                    cardID: 1012,
-                    grade: 3,
-                    level: 2,
-                    energy: 72,
-                    score: 72,
-                    isEquip: false,
-                    isLock: false,
-                    isPrism: true
-                });
-                // 2 extra cards in inventory (unequipped) for Power Up testing
-                invCards.push({
-                    objectID: 100013,
-                    cardID: 1001, // HeeJin extra copy
-                    grade: 2, // Grade A
-                    level: 1,
-                    energy: 40,
-                    score: 40,
-                    isEquip: false,
-                    isLock: false,
-                    isPrism: false
-                });
-                invCards.push({
-                    objectID: 100014,
-                    cardID: 1002, // HyunJin extra copy
-                    grade: 1, // Grade B
-                    level: 1,
-                    energy: 25,
-                    score: 25,
-                    isEquip: false,
-                    isLock: false,
-                    isPrism: false
-                });
-
                 return {
                     userId: 10001,
                     nickname: nickname || "Orbit",
@@ -1897,12 +1834,16 @@ function initIl2Cpp(module) {
                     ownedLobbyBgs: [],
                     ownedArtistPacks: [],
                     equippedArtistPack: -1,
-                    diamond: 10,
-                    rhythmPoint: 10000,
+                    diamond: 0,
+                    rhythmPoint: 0,
                     headphone: 20,
-                    dalcomCoin: 5000,
-                    themeChanger: 10,
+                    dalcomCoin: 0,
+                    themeChanger: 0,
                     cardInvenMax: 200,
+                    tutorialStep: 0,
+                    inGameTutorialDone: false,
+                    welcomeBonusClaimed: false,
+                    welcomePackClaimed: false,
                     equipedLobbyBgList: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011],
                     favoriteGroups: [1001, 2001, 3001, 4001, 5001],
                     collectionRewardsClaimed: { card: 0, theme: 0 },
@@ -1917,16 +1858,9 @@ function initIl2Cpp(module) {
                         monthlyAttendance: 1,
                         bestCardbook: 0
                     },
-                    leaderCard: {
-                        objectID: 100001,
-                        cardID: 1001,
-                        grade: 4,
-                        level: 3
-                    },
-                    inventoryCards: invCards,
-                    equipedCards: {
-                        "1001": [100001, 100002, 100003, 100004, 100005, 100006, 100007, 100008, 100009, 100010, 100011]
-                    }
+                    leaderCard: null,
+                    inventoryCards: [],
+                    equipedCards: {}
                 };
             }
 
@@ -2018,6 +1952,19 @@ function initIl2Cpp(module) {
                     profile.lastHeadphoneChargeMs = Date.now();
                 }
                 if (profile.challengeMission === undefined) profile.challengeMission = null;
+                // Backward-compatible tutorial/welcome flags: existing profiles without tutorialStep are already completed (-1)
+                if (profile.tutorialStep === undefined || profile.tutorialStep === null) {
+                    profile.tutorialStep = -1;
+                }
+                if (profile.inGameTutorialDone === undefined) {
+                    profile.inGameTutorialDone = (profile.tutorialStep !== 0);
+                }
+                if (profile.welcomeBonusClaimed === undefined) {
+                    profile.welcomeBonusClaimed = (profile.tutorialStep === -1);
+                }
+                if (profile.welcomePackClaimed === undefined) {
+                    profile.welcomePackClaimed = (profile.tutorialStep === -1);
+                }
                 return profile;
             }
 
@@ -2542,6 +2489,168 @@ function initIl2Cpp(module) {
                 try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (e) {}
                 return openOfflineNoticePopup("Shop (Offline Mode)", "The Shop is not available in offline standalone mode yet.");
             }
+            var LIVE_THEME_WIP_I18N = {
+                0:  { title: "라이브 테마", body: "라이브 테마는 현재 개발 중이며\n다음 릴리스에서 공개될 예정입니다.", ok: "확인" },
+                1:  { title: "Live Theme", body: "Live Theme is currently under construction\nand will be available in the next release.", ok: "OK" },
+                2:  { title: "Live Theme", body: "Live Theme está en construcción y\nsaldrá en la siguiente release.", ok: "Aceptar" },
+                3:  { title: "Live Theme", body: "Live Theme está em construção e\nserá lançado na próxima release.", ok: "OK" },
+                6:  { title: "Live Theme", body: "Live Theme sedang dalam pengembangan dan\nakan hadir pada rilis berikutnya.", ok: "OK" },
+                7:  { title: "Live Theme", body: "Live Theme 正在建设中，\n将在下一个版本中推出。", ok: "确定" },
+                8:  { title: "Live Theme", body: "Live Theme 正在開發中，\n將在下一個版本中推出。", ok: "確定" },
+                9:  { title: "ライブテーマ", body: "ライブテーマは現在開発中で、\n次のリリースで公開予定です。", ok: "OK" },
+                10: { title: "Live Theme", body: "Live Theme กำลังอยู่ระหว่างการพัฒนา\nและจะเปิดให้ใช้งานในเวอร์ชันถัดไป", ok: "ตกลง" }
+            };
+            var REVIVAL_WELCOME_I18N = {
+                0:  { title: "SuperStar LOONA Revival", body: "SuperStar LOONA Revival에 오신 것을 환영합니다!\n\n환영 선물이 지급되었습니다:\n• 300,000 RP\n• 2,000 다이아몬드\n\n확인 버튼을 눌러 환영 카드 팩을 열어보세요!", ok: "확인" },
+                1:  { title: "SuperStar LOONA Revival", body: "Welcome to SuperStar LOONA Revival!\n\nAs a welcome gift, you have received:\n• 300,000 Rhythm Points (RP)\n• 2,000 Diamonds\n\nTap OK to open your Welcome Card Pack!", ok: "OK" },
+                2:  { title: "SuperStar LOONA Revival", body: "¡Bienvenido a SuperStar LOONA Revival!\n\nComo regalo de bienvenida has recibido:\n• 300,000 Rhythm Points (RP)\n• 2,000 Diamantes\n\n¡Pulsa Aceptar para abrir tu Sobre de Bienvenida!", ok: "Aceptar" },
+                3:  { title: "SuperStar LOONA Revival", body: "Bem-vindo ao SuperStar LOONA Revival!\n\nComo presente de boas-vindas, você recebeu:\n• 300.000 Rhythm Points (RP)\n• 2.000 Diamantes\n\nToque em OK para abrir seu Pacote de Boas-vindas!", ok: "OK" },
+                6:  { title: "SuperStar LOONA Revival", body: "Selamat datang di SuperStar LOONA Revival!\n\nSebagai hadiah sambutan, kamu menerima:\n• 300.000 Rhythm Points (RP)\n• 2.000 Berlian\n\nKetuk OK untuk membuka Paket Kartu Sambutanmu!", ok: "OK" },
+                7:  { title: "SuperStar LOONA Revival", body: "欢迎来到 SuperStar LOONA Revival！\n\n作为欢迎礼物，您已获得：\n• 300,000 Rhythm Points (RP)\n• 2,000 钻石\n\n点击确定打开您的欢迎卡包！", ok: "确定" },
+                8:  { title: "SuperStar LOONA Revival", body: "歡迎來到 SuperStar LOONA Revival！\n\n作為歡迎禮物，您已獲得：\n• 300,000 Rhythm Points (RP)\n• 2,000 鑽石\n\n點擊確定開啟您的歡迎卡包！", ok: "確定" },
+                9:  { title: "SuperStar LOONA Revival", body: "SuperStar LOONA Revivalへようこそ！\n\nウェルカムギフトを受け取りました：\n• 300,000 RP\n• 2,000 ダイヤモンド\n\nOKをタップしてウェルカムカードパックを開封しよう！", ok: "OK" },
+                10: { title: "SuperStar LOONA Revival", body: "ยินดีต้อนรับสู่ SuperStar LOONA Revival!\n\nคุณได้รับของขวัญต้อนรับ:\n• 300,000 Rhythm Points (RP)\n• 2,000 เพชร\n\nแตะตกลงเพื่อเปิดซองการ์ดต้อนรับของคุณ!", ok: "ตกลง" }
+            };
+            function getCurrentOfflineLangCode() {
+                try {
+                    if (typeof globalThis.__activeOfflineLanguageCode === "number") return globalThis.__activeOfflineLanguageCode;
+                    var pLang = loadPlayerProfile();
+                    if (pLang && pLang.language !== undefined && pLang.language !== null) return parseInt(pLang.language, 10);
+                } catch (eGl) {}
+                return 1;
+            }
+            function triggerLiveThemeWipPopup(tag) {
+                var lc = getCurrentOfflineLangCode();
+                var loc = LIVE_THEME_WIP_I18N[lc] || LIVE_THEME_WIP_I18N[1];
+                log("[🚧 LIVE THEME WIP] " + tag + " blocked (lang=" + lc + ") -> opening construction popup");
+                try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (e) {}
+                return openOfflineNoticePopup(loc.title, loc.body, loc.ok);
+            }
+            function grantRevivalWelcomeBonusAndShowPopup(onOkFn) {
+                try {
+                    var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                    if (!p.welcomeBonusClaimed) {
+                        p.rhythmPoint = (parseInt(p.rhythmPoint, 10) || 0) + 300000;
+                        p.diamond = (parseInt(p.diamond, 10) || 0) + 2000;
+                        p.welcomeBonusClaimed = true;
+                        savePlayerProfile(p);
+                        try { setupUserControl(p); } catch (eSuW) {}
+                        try { refreshTopViewRhythmPoint(p.rhythmPoint); } catch (eRpW) {}
+                        try { refreshTopViewDiamond(p.diamond); } catch (eDiW) {}
+                        log("[🎁 REVIVAL WELCOME] Credited +300,000 RP & +2,000 Diamonds! Totals: RP=" + p.rhythmPoint + ", Diamond=" + p.diamond);
+                    }
+                    var lc = getCurrentOfflineLangCode();
+                    var loc = REVIVAL_WELCOME_I18N[lc] || REVIVAL_WELCOME_I18N[1];
+                    return openOfflineConfirmPopup(loc.title, loc.body, loc.ok, null, function () {
+                        if (typeof onOkFn === "function") onOkFn();
+                    });
+                } catch (eRw) {
+                    log("[-] Error in grantRevivalWelcomeBonusAndShowPopup: " + eRw.message);
+                    if (typeof onOkFn === "function") onOkFn();
+                    return NULL;
+                }
+            }
+            var createMockLargeCardParamsRef = null;
+            function deliverOfflineWelcomePack(onCompleteFn) {
+                try {
+                    var p2 = loadPlayerProfile() || createDefaultProfile("Orbit");
+                    var welcomeCards = [];
+                    if (!p2.welcomePackClaimed) {
+                        var genFn = globalThis.__generateOfflineRewardCards;
+                        if (typeof genFn === "function") {
+                            welcomeCards = genFn(5, 0, 2, p2);
+                        }
+                        if (welcomeCards.length > 0) {
+                            welcomeCards[0].grade = 2;
+                            welcomeCards[0].score = 40;
+                            welcomeCards[0].energy = 40;
+                            if (!Array.isArray(p2.inventoryCards)) p2.inventoryCards = [];
+                            for (var wi = 0; wi < welcomeCards.length; wi++) {
+                                p2.inventoryCards.push(welcomeCards[wi]);
+                            }
+                            log("[🃏 WELCOME PACK] Generated " + welcomeCards.length + " welcome cards for new user!");
+                        }
+                        p2.welcomePackClaimed = true;
+                    }
+                    p2.tutorialStep = -1;
+                    p2.inGameTutorialDone = true;
+                    savePlayerProfile(p2);
+                    try { setupUserControl(p2); } catch (eSuWp) {}
+                    try { if (typeof syncAccountOwnedCards === "function") syncAccountOwnedCards(); } catch (eScWp) {}
+                    try { isCardBookDataEnsured = false; } catch (eCbWp) {}
+
+                    if (welcomeCards.length > 0) {
+                        var lcWp = getCurrentOfflineLangCode();
+                        var wpTitles = {
+                            0: "웰컴 카드팩",
+                            1: "Welcome Card Pack",
+                            2: "Sobre de Bienvenida",
+                            3: "Pacote de Boas-Vindas",
+                            6: "Paket Kartu Selamat Datang",
+                            7: "欢迎卡包",
+                            8: "歡迎卡包",
+                            9: "ウェルカムカードパック",
+                            10: "แพ็กการ์ดต้อนรับ"
+                        };
+                        var wpTitle = wpTitles[lcWp] || wpTitles[1];
+                        var wpTouch = (lcWp === 2) ? "Toca para abrir" : "Touch to Open";
+                        var wpOk = (REVIVAL_WELCOME_I18N[lcWp] && REVIVAL_WELCOME_I18N[lcWp].ok) ? REVIVAL_WELCOME_I18N[lcWp].ok : "OK";
+                        var wpNext = (lcWp === 2) ? "Siguiente" : "Next";
+                        var wpEquip = (lcWp === 2) ? "Equipar" : "Equip";
+
+                        var cgCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.popup", "CardGetPopup/Params");
+                        var arrCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardLargeView/Params");
+                        if (cgCls && !cgCls.isNull() && arrCls && !arrCls.isNull()) {
+                            var cgp = il2cpp_object_new(cgCls);
+                            if (il2cpp_gchandle_new && !cgp.isNull()) il2cpp_gchandle_new(cgp, 2);
+                            new NativeFunction(baseAddr.add(0xE4529C), "void", ["pointer", "pointer"])(cgp, NULL);
+
+                            var fInfo = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_get_field_from_name"), "pointer", ["pointer", "pointer"])(cgCls, Memory.allocUtf8String("itemParams"));
+                            var fType = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_field_get_type"), "pointer", ["pointer"])(fInfo);
+                            var listCls = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_from_type"), "pointer", ["pointer"])(fType);
+
+                            var arr = il2cpp_array_new(arrCls, welcomeCards.length);
+                            for (var ci = 0; ci < welcomeCards.length; ci++) {
+                                var wc = welcomeCards[ci];
+                                var clvp = (typeof createMockLargeCardParamsRef === "function") ? createMockLargeCardParamsRef(wc.cardID, wc.grade, wc.level || 1, !!wc.isPrism) : NULL;
+                                arr.add(0x20 + ci * 8).writePointer(clvp);
+                            }
+                            var lObj = il2cpp_object_new(listCls);
+                            if (il2cpp_gchandle_new && !lObj.isNull()) il2cpp_gchandle_new(lObj, 2);
+                            lObj.add(0x10).writePointer(arr);
+                            lObj.add(0x18).writeS32(welcomeCards.length);
+                            lObj.add(0x1C).writeS32(1);
+
+                            cgp.add(0x18).writePointer(createIl2CppString(wpTitle));
+                            cgp.add(0x48).writePointer(createIl2CppString(wpOk));
+                            cgp.add(0x58).writeU8(1); // useBlind
+                            cgp.add(0x59).writeU8(0); // useBtnX
+                            cgp.add(0x5A).writeU8(0); // hideScene
+                            cgp.add(0x64).writeU8(1); // foremost
+                            cgp.add(0x78).writePointer(createIl2CppString(wpEquip));
+                            cgp.add(0x80).writePointer(createIl2CppString(wpNext));
+                            cgp.add(0x88).writePointer(createIl2CppString(wpTouch));
+                            cgp.add(0x90).writePointer(createIl2CppString("card_pack_open"));
+                            cgp.add(0x98).writePointer(createIl2CppString("card_pack_open"));
+                            cgp.add(0xA0).writePointer(createIl2CppString("card_wind"));
+                            cgp.add(0xA8).writePointer(createIl2CppString("card_get"));
+                            cgp.add(0xB0).writePointer(createIl2CppString("card_equip"));
+                            cgp.add(0xB8).writeU8(0); // isMaterialCard = false
+                            cgp.add(0xC8).writePointer(lObj);
+                            cgp.add(0xD8).writeS32(2); // CardGetPopup.TYPE.Premium
+                            cgp.add(0xDC).writeU8(0); // preEquip = false
+
+                            log("[🃏 WELCOME PACK] Opening native animated 5-Card Welcome Pack (Custom/Popup_Card_Get)!");
+                            new NativeFunction(baseAddr.add(0xAAA0D0), "pointer", ["pointer", "pointer", "pointer", "pointer", "pointer", "bool", "bool", "pointer"])(
+                                createIl2CppString("Custom/Popup_Card_Get"), cgp, NULL, NULL, NULL, 1, 0, NULL
+                            );
+                        }
+                    }
+                    if (typeof onCompleteFn === "function") onCompleteFn(welcomeCards);
+                } catch (eWp) {
+                    log("[-] Error in deliverOfflineWelcomePack: " + eWp.message);
+                }
+            }
             function openOfflineNoticePopup(title, message, okText) {
                 return openOfflineConfirmPopup(title, message, okText || "OK", null, null);
             }
@@ -2734,6 +2843,9 @@ function initIl2Cpp(module) {
                         log("[-] Error initializing LeaderCard: " + e.message);
                     }
 
+                    // tutorialStep: TutorialStep (int32) at 0x40
+                    var initTutStep = (profile.tutorialStep !== undefined && profile.tutorialStep !== null) ? parseInt(profile.tutorialStep, 10) : -1;
+                    playerObj.add(0x40).writeS32(initTutStep);
                     // cardInvenExpandCount: int at 0x44
                     playerObj.add(0x44).writeInt(0);
                     // maxCardInvenCount: int at 0x48
@@ -5508,21 +5620,180 @@ function initIl2Cpp(module) {
                     log("[-] Error hooking OpenVideoFromFile: " + e.message);
                 }
 
-                // Hook TutorialControl to prevent tutorial mode from hiding Lobby buttons
+                // Hook Live Theme entry points -> block navigation & show multi-language "under construction / next release" popup
                 try {
-                    // TutorialControl.get_IsCompleted (0x14E5230) -> returns true (1)
-                    Interceptor.replace(baseAddr.add(0x14E5230), new NativeCallback(function () {
-                        return 1;
-                    }, "int", []));
-                    // TutorialControl.get_InGameTutorialDone (0x14E60AC) -> returns true (1)
-                    Interceptor.replace(baseAddr.add(0x14E60AC), new NativeCallback(function () {
-                        return 1;
-                    }, "int", []));
-                    // TutorialControl.get_Step (0x14E6050) -> returns NONE (-1)
-                    Interceptor.replace(baseAddr.add(0x14E6050), new NativeCallback(function () {
-                        return -1;
-                    }, "int", []));
-                    log("[🎓 TUTORIAL] Hooked TutorialControl methods to report completed tutorial");
+                    Interceptor.replace(baseAddr.add(0x104E4C8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("SelectMyCollectionPopup.OnLiveThemeBook");
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB0988C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("MyLobbyAssist.OnLiveThemeBook");
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB09150), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
+                        triggerLiveThemeWipPopup("MyLobbyAssist.OnLiveThemeCard");
+                    }, "void", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB0C51C), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
+                        triggerLiveThemeWipPopup("MyLobbyAssist.OnLiveThemeChange");
+                    }, "void", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB43F40), keepCb(new NativeCallback(function (thisPtr, go, methodInfo) {
+                        triggerLiveThemeWipPopup("LobbyMyLobbyView.OnLiveThemeCard");
+                    }, "void", ["pointer", "pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x11D2DF8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("CardBookScene.OnLiveBook");
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x11D45F4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("CardBookView.OnLiveBook");
+                    }, "void", ["pointer", "pointer"])));
+                    log("[🚧 LIVE THEME] Installed 7 multi-language WIP popup blockers (0x104E4C8, 0xB0988C, 0xB09150, 0xB0C51C, 0xB43F40, 0x11D2DF8, 0x11D45F4)");
+                } catch (eLtWip) {
+                    log("[-] Error hooking Live Theme WIP popups: " + eLtWip.message);
+                }
+
+                // Hook TutorialControl + Command.User.tutorialStepComplete + TutorialAssist for official New User flow
+                try {
+                    function getProfileTutorialStep() {
+                        var p = loadPlayerProfile();
+                        if (!p) return 0; // AUTOSYNC_PLAY for brand-new user
+                        if (p.tutorialStep === undefined || p.tutorialStep === null) return -1;
+                        return parseInt(p.tutorialStep, 10);
+                    }
+                    // TutorialControl.get_IsCompleted (0x14E5230) -> true only when tutorialStep === -1 (NONE)
+                    Interceptor.replace(baseAddr.add(0x14E5230), keepCb(new NativeCallback(function () {
+                        return (getProfileTutorialStep() === -1) ? 1 : 0;
+                    }, "bool", [])));
+                    // TutorialControl.get_InGameTutorialDone (0x14E60AC)
+                    Interceptor.replace(baseAddr.add(0x14E60AC), keepCb(new NativeCallback(function () {
+                        var p = loadPlayerProfile();
+                        if (!p) return 0;
+                        return p.inGameTutorialDone ? 1 : 0;
+                    }, "bool", [])));
+                    // TutorialControl.set_InGameTutorialDone (0x14E6104)
+                    Interceptor.replace(baseAddr.add(0x14E6104), keepCb(new NativeCallback(function (val) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                p.inGameTutorialDone = !!val;
+                                if (p.inGameTutorialDone && p.tutorialStep === 0) {
+                                    p.tutorialStep = 1; // Advance to PROFILE_SETTING
+                                }
+                                savePlayerProfile(p);
+                            }
+                        } catch (eStDone) {}
+                    }, "void", ["bool"])));
+                    // TutorialControl.get_Step (0x14E6050)
+                    Interceptor.replace(baseAddr.add(0x14E6050), keepCb(new NativeCallback(function () {
+                        return getProfileTutorialStep();
+                    }, "int", [])));
+                    // TutorialControl.set_Step (0x14E5950)
+                    Interceptor.replace(baseAddr.add(0x14E5950), keepCb(new NativeCallback(function (stepVal) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                if (stepVal === -1 && p.tutorialStep >= 0 && !p.welcomeBonusClaimed) {
+                                    log("[🎓 TUTORIAL] Ignored premature set_Step(-1) while new-user tutorial/welcome is pending (step=" + p.tutorialStep + ")");
+                                    return;
+                                }
+                                p.tutorialStep = stepVal;
+                                if (stepVal === -1 || stepVal === 1) p.inGameTutorialDone = true;
+                                savePlayerProfile(p);
+                                log("[🎓 TUTORIAL] set_Step -> " + stepVal);
+                            }
+                        } catch (eStStep) {}
+                    }, "void", ["int"])));
+
+                    // KeyVault.get_InGameTutorialInfo (0x10616D8) -> provide valid local tutorial song data (Hi High 1001)
+                    var cachedInGameTutInfo = NULL;
+                    Interceptor.replace(baseAddr.add(0x10616D8), keepCb(new NativeCallback(function () {
+                        try {
+                            if (!cachedInGameTutInfo || cachedInGameTutInfo.isNull()) {
+                                var tutDataKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "KeyVault/InGameTutorialData");
+                                if (tutDataKlass && !tutDataKlass.isNull()) {
+                                    cachedInGameTutInfo = il2cpp_object_new(tutDataKlass);
+                                    if (il2cpp_gchandle_new) il2cpp_gchandle_new(cachedInGameTutInfo, 2);
+                                } else {
+                                    cachedInGameTutInfo = Memory.alloc(0x80);
+                                }
+                                cachedInGameTutInfo.add(0x10).writeS16(1001); // musicCode = 1001 (Hi High)
+                                cachedInGameTutInfo.add(0x18).writePointer(NULL);
+                                cachedInGameTutInfo.add(0x20).writePointer(createIl2CppString("0"));
+                                cachedInGameTutInfo.add(0x28).writePointer(createIl2CppString("10"));
+                                cachedInGameTutInfo.add(0x30).writePointer(createIl2CppString("10"));
+                                cachedInGameTutInfo.add(0x38).writePointer(createIl2CppString("20"));
+                                cachedInGameTutInfo.add(0x40).writePointer(createIl2CppString("20"));
+                                cachedInGameTutInfo.add(0x48).writePointer(createIl2CppString("30"));
+                                cachedInGameTutInfo.add(0x50).writePointer(createIl2CppString("30"));
+                                cachedInGameTutInfo.add(0x58).writePointer(createIl2CppString("40"));
+                            }
+                            return cachedInGameTutInfo;
+                        } catch (eTutInfo) {
+                            return NULL;
+                        }
+                    }, "pointer", [])));
+
+                    // TutorialAssist.OpenAccountConfirmPopup (0x14E54F0) -> skip online Google/Dalcom account binding & complete cleanly
+                    var tutAssistCompleteFn = new NativeFunction(baseAddr.add(0x14E533C), "void", ["pointer", "bool", "pointer"]);
+                    Interceptor.replace(baseAddr.add(0x14E54F0), keepCb(new NativeCallback(function (assistThis, methodInfo) {
+                        log("[🎓 TUTORIAL] Skipping online AccountConfirmPopup -> TutorialAssist.Complete(false)");
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                p.tutorialStep = -1;
+                                p.inGameTutorialDone = true;
+                                savePlayerProfile(p);
+                            }
+                        } catch (eAcP) {}
+                        try { tutAssistCompleteFn(assistThis, 0, NULL); } catch (eAcC) {}
+                    }, "void", ["pointer", "pointer"])));
+
+                    // Command.User.tutorialStepComplete (0xD3B998) -> offline tutorial progression + Revival Welcome Popup BEFORE Welcome Card Pack
+                    var tutStepInvokeFn = new NativeFunction(baseAddr.add(0x18F0A98), "void", ["pointer", "pointer", "pointer", "pointer"]);
+                    Interceptor.replace(baseAddr.add(0xD3B998), keepCb(new NativeCallback(function (cbPtr, stepVal, methodInfo) {
+                        log("[🎓 TUTORIAL RPC] Command.User.tutorialStepComplete(step=" + stepVal + ") intercepted offline!");
+                        try {
+                            var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            if (stepVal === 0) {
+                                // Step 0 (AUTOSYNC_PLAY) complete -> advance to PROFILE_SETTING (1)
+                                p.inGameTutorialDone = true;
+                                if (p.tutorialStep === 0) p.tutorialStep = 1;
+                                savePlayerProfile(p);
+                                var emptyProvide = (typeof toNativeRecentProvideList === "function") ? toNativeRecentProvideList([]) : NULL;
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    tutStepInvokeFn(cbPtr, NULL, emptyProvide, NULL);
+                                }
+                                return NULL;
+                            }
+                            if (stepVal === 1) {
+                                // Step 1 (PROFILE_SETTING) -> FIRST show Revival Welcome Popup (+300,000 RP & +2,000 Diamonds), THEN deliver Welcome Card Pack on OK!
+                                grantRevivalWelcomeBonusAndShowPopup(function () {
+                                    try {
+                                        deliverOfflineWelcomePack(function () {
+                                            var emptyProvide = (typeof globalThis.__toNativeRecentProvideList === "function")
+                                                ? globalThis.__toNativeRecentProvideList([])
+                                                : NULL;
+                                            if (cbPtr && !cbPtr.isNull()) {
+                                                tutStepInvokeFn(cbPtr, NULL, emptyProvide, NULL);
+                                            }
+                                        });
+                                    } catch (eWp) {
+                                        log("[-] Error delivering Welcome Card Pack: " + eWp.message);
+                                    }
+                                });
+                                return NULL;
+                            }
+                            // Any other step -> mark complete & invoke
+                            p.tutorialStep = -1;
+                            p.inGameTutorialDone = true;
+                            savePlayerProfile(p);
+                            var fallbackProvide = (typeof toNativeRecentProvideList === "function") ? toNativeRecentProvideList([]) : NULL;
+                            if (cbPtr && !cbPtr.isNull()) {
+                                tutStepInvokeFn(cbPtr, NULL, fallbackProvide, NULL);
+                            }
+                        } catch (eTutRpc) {
+                            log("[-] Error in tutorialStepComplete offline hook: " + eTutRpc.message);
+                        }
+                        return NULL;
+                    }, "pointer", ["pointer", "int16", "pointer"])));
+
+                    log("[🎓 TUTORIAL] Hooked TutorialControl + KeyVault.InGameTutorialInfo + Command.User.tutorialStepComplete + TutorialAssist!");
                 } catch (te) {
                     log("[-] Error hooking TutorialControl: " + te.message);
                 }
@@ -9206,6 +9477,7 @@ function initIl2Cpp(module) {
                     }
                 }
 
+                createMockLargeCardParamsRef = createMockLargeCardParams;
                 function createMockLargeCardParams(cardId, grade, level, isPrism) {
                     try {
                         var clvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardLargeView/Params");
@@ -18406,6 +18678,7 @@ function initIl2Cpp(module) {
                             activeOfflineLanguageCode = parseInt(bootLangProf.language, 10);
                         }
                     } catch (eBootLang) {}
+                    globalThis.__activeOfflineLanguageCode = activeOfflineLanguageCode;
 
                     var lcdLocaleTable = null;
                     var lcdLocaleLoaded = false;
@@ -18544,6 +18817,7 @@ function initIl2Cpp(module) {
                                     var bootProf = loadPlayerProfile();
                                     if (bootProf && bootProf.language !== undefined && LANGUAGE_CODE_TO_COL[bootProf.language]) {
                                         activeOfflineLanguageCode = parseInt(bootProf.language, 10);
+                                        globalThis.__activeOfflineLanguageCode = activeOfflineLanguageCode;
                                         log("[🌐 LANG BOOT] Preserved saved offline language=" + activeOfflineLanguageCode + " (" + LANGUAGE_CODE_TO_COL[activeOfflineLanguageCode] + ")");
                                         return;
                                     }
@@ -18552,6 +18826,7 @@ function initIl2Cpp(module) {
                                 return;
                             }
                             activeOfflineLanguageCode = langVal;
+                            globalThis.__activeOfflineLanguageCode = activeOfflineLanguageCode;
                             try {
                                 var profL = loadPlayerProfile() || createDefaultProfile("Orbit");
                                 profL.language = langVal;
@@ -26931,6 +27206,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         } catch (eRsp) {}
                     }
 
+                    globalThis.__createShopProvideList = createShopProvideList;
                     function createShopProvideList(entries) {
                         try {
                             var listCls = resolveMetadataSlot(0x31E3718);
@@ -28299,6 +28575,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         return msg;
                     }
 
+                    globalThis.__generateOfflineRewardCards = generateOfflineRewardCards;
                     function generateOfflineRewardCards(count, minGrade, maxGrade, profile) {
                         var cards = [];
                         try {
@@ -29667,6 +29944,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             return grantOfflinePaymentCategory(profile, mapped.paymentCat, mapped.quantity, "starpass_t" + tierNum);
                         }
 
+                        globalThis.__toNativeRecentProvideList = toNativeRecentProvideList;
                         function toNativeRecentProvideList(entries) {
                             try {
                                 var wire = [];
@@ -32798,6 +33076,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (!curLobbyInstance.isNull()) {
                                 activateLobbyUIAndVideo(curLobbyInstance);
                             }
+
+                            // New-user Revival Welcome Popup (+300,000 RP & +2,000 Diamonds) -> Native 5-Card Welcome Pack
+                            try {
+                                var welProf = loadPlayerProfile();
+                                if (welProf && !welProf.welcomeBonusClaimed) {
+                                    log("[🎁 REVIVAL WELCOME] New user detected in Lobby -> scheduling Revival Welcome Popup before Welcome Card Pack!");
+                                    setTimeout(function () {
+                                        try {
+                                            pendingSceneCommand = "eval:grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); });";
+                                        } catch (eWelQ) {}
+                                    }, 1200);
+                                }
+                            } catch (eWelChk) {}
 
                             // Refresh and verify user profile in TopBar
                             try {

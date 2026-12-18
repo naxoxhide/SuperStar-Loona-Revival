@@ -6305,3 +6305,27 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
   - `OFFLINE RPC` fugados: **0** | `DNS/PORT REDIRECT (10.0.2.2:8000)`: **0** | `REQUSET IS NOT OK / -30002`: **0**
   - `INSTANTIATE` spam: **74 → 0** | `SCROLLER GetCellView` spam: **44 → 0** | `CS POLL` infinito: **detenido tras boot** | `IL2CPP LOCK` spam: **0**
   - `NullReferenceException`: **0** | `SIGSEGV / SIGABRT`: **0** | Artist Pack firmas & voces: **PASS**.
+
+---
+
+### ✅ CHECKPOINT 73 — Bloqueo Multi-Idioma de Live Theme + Flujo de Nuevo Usuario + Pop-up de Bienvenida Revival y Sobre de Bienvenida (2026-12-19)
+
+#### 1. Respaldo del Perfil Actual (fuera de Git)
+* Respaldo local guardado en `backups/player_profile_backup_20261219.json` y añadido `backups/` a `.gitignore`.
+
+#### 2. Live Theme — Pop-up "En construcción / siguiente release" (9 Idiomas + Bloqueo Total) (`app/src/main/assets/libscript.js`)
+* Agregados diccionario multi-idioma `LIVE_THEME_WIP_I18N` (los 9 idiomas oficiales: `koKR`, `enUS`, `esES`, `ptPT`, `idID`, `zhCN`, `zhTW`, `jpJP`, `thTH`), `getCurrentOfflineLangCode()` y `triggerLiveThemeWipPopup(tag)` (reproduce `btn_touch` en `0xD0A3B4` y abre `openOfflineNoticePopup`).
+* Bloqueados con `keepCb(...)` los **7 puntos de entrada** a Live Theme impidiendo entrar a `LiveThemeBookScene`: `SelectMyCollectionPopup.OnLiveThemeBook` (`0x104E4C8`), `MyLobbyAssist.OnLiveThemeBook` (`0xB0988C`), `MyLobbyAssist.OnLiveThemeCard` (`0xB09150`), `MyLobbyAssist.OnLiveThemeChange` (`0xB0C51C`), `LobbyMyLobbyView.OnLiveThemeCard` (`0xB43F40`), `CardBookView.OnLiveBook` (`0x11D2DF8`) y `CardBookScene.OnLiveBook` (`0x11D45F4`).
+
+#### 3. Flujo de Nuevo Usuario + Pop-up Revival (`300,000 RP` y `2,000 Diamantes`) + Sobre de Bienvenida Nativo (`app/src/main/assets/libscript.js`)
+* **Modelo de perfil retrocompatible:** `createDefaultProfile()` inicializa nuevos perfiles con `tutorialStep: 0`, `inGameTutorialDone: false`, `welcomeBonusClaimed: false`, `welcomePackClaimed: false`, `rhythmPoint: 0`, `diamond: 0`, `inventoryCards: []`; `ensureProfileUserFields()` marca perfiles existentes sin `tutorialStep` como `tutorialStep: -1` para no repetir tutorial ni bonos.
+* **Hooks de tutorial offline:** conectados `TutorialControl.{get_IsCompleted,get_Step,set_Step,get_InGameTutorialDone,set_InGameTutorialDone}`, `KeyVault.get_InGameTutorialInfo` (síntesis local para música `1001` Hi High), `Command.User.tutorialStepComplete` (`0xD3B998`) y `TutorialAssist.OpenAccountConfirmPopup` (`0x14E54F0`), con guarda contra `set_Step(-1)` prematuro mientras el flujo de nuevo usuario está pendiente.
+* **Pop-up de Bienvenida Revival (`REVIVAL_WELCOME_I18N`, 9 idiomas) antes del Sobre de Bienvenida:** `grantRevivalWelcomeBonusAndShowPopup(onOkFn)` acredita una sola vez **`+300,000 RP`** y **`+2,000 Diamantes`**, refresca `UserControl.Me` y `TopView` de inmediato, y al pulsar **OK** dispara `deliverOfflineWelcomePack()` (diferido 350 ms en el hilo principal de Unity) que genera **5 cartas reales**, las persiste en `inventoryCards`, las registra en `InventoryControl` y `CardBookControl` y abre el **Sobre de Bienvenida nativo animado (`Custom/Popup_Card_Get`)** usando `createMockLargeCardParamsRef` (puenteado al scope exterior para evitar `ReferenceError`).
+
+#### 4. Verificación en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Flujo completo de Usuario Nuevo (perfil limpio):**
+  - `CreateUserAssist` (`NICKNAME` → `Orbit`) → `TitleScene` (`TOUCH TO START`) → `LobbyScene` → **Pop-up `"SuperStar LOONA Revival"`** (`+300,000 RP` y `+2,000 Diamantes` visibles al instante en `TopView`) → al pulsar **OK** abre **`Welcome Card Pack`** nativo (`Touch to Open`) → al tocar revela las 5 cartas con retrato, marco, emblema y nombre completos (ej. **HyunJin — `[12:00]` Fall Again Grado A**).
+  - Perfil final: `rhythmPoint: 300000`, `diamond: 2000`, `tutorialStep: -1`, `welcomeBonusClaimed: true`, `welcomePackClaimed: true`, `cardCount: 5`, `corruptCards: 0`, CardBook `ALL CARDS COLLECTION: P 5 / 200`.
+* **Reinicio en frío (Pass 2):** **0** repeticiones del pop-up Revival ni del sobre de bienvenida; balances (`300,000 RP`, `2,000 Diamantes`) y `5` cartas intactas; PID vivo sin crashes.
+* **Live Theme WIP (Inglés `enUS` + Español `esES`):** clic en `Live Book` desde `CardBookScene` bloqueado limpiamente con pop-up localizado (`"Live Theme is currently under construction and will be available in the next release."` / `"Live Theme está en construcción y saldrá en la siguiente release."`), permaneciendo en la escena actual sin cargar `LiveThemeBookScene`.

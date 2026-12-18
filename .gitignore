@@ -129,3 +129,6 @@ Thumbs.db
 *.swp
 *~
 *.bak
+
+# Local save backups
+backups/
