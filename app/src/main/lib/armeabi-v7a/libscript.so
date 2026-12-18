@@ -1665,7 +1665,7 @@ function initIl2Cpp(module) {
             log("[+] AssetControl.get_State hooked via attach -> Done=8 when Open is called");
             log("[+] Hooked AssetControl methods");
 
-            // 2.1 UpdateNoticeControl bypass (RVA 0x164335C) - Evita NullReferenceException en OpenAssetContents
+            // 2.1 UpdateNoticeControl.Open (RVA 0x164335C) - Hydrate offline Revival notices cleanly & invoke callback
             var updateNoticeOpenPtr = baseAddr.add(0x164335C);
             var actionInvokePtr = baseAddr.add(0x1DEBE44);
             var actionInvokeFn = null;
@@ -1674,11 +1674,17 @@ function initIl2Cpp(module) {
             } catch (e) {}
 
             Interceptor.replace(updateNoticeOpenPtr, new NativeCallback(function (cb) {
-                log("[📢 NOTICE] UpdateNoticeControl.Open invoked -> safely bypassing");
+                log("[📢 NOTICE] UpdateNoticeControl.Open invoked -> hydrating offline Revival notices");
                 try {
-                    var setIsOpenedFn = new NativeFunction(baseAddr.add(0x1643158), "void", ["int"]);
-                    setIsOpenedFn(1);
-                } catch (e) {}
+                    if (typeof globalThis._hydrateOfflineUpdateNoticeDirect === "function") {
+                        globalThis._hydrateOfflineUpdateNoticeDirect();
+                    } else {
+                        var setIsOpenedFn = new NativeFunction(baseAddr.add(0x1643158), "void", ["int"]);
+                        setIsOpenedFn(1);
+                    }
+                } catch (e) {
+                    try { new NativeFunction(baseAddr.add(0x1643158), "void", ["int"])(1); } catch (e2) {}
+                }
                 if (!cb.isNull() && actionInvokeFn) {
                     try {
                         actionInvokeFn(cb, ptr(0));
@@ -2393,8 +2399,12 @@ function initIl2Cpp(module) {
 
                         try {
                             var refreshLeagueFn = new NativeFunction(baseAddr.add(0xB2BD44), "void", ["pointer", "int", "pointer", "pointer"]);
-                            var strLeague = createIl2CppString("BRONZE II");
-                            refreshLeagueFn(topView, 1, strLeague, NULL);
+                            var OFFLINE_LEAGUE_NAMES = ["BRONZE I", "BRONZE II", "BRONZE III", "SILVER I", "SILVER II", "SILVER III", "GOLD I", "GOLD II", "GOLD III"];
+                            var lgClsIdx = (p.lobbyOffline && p.lobbyOffline.league && typeof p.lobbyOffline.league.leagueClass === "number")
+                                ? Math.max(0, Math.min(8, parseInt(p.lobbyOffline.league.leagueClass, 10) || 0))
+                                : 1;
+                            var strLeague = createIl2CppString(OFFLINE_LEAGUE_NAMES[lgClsIdx] || "BRONZE II");
+                            refreshLeagueFn(topView, lgClsIdx, strLeague, NULL);
                         } catch (e4) {}
 
                         try {
@@ -21976,33 +21986,56 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     Interceptor.replace(baseAddr.add(0x11D23A0), helpNoticeCb); // CardBookScene.OnHelp
                     Interceptor.replace(baseAddr.add(0x11CC010), helpNoticeCb); // CardBookDetailPopup.OnHelp
 
-                    // League offline notices (LobbyScene RightMenu / MyLobby, SelectMusicScene shield, & LeagueAssist fallback)
-                    function triggerLeagueOfflinePopup(tag) {
-                        log("[🏆 LEAGUE] " + tag + " -> opening Shop-style offline notice popup");
+                    // Weekly League Offline entry points (Etapa 3: unlocks genuine native LeaguePopup!)
+                    function openOfflineWeeklyLeague(tag) {
+                        log("[🏆 LEAGUE] " + tag + " -> opening Offline Weekly League (native LeaguePopup)!");
                         try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (e) {}
-                        openOfflineNoticePopup("League (Offline Mode)", "Weekly League is not available in offline standalone mode yet.");
+                        try {
+                            if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                globalThis._ensureOfflineEtapa3TablesOpened();
+                            }
+                            if (typeof globalThis._hydrateOfflineWeeklyLeagueDirect === "function") {
+                                globalThis._hydrateOfflineWeeklyLeagueDirect();
+                            }
+                            new NativeFunction(baseAddr.add(0x10621D4), "void", ["int", "pointer", "pointer"])(0, NULL, NULL); // LeagueAssist.Open(WeeklyLeague=0, null)
+                        } catch (eLgOpen) {
+                            log("[-] [LEAGUE] Error opening native LeaguePopup: " + eLgOpen.message);
+                            openOfflineNoticePopup("Weekly League", "Could not initialize Weekly League popup.");
+                        }
                     }
                     Interceptor.replace(baseAddr.add(0xCEF5A8), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
-                        triggerLeagueOfflinePopup("LobbyView.OnWeeklyLeague");
+                        openOfflineWeeklyLeague("LobbyView.OnWeeklyLeague");
                     }, "void", ["pointer", "pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0xB440A8), keepCb(new NativeCallback(function(viewThis, go, methodInfo) {
-                        triggerLeagueOfflinePopup("LobbyMyLobbyView.OnLeague");
+                        openOfflineWeeklyLeague("LobbyMyLobbyView.OnLeague");
                     }, "void", ["pointer", "pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0xB0A87C), keepCb(new NativeCallback(function(assistThis, methodInfo) {
-                        triggerLeagueOfflinePopup("MyLobbyAssist.OnLeague");
+                        openOfflineWeeklyLeague("MyLobbyAssist.OnLeague");
                     }, "void", ["pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0x1045EF8), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
-                        triggerLeagueOfflinePopup("SelectMusicScene.OnWeeklyLeague");
+                        openOfflineWeeklyLeague("SelectMusicScene.OnWeeklyLeague");
                     }, "void", ["pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0x1046DAC), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
-                        triggerLeagueOfflinePopup("SelectMusicScene.OnWeekly");
+                        openOfflineWeeklyLeague("SelectMusicScene.OnWeekly");
                     }, "void", ["pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0x1065DF0), keepCb(new NativeCallback(function(methodInfo) {
-                        triggerLeagueOfflinePopup("LeagueControl.OnWeeklyLeague");
+                        openOfflineWeeklyLeague("LeagueControl.OnWeeklyLeague");
                     }, "void", ["pointer"])));
-                    Interceptor.replace(baseAddr.add(0x10621D4), keepCb(new NativeCallback(function(type, callback, methodInfo) {
-                        triggerLeagueOfflinePopup("LeagueAssist.Open(type=" + type + ")");
-                    }, "void", ["int", "pointer", "pointer"])));
+                    // Keep LeagueAssist.Open (0x10621D4) unblocked so native LeaguePopup runs cleanly!
+                    Interceptor.attach(baseAddr.add(0x10621D4), {
+                        onEnter: function(args) {
+                            var reqType = args[0].toInt32();
+                            log("[🏆 LEAGUE] LeagueAssist.Open(type=" + reqType + ") entered natively!");
+                            try {
+                                if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                    globalThis._ensureOfflineEtapa3TablesOpened();
+                                }
+                                if (typeof globalThis._hydrateOfflineWeeklyLeagueDirect === "function") {
+                                    globalThis._hydrateOfflineWeeklyLeagueDirect();
+                                }
+                            } catch (eLaPre) {}
+                        }
+                    });
                     Interceptor.attach(baseAddr.add(0xCEF144), {
                         onEnter: function() {
                             log("[🏆 LOBBY_UI] LobbyView.OnClickMyLobby triggered!");
@@ -24260,6 +24293,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 function ensureOfflineLeagueRanking() {
                     try {
+                        if (globalThis._offlineEtapa3LeagueReady) return;
                         if (!offlinePersonObj || offlinePersonObj.isNull()) {
                             var pCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents.model", "Person") ||
                                        getClass("Assembly-CSharp", "", "Person") ||
@@ -24581,12 +24615,31 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }, "pointer", ["int", "pointer", "pointer", "pointer", "uint32", "int", "pointer", "pointer"])));
                 } catch (eLffl) {}
 
-                // LeagueControl & Ranking getters for offline MyInfo card header (avatar, nickname, BRONZE II)
+                // LeagueControl & Ranking getters for offline MyInfo card header & Etapa 3 Weekly League
                 try {
+                    var origLeagueClassName = new NativeFunction(baseAddr.add(0x1063CB0), "pointer", ["pointer"]);
+                    var origLeagueMyRanking = new NativeFunction(baseAddr.add(0x1065714), "pointer", ["pointer"]);
                     Interceptor.replace(baseAddr.add(0x1063CB0), keepCb(new NativeCallback(function (methodInfo) {
-                        return createIl2CppString("BRONZE II");
+                        if (globalThis._offlineEtapa3LeagueReady) {
+                            try {
+                                var realClsName = origLeagueClassName(NULL);
+                                if (realClsName && !realClsName.isNull()) return realClsName;
+                            } catch (eRcn) {}
+                        }
+                        var OFFLINE_LEAGUE_NAMES_FB = ["BRONZE I", "BRONZE II", "BRONZE III", "SILVER I", "SILVER II", "SILVER III", "GOLD I", "GOLD II", "GOLD III"];
+                        var pCn = loadPlayerProfile();
+                        var idxCn = (pCn && pCn.lobbyOffline && pCn.lobbyOffline.league && typeof pCn.lobbyOffline.league.leagueClass === "number")
+                            ? Math.max(0, Math.min(8, parseInt(pCn.lobbyOffline.league.leagueClass, 10) || 0))
+                            : 1;
+                        return createIl2CppString(OFFLINE_LEAGUE_NAMES_FB[idxCn] || "BRONZE II");
                     }, "pointer", ["pointer"])));
                     Interceptor.replace(baseAddr.add(0x1065714), keepCb(new NativeCallback(function (methodInfo) {
+                        if (globalThis._offlineEtapa3LeagueReady) {
+                            try {
+                                var realMr = origLeagueMyRanking(NULL);
+                                if (realMr && !realMr.isNull()) return realMr;
+                            } catch (eRmr) {}
+                        }
                         ensureOfflineLeagueRanking();
                         return (offlineMyRankingObj && !offlineMyRankingObj.isNull()) ? offlineMyRankingObj : NULL;
                     }, "pointer", ["pointer"])));
@@ -24597,7 +24650,20 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var origRankTopRec = new NativeFunction(baseAddr.add(0xF85824), "pointer", ["pointer", "pointer"]);
                     Interceptor.replace(baseAddr.add(0xF85618), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         if (offlineMyRankingObj && !offlineMyRankingObj.isNull() && thisPtr.equals(offlineMyRankingObj)) return 1;
-                        return origRankIsMe(thisPtr, NULL);
+                        try {
+                            if (thisPtr && !thisPtr.isNull()) {
+                                var uPerson = thisPtr.add(0x10).readPointer();
+                                if (uPerson && !uPerson.isNull()) {
+                                    var uData = uPerson.add(0x10).readPointer();
+                                    if (uData && !uData.isNull()) {
+                                        var rowUid = uData.add(0x10).readS64().toNumber();
+                                        if (rowUid === 10001) return 1;
+                                        if (rowUid >= 900001 && rowUid <= 900999) return 0;
+                                    }
+                                }
+                            }
+                        } catch (eRim) {}
+                        try { return origRankIsMe(thisPtr, NULL); } catch (eRimOrig) { return 0; }
                     }, "bool", ["pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0xF8573C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         if (offlineMyRankingObj && !offlineMyRankingObj.isNull() && thisPtr.equals(offlineMyRankingObj)) {
@@ -24656,8 +24722,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         if (offlinePersonObj && !offlinePersonObj.isNull() && thisPtr.equals(offlinePersonObj)) return true;
                         try {
                             var dataPtr = thisPtr.add(0x10).readPointer();
-                            if (globalPlayerObj && !globalPlayerObj.isNull() && dataPtr.equals(globalPlayerObj)) return true;
+                            if (dataPtr && !dataPtr.isNull()) {
+                                if (globalPlayerObj && !globalPlayerObj.isNull() && dataPtr.equals(globalPlayerObj)) return true;
+                                // Compare IUser.objectID (+0x10) so NPC rivals in Weekly League are NOT treated as local player!
+                                if (globalThis._offlineEtapa3LeagueReady) {
+                                    var rowUid = dataPtr.add(0x10).readS64().toNumber();
+                                    var myUid = (globalPlayerObj && !globalPlayerObj.isNull()) ? globalPlayerObj.add(0x10).readS64().toNumber() : 10001;
+                                    return (rowUid === myUid);
+                                }
+                            }
                         } catch (eIp) {}
+                        if (globalThis._offlineEtapa3LeagueReady) return false;
                         return !ENABLE_OFFLINE_SEARCH_MOCK;
                     };
                     Interceptor.replace(baseAddr.add(0x10F8A38), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
@@ -25001,9 +25076,24 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         safeInvokeActionIntList(cbPtr, matches.length > 0 ? 0 : 1, NULL);
                     }, "void", ["pointer", "pointer", "pointer"])));
                     Interceptor.replace(baseAddr.add(0xAAFC2C), keepCb(new NativeCallback(function (targetId, cbPtr, methodInfo) {
+                        var tidNum = targetId.toNumber();
+                        if (globalThis._offlineEtapa3LeagueReady && (tidNum === 10001 || (tidNum >= 900001 && tidNum <= 900999))) {
+                            var piObj = (typeof globalThis._buildOfflineLeaguePlayerInfo === "function")
+                                ? globalThis._buildOfflineLeaguePlayerInfo(tidNum)
+                                : NULL;
+                            safeInvokeActionIntObj(cbPtr, 1000, piObj);
+                            return;
+                        }
                         safeInvokeActionIntObj(cbPtr, ENABLE_OFFLINE_SEARCH_MOCK ? 0 : 1, NULL);
                     }, "void", ["int64", "pointer", "pointer"])));
+                    var emptyStatsListStub = Memory.alloc(0x30);
+                    emptyStatsListStub.writeByteArray(new Array(0x30).fill(0)); // _size (+0x18) = 0
                     Interceptor.replace(baseAddr.add(0xAAFFD4), keepCb(new NativeCallback(function (targetId, cbPtr, methodInfo) {
+                        var tidNum = targetId.toNumber();
+                        if (globalThis._offlineEtapa3LeagueReady && (tidNum === 10001 || (tidNum >= 900001 && tidNum <= 900999))) {
+                            safeInvokeActionIntObj(cbPtr, 1000, emptyStatsListStub); // result=1000 creates Dictionary, _size=0 exits loop cleanly!
+                            return;
+                        }
                         safeInvokeActionIntObj(cbPtr, ENABLE_OFFLINE_SEARCH_MOCK ? 0 : 1, NULL);
                     }, "void", ["int64", "pointer", "pointer"])));
 
@@ -25830,14 +25920,18 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             rec.playCount = (parseInt(rec.playCount, 10) || 0) + 1;
                             rec.updatedAt = Date.now();
                             try {
+                                var mMetaProg = (typeof musicMetaByCode !== "undefined") ? musicMetaByCode[musicCode] : null;
+                                var gCodeProg = mMetaProg ? (parseInt(mMetaProg.groupData, 10) || 0) : 0;
                                 if (typeof globalThis.recordOfflineMissionProgress === "function") {
-                                    var mMetaProg = (typeof musicMetaByCode !== "undefined") ? musicMetaByCode[musicCode] : null;
                                     globalThis.recordOfflineMissionProgress("song_clear", {
                                         musicCode: musicCode,
-                                        groupCode: mMetaProg ? (parseInt(mMetaProg.groupData, 10) || 0) : 0,
+                                        groupCode: gCodeProg,
                                         stars: starCnt,
                                         difficult: difficult
                                     });
+                                }
+                                if (typeof globalThis.recordOfflineWeeklyLeagueScore === "function") {
+                                    globalThis.recordOfflineWeeklyLeagueScore(gCodeProg, musicCode, totalScore);
                                 }
                             } catch (eMpSc) {}
 
@@ -28384,7 +28478,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     }
                                 } catch (eM5) {}
 
-                                // LobbyMyLobbyView Event Attendance & Playtime Attendance N badges
+                                // LobbyMyLobbyView Event Attendance & Playtime Attendance N badges + Live Weekly League Rank #
                                 try {
                                     var mlv = globalLobbyView.add(0x118).readPointer(); // myLobbyView
                                     if (mlv && !mlv.isNull()) {
@@ -28392,6 +28486,18 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         if (evMk && !evMk.isNull()) setActiveFn(evMk, hasEventAtt ? 1 : 0);
                                         var ptMk = mlv.add(0xF8).readPointer();
                                         if (ptMk && !ptMk.isNull()) setActiveFn(ptMk, hasPlaytime ? 1 : 0);
+                                        if (typeof globalThis._offlineLeagueCurrentRank === "number" && globalThis._offlineLeagueCurrentRank > 0) {
+                                            var rankStr = String(globalThis._offlineLeagueCurrentRank);
+                                            var setTxtFn = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
+                                            var mlvRankTxt = mlv.add(0xA8).readPointer();
+                                            if (mlvRankTxt && !mlvRankTxt.isNull()) {
+                                                setTxtFn(mlvRankTxt, createIl2CppString(rankStr), NULL);
+                                            }
+                                            var lvRankTxt = globalLobbyView.add(0x130).readPointer();
+                                            if (lvRankTxt && !lvRankTxt.isNull()) {
+                                                setTxtFn(lvRankTxt, createIl2CppString(rankStr), NULL);
+                                            }
+                                        }
                                     }
                                 } catch (eM6) {}
                             }
@@ -29629,6 +29735,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 log("[-] [ETAPA2] ensureOfflineEtapa2TablesOpened error: " + eE2.message);
                             }
                         }
+                        globalThis._ensureOfflineEtapa2TablesOpened = ensureOfflineEtapa2TablesOpened;
 
                         // Real gameplay progress recorder (called from Song Clear, Card PowerUp, Shop Card Purchase)
                         globalThis.recordOfflineMissionProgress = function (kind, payload) {
@@ -30159,6 +30266,1133 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         log("[+] Offline Lobby Etapa 2 hooks installed cleanly (Daily/Weekly Missions, Event Missions, Star Pass Free Tier)!");
                     } catch (eLobbyEtapa2) {
                         log("[-] Error installing Offline Lobby Etapa 2 hooks: " + eLobbyEtapa2.message);
+                    }
+
+                    // 5c. Offline Lobby Etapa 3: Weekly League Offline (KST Monday 02:00 reset, Top 5 LOONA groups, 19 NPCs),
+                    //     More -> Help (HelpScene + 35 official lkjoiulkj guides), and More -> Notice (UpdateNoticePopup + 474x424 pzoxicubyb)
+                    try {
+                        var offlineEtapa3TablesLoaded = false;
+                        globalThis._offlineEtapa3TablesLoaded = false;
+                        var offlineLwiRows = [];
+                        var offlineLwrRows = [];
+                        var offlineNpcRows = [];
+                        var offlineLeagueRankCache = []; // last sorted 20 Ranking wire entries
+                        globalThis._offlineLeagueCurrentRank = 20;
+
+                        // Dalcomsoft Weekly League resets every Monday at 02:00 KST (UTC+9)
+                        function getKstLeagueWeekInfo() {
+                            var kst = getKstParts();
+                            // Days since Monday (Mon=0, Tue=1, ..., Sun=6)
+                            var daysSinceMon = (kst.dow === 0) ? 6 : (kst.dow - 1);
+                            var thisMon2amUtcMs = kstDateToUtcMs(kst.year, kst.month, kst.day, 2, 0, 0) - daysSinceMon * 86400000;
+                            var nowUtcMs = Date.now();
+                            var weekStartUtcMs = (nowUtcMs < thisMon2amUtcMs) ? (thisMon2amUtcMs - 7 * 86400000) : thisMon2amUtcMs;
+                            var weekEndUtcMs = weekStartUtcMs + 7 * 86400000;
+                            // Format YYYY-MM-DD of Monday in KST as weekKey
+                            var monKst = new Date(weekStartUtcMs + 9 * 3600000);
+                            var wkKey = monKst.getUTCFullYear() + "-" +
+                                String(monKst.getUTCMonth() + 1).padStart(2, "0") + "-" +
+                                String(monKst.getUTCDate()).padStart(2, "0");
+                            return { weekKey: wkKey, startUtcMs: weekStartUtcMs, endUtcMs: weekEndUtcMs };
+                        }
+
+                        function seededRand(seed) {
+                            var s = seed >>> 0;
+                            return function () {
+                                s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+                                return s / 4294967296;
+                            };
+                        }
+
+                        function hashStr(str) {
+                            var h = 2166136261 >>> 0;
+                            for (var i = 0; i < str.length; i++) {
+                                h ^= str.charCodeAt(i);
+                                h = Math.imul(h, 16777619) >>> 0;
+                            }
+                            return h >>> 0;
+                        }
+
+                        function getCuratedLoonaLeagueSongs() {
+                            // 12 distinct LOONA groups & canonical music codes from msd.json
+                            // Fallback curated pairs if musicMetaByCode isn't populated yet
+                            var byGroup = {};
+                            try {
+                                if (typeof musicMetaByCode !== "undefined" && musicMetaByCode) {
+                                    for (var mc in musicMetaByCode) {
+                                        if (!musicMetaByCode.hasOwnProperty(mc)) continue;
+                                        var row = musicMetaByCode[mc];
+                                        if (!row || !row.groupData) continue;
+                                        var g = parseInt(row.groupData, 10) || 0;
+                                        var c = parseInt(mc, 10) || 0;
+                                        if (g > 0 && c > 0 && !byGroup[g]) byGroup[g] = c;
+                                    }
+                                }
+                            } catch (eCs) {}
+                            var out = [];
+                            for (var gk in byGroup) {
+                                if (byGroup.hasOwnProperty(gk)) out.push({ groupCode: parseInt(gk, 10), musicCode: byGroup[gk] });
+                            }
+                            if (out.length < 5) {
+                                out = [
+                                    { groupCode: 6001, musicCode: 6001 },
+                                    { groupCode: 5001, musicCode: 5001 },
+                                    { groupCode: 4001, musicCode: 4001 },
+                                    { groupCode: 3001, musicCode: 3001 },
+                                    { groupCode: 2001, musicCode: 2001 },
+                                    { groupCode: 1001, musicCode: 1001 }
+                                ];
+                            }
+                            return out;
+                        }
+
+                        function resolveNpcDisplayName(npcRow, idx) {
+                            var fallbackNames = [
+                                "OrbitStar", "HeeJinFan", "HyunJinCat", "HaSeulBird", "YeoJinFrog",
+                                "ViViDeer", "KimLipOwl", "JinSoulBetta", "ChoerryBat", "YvesSwan",
+                                "ChuuPenguin", "GoWonButterfly", "HyeJuWolf", "OEC_Eclipse", "yyxy_Love4eva",
+                                "LOONA13_Rain", "FlipThatOrbit", "PTT_Moon", "HiHigh_Star"
+                            ];
+                            try {
+                                if (npcRow && npcRow.nickname && typeof lcdLocaleTable !== "undefined" && lcdLocaleTable) {
+                                    var entry = lcdLocaleTable[String(npcRow.nickname)];
+                                    if (entry) {
+                                        var txt = entry.enUS || entry.koKR || "";
+                                        if (txt && txt.trim().length > 0) return txt.trim();
+                                    }
+                                }
+                            } catch (eNn) {}
+                            return fallbackNames[idx % fallbackNames.length];
+                        }
+
+                        function ensureOfflineLeagueState(profile) {
+                            var lo = ensureLobbyOfflineState(profile);
+                            var wk = getKstLeagueWeekInfo();
+                            var dirty = false;
+                            if (!lo.league || typeof lo.league !== "object") {
+                                lo.league = {
+                                    weekKey: wk.weekKey,
+                                    leagueClass: 1, // Bronze II default (matches existing TopView badge)
+                                    topGroupScores: {},
+                                    rivals: [],
+                                    lastSettledWeekKey: ""
+                                };
+                                dirty = true;
+                            }
+                            var lg = lo.league;
+                            if (typeof lg.leagueClass !== "number" || isNaN(lg.leagueClass)) { lg.leagueClass = 1; dirty = true; }
+                            if (!lg.topGroupScores || typeof lg.topGroupScores !== "object") { lg.topGroupScores = {}; dirty = true; }
+
+                            // Seed topGroupScores from existing profile.musicRecords if empty
+                            if (Object.keys(lg.topGroupScores).length === 0 && profile.musicRecords && typeof musicMetaByCode !== "undefined") {
+                                for (var mKey in profile.musicRecords) {
+                                    if (!profile.musicRecords.hasOwnProperty(mKey)) continue;
+                                    var rec = profile.musicRecords[mKey];
+                                    var sc = rec ? (parseInt(rec.highscore, 10) || 0) : 0;
+                                    if (sc <= 0) continue;
+                                    var mNum = parseInt(mKey, 10) || 0;
+                                    var meta = musicMetaByCode[mNum];
+                                    var gCode = (meta && meta.groupData) ? (parseInt(meta.groupData, 10) || 0) : 0;
+                                    if (gCode <= 0) continue;
+                                    var gKey = String(gCode);
+                                    if (!lg.topGroupScores[gKey] || sc > lg.topGroupScores[gKey].score) {
+                                        lg.topGroupScores[gKey] = { musicCode: mNum, score: sc };
+                                        dirty = true;
+                                    }
+                                }
+                            }
+
+                            // Automatic KST Weekly League Settlement when crossing Monday 02:00 KST!
+                            if (lg.weekKey && lg.weekKey !== wk.weekKey && lg.lastSettledWeekKey !== lg.weekKey) {
+                                var prevCls = Math.max(0, Math.min(8, parseInt(lg.leagueClass, 10) || 0));
+                                var prevRank = computePlayerLeagueRankFromState(profile, lg);
+                                // Find lwr.json reward for (prevCls, prevRank)
+                                var rewDia = 10;
+                                var rewRp = 0;
+                                try {
+                                    for (var ri = 0; ri < offlineLwrRows.length; ri++) {
+                                        var rr = offlineLwrRows[ri];
+                                        if (rr && rr.leagueClass === prevCls && rr.grade === (prevRank - 1)) {
+                                            if (rr.itemType === 2) rewDia = Math.max(rewDia, rr.quantity || 0);
+                                            else if (rr.itemType === 1) rewRp = Math.max(rewRp, rr.quantity || 0);
+                                        }
+                                    }
+                                } catch (eSw) {}
+                                // Promote Top 5 / Demote Bottom 5
+                                var newCls = prevCls;
+                                var outcome = "maintained";
+                                if (prevRank <= 5 && prevCls < 8) { newCls = prevCls + 1; outcome = "promoted"; }
+                                else if (prevRank >= 16 && prevCls > 0) { newCls = prevCls - 1; outcome = "demoted"; }
+
+                                // Deliver Weekly League reward into Message Inbox!
+                                if (!Array.isArray(lo.messages)) lo.messages = [];
+                                var nextMsgId = 9000 + lo.messages.length + 1;
+                                var clsNames = ["Bronze I", "Bronze II", "Bronze III", "Silver I", "Silver II", "Silver III", "Gold I", "Gold II", "Gold III"];
+                                lo.messages.push({
+                                    id: nextMsgId,
+                                    subject: "Weekly League Reward",
+                                    description: "Rank #" + prevRank + " in " + (clsNames[prevCls] || "Bronze") + " (" + outcome + " to " + (clsNames[newCls] || "Bronze") + ")!",
+                                    sender: "Weekly League",
+                                    paymentCat: 6, // Diamonds
+                                    quantity: rewDia > 0 ? rewDia : 10,
+                                    createdAt: Date.now(),
+                                    expiresAt: Date.now() + 7 * 86400000,
+                                    status: 0
+                                });
+                                lg.lastSettledWeekKey = lg.weekKey;
+                                lg.weekKey = wk.weekKey;
+                                lg.leagueClass = newCls;
+                                lg.topGroupScores = {};
+                                lg.rivals = [];
+                                dirty = true;
+                                log("[🏆 LEAGUE SETTLE] Settled week " + lg.lastSettledWeekKey + ": Rank #" + prevRank + " -> " + outcome + " to class " + newCls + " (+" + rewDia + " Dia to Inbox)");
+                            }
+
+                            // Generate 19 deterministic LOONA NPC rivals for (weekKey, leagueClass)
+                            if (!Array.isArray(lg.rivals) || lg.rivals.length !== 19) {
+                                var clsIdx = Math.max(0, Math.min(8, parseInt(lg.leagueClass, 10) || 0));
+                                var rng = seededRand(hashStr(wk.weekKey + "_cls_" + clsIdx));
+                                var songPool = getCuratedLoonaLeagueSongs();
+                                // Realistic per-song score band per division (5 songs total):
+                                // Bronze I (~0.4M..2.8M total) up to Gold III (~12M..24M total)
+                                var baseSongMin = 90000 + clsIdx * 280000;
+                                var baseSongMax = 520000 + clsIdx * 520000;
+                                var profileCodes = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008];
+                                var cardIds = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008];
+                                var rivals = [];
+                                for (var n = 0; n < 19; n++) {
+                                    var npcRow = (offlineNpcRows.length > 0) ? offlineNpcRows[(n * 3 + clsIdx * 5) % offlineNpcRows.length] : null;
+                                    var nick = resolveNpcDisplayName(npcRow, n);
+                                    var pCode = (npcRow && npcRow.artistID) ? npcRow.artistID : profileCodes[n % profileCodes.length];
+                                    var skill = (n + 0.5) / 19.0; // spread across rank tiers
+                                    var songs = [];
+                                    for (var s = 0; s < 5; s++) {
+                                        var sp = songPool[(n + s) % songPool.length];
+                                        var jitter = 0.85 + rng() * 0.30;
+                                        var scVal = Math.round((baseSongMin + (baseSongMax - baseSongMin) * skill) * jitter / 100) * 100;
+                                        songs.push({ musicID: sp.musicCode, score: scVal });
+                                    }
+                                    var cardGrade = Math.min(4, Math.max(0, Math.floor(clsIdx / 2) + (n >= 13 ? 1 : 0)));
+                                    rivals.push({
+                                        objectID: 900001 + clsIdx * 100 + n,
+                                        nickname: nick,
+                                        profileCode: pCode,
+                                        level: 10 + clsIdx * 8 + Math.floor(rng() * 15),
+                                        leaderCard: { cardID: cardIds[n % cardIds.length], grade: cardGrade, level: Math.min(50, 1 + Math.floor(rng() * 15) + clsIdx * 3) },
+                                        songs: songs
+                                    });
+                                }
+                                lg.rivals = rivals;
+                                dirty = true;
+                            }
+                            if (dirty) savePlayerProfile(profile);
+                            return lg;
+                        }
+
+                        function getPlayerTop5Songs(lg) {
+                            var arr = [];
+                            var map = (lg && lg.topGroupScores) ? lg.topGroupScores : {};
+                            for (var gk in map) {
+                                if (!map.hasOwnProperty(gk)) continue;
+                                var it = map[gk];
+                                if (it && it.score > 0 && it.musicCode > 0) {
+                                    arr.push({ musicID: parseInt(it.musicCode, 10) || 0, score: parseInt(it.score, 10) || 0 });
+                                }
+                            }
+                            arr.sort(function (a, b) { return b.score - a.score; });
+                            return arr.slice(0, 5);
+                        }
+
+                        function computePlayerLeagueRankFromState(profile, lg) {
+                            var myTop = getPlayerTop5Songs(lg);
+                            var mySum = 0;
+                            for (var i = 0; i < myTop.length; i++) mySum += myTop[i].score;
+                            var rank = 1;
+                            var rivals = (lg && Array.isArray(lg.rivals)) ? lg.rivals : [];
+                            for (var r = 0; r < rivals.length; r++) {
+                                var rSum = 0;
+                                var rs = rivals[r].songs || [];
+                                for (var s = 0; s < rs.length; s++) rSum += (rs[s].score || 0);
+                                if (rSum > mySum) rank++;
+                            }
+                            return rank;
+                        }
+
+                        function buildWeeklyLeagueWire(profile) {
+                            var lg = ensureOfflineLeagueState(profile);
+                            var wk = getKstLeagueWeekInfo();
+                            var myObjId = 10001; // Matches UserControl.get_ObjectID() (0xAAE33C -> 10001)
+                            var myProfileCode = parseInt(profile.profileCode, 10);
+                            if (isNaN(myProfileCode)) myProfileCode = 1001;
+                            var myLeader = (profile.leaderCard && typeof profile.leaderCard === "object")
+                                ? { cardID: parseInt(profile.leaderCard.cardID, 10) || 1001, grade: parseInt(profile.leaderCard.grade, 10) || 4, level: parseInt(profile.leaderCard.level, 10) || 1 }
+                                : { cardID: 1001, grade: 4, level: 1 };
+                            var myTop = getPlayerTop5Songs(lg);
+                            var nowMs = Date.now();
+
+                            function makeRankingEntry(objId, nick, pCode, lvl, lCard, songsArr) {
+                                var e = {
+                                    objectID: objId,
+                                    specialUserCode: 0,
+                                    nickname: nick,
+                                    profileCode: pCode,
+                                    level: lvl,
+                                    leaderCard: lCard,
+                                    updatedAt: nowMs,
+                                    music1ID: (songsArr[0] && songsArr[0].musicID > 0 ? songsArr[0].musicID : -1),
+                                    score1: (songsArr[0] && songsArr[0].musicID > 0 ? songsArr[0].score : 0),
+                                    music2ID: (songsArr[1] && songsArr[1].musicID > 0 ? songsArr[1].musicID : -1),
+                                    score2: (songsArr[1] && songsArr[1].musicID > 0 ? songsArr[1].score : 0),
+                                    music3ID: (songsArr[2] && songsArr[2].musicID > 0 ? songsArr[2].musicID : -1),
+                                    score3: (songsArr[2] && songsArr[2].musicID > 0 ? songsArr[2].score : 0),
+                                    music4ID: (songsArr[3] && songsArr[3].musicID > 0 ? songsArr[3].musicID : -1),
+                                    score4: (songsArr[3] && songsArr[3].musicID > 0 ? songsArr[3].score : 0),
+                                    music5ID: (songsArr[4] && songsArr[4].musicID > 0 ? songsArr[4].musicID : -1),
+                                    score5: (songsArr[4] && songsArr[4].musicID > 0 ? songsArr[4].score : 0),
+                                    isArenaMember: false
+                                };
+                                e._sum = e.score1 + e.score2 + e.score3 + e.score4 + e.score5;
+                                return e;
+                            }
+
+                            var all = [];
+                            all.push(makeRankingEntry(myObjId, profile.nickname || "Orbit", myProfileCode, parseInt(profile.level, 10) || 1, myLeader, myTop));
+                            for (var i = 0; i < lg.rivals.length; i++) {
+                                var rv = lg.rivals[i];
+                                all.push(makeRankingEntry(rv.objectID, rv.nickname, rv.profileCode, rv.level, rv.leaderCard, rv.songs || []));
+                            }
+                            all.sort(function (a, b) {
+                                if (b._sum !== a._sum) return b._sum - a._sum;
+                                return (a.objectID === myObjId) ? -1 : ((b.objectID === myObjId) ? 1 : (a.objectID - b.objectID));
+                            });
+                            var myRank = 20;
+                            var cleanRanking = [];
+                            for (var k = 0; k < all.length; k++) {
+                                if (all[k].objectID === myObjId) myRank = k + 1;
+                                var c = {};
+                                for (var pk in all[k]) {
+                                    if (all[k].hasOwnProperty(pk) && pk !== "_sum") c[pk] = all[k][pk];
+                                }
+                                cleanRanking.push(c);
+                            }
+                            globalThis._offlineLeagueCurrentRank = myRank;
+                            offlineLeagueRankCache = cleanRanking;
+
+                            return {
+                                leagueClass: Math.max(0, Math.min(8, parseInt(lg.leagueClass, 10) || 0)),
+                                lastWeekAverage: [1200000, 2600000, 4200000, 6200000, 8500000, 11000000, 14000000, 17500000, 21000000],
+                                endAt: wk.endUtcMs,
+                                ranking: cleanRanking
+                            };
+                        }
+
+                        var cachedLeagueRankingCls = NULL;
+                        function getLeagueWeeklyRankingClass() {
+                            if (cachedLeagueRankingCls && !cachedLeagueRankingCls.isNull()) return cachedLeagueRankingCls;
+                            var lwiCls0 = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "LeagueWeeklyInfo") ||
+                                          getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "LeagueWeeklyInfo");
+                            if (lwiCls0 && !lwiCls0.isNull()) {
+                                ensureIl2CppClassInit(lwiCls0);
+                                try {
+                                    var getFieldFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_get_field_from_name"), "pointer", ["pointer", "pointer"]);
+                                    var getFTypeFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_field_get_type"), "pointer", ["pointer"]);
+                                    var clsFromTypeFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_from_type"), "pointer", ["pointer"]);
+                                    var elemClsFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_get_element_class"), "pointer", ["pointer"]);
+                                    var fld = getFieldFn(lwiCls0, Memory.allocUtf8String("ranking"));
+                                    if (fld && !fld.isNull()) {
+                                        var ft = getFTypeFn(fld);
+                                        if (ft && !ft.isNull()) {
+                                            var arrCls = clsFromTypeFn(ft);
+                                            if (arrCls && !arrCls.isNull()) {
+                                                var elCls = elemClsFn(arrCls);
+                                                if (elCls && !elCls.isNull()) {
+                                                    ensureIl2CppClassInit(elCls);
+                                                    cachedLeagueRankingCls = elCls;
+                                                    return cachedLeagueRankingCls;
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (eFldRk) {}
+                                try {
+                                    var getNestedFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_get_nested_types"), "pointer", ["pointer", "pointer"]);
+                                    var getNameFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_get_name"), "pointer", ["pointer"]);
+                                    var iter = Memory.alloc(8);
+                                    iter.writePointer(NULL);
+                                    while (true) {
+                                        var nc = getNestedFn(lwiCls0, iter);
+                                        if (!nc || nc.isNull()) break;
+                                        if (getNameFn(nc).readUtf8String() === "Ranking") {
+                                            ensureIl2CppClassInit(nc);
+                                            cachedLeagueRankingCls = nc;
+                                            return cachedLeagueRankingCls;
+                                        }
+                                    }
+                                } catch (eNestRk) {}
+                            }
+                            return NULL;
+                        }
+
+                        function toNativeLeagueRankingSingle(entryObj) {
+                            try {
+                                if (!entryObj) return NULL;
+                                var rkCls = getLeagueWeeklyRankingClass();
+                                if (!rkCls || rkCls.isNull()) return NULL;
+                                var rk = il2cpp_object_new(rkCls);
+                                try { new NativeFunction(baseAddr.add(0xB61D5C), "void", ["pointer", "pointer"])(rk, NULL); } catch (eRkC) {}
+                                rk.add(0x10).writeS64(int64(String(entryObj.objectID || 0)));
+                                rk.add(0x18).writeS16(entryObj.specialUserCode || 0);
+                                rk.add(0x20).writePointer(createIl2CppString(entryObj.nickname || "Orbit"));
+                                rk.add(0x28).writeS32(parseInt(entryObj.profileCode, 10) || 1001);
+                                rk.add(0x2C).writeU8(1); // Nullable<int>.hasValue = true
+                                rk.add(0x30).writeS32(parseInt(entryObj.level, 10) || 1);
+                                // LeaderCard
+                                var lcCls = getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "LeaderCard") ||
+                                            getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "LeaderCard");
+                                if (lcCls && !lcCls.isNull()) {
+                                    var lc = il2cpp_object_new(lcCls);
+                                    try { new NativeFunction(baseAddr.add(0x10621CC), "void", ["pointer", "pointer"])(lc, NULL); } catch (eLcC) {}
+                                    var lcSrc = entryObj.leaderCard || { cardID: 1001, grade: 0, level: 1 };
+                                    lc.add(0x10).writeS32(parseInt(lcSrc.cardID, 10) || 1001);
+                                    lc.add(0x14).writeS32(parseInt(lcSrc.grade, 10) || 0);
+                                    lc.add(0x18).writeS16(parseInt(lcSrc.level, 10) || 1);
+                                    rk.add(0x38).writePointer(lc);
+                                }
+                                rk.add(0x40).writeS64(int64(String(entryObj.updatedAt || Date.now())));
+                                rk.add(0x48).writeS16(entryObj.music1ID > 0 ? entryObj.music1ID : -1);
+                                rk.add(0x4C).writeS32(entryObj.score1 || 0);
+                                rk.add(0x50).writeS16(entryObj.music2ID > 0 ? entryObj.music2ID : -1);
+                                rk.add(0x54).writeS32(entryObj.score2 || 0);
+                                rk.add(0x58).writeS16(entryObj.music3ID > 0 ? entryObj.music3ID : -1);
+                                rk.add(0x5C).writeS32(entryObj.score3 || 0);
+                                rk.add(0x60).writeS16(entryObj.music4ID > 0 ? entryObj.music4ID : -1);
+                                rk.add(0x64).writeS32(entryObj.score4 || 0);
+                                rk.add(0x68).writeS16(entryObj.music5ID > 0 ? entryObj.music5ID : -1);
+                                rk.add(0x6C).writeS32(entryObj.score5 || 0);
+                                rk.add(0x70).writeU8(entryObj.isArenaMember ? 1 : 0);
+                                return rk;
+                            } catch (eRks) {
+                                log("[-] [LEAGUE] toNativeLeagueRankingSingle err: " + eRks.message);
+                                return NULL;
+                            }
+                        }
+
+                        function toNativeLeagueWeeklyInfo(wireObj) {
+                            try {
+                                var lwiCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "LeagueWeeklyInfo") ||
+                                             getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "LeagueWeeklyInfo");
+                                if (!lwiCls || lwiCls.isNull()) {
+                                    log("[-] [LEAGUE] LeagueWeeklyInfo class not found!");
+                                    return NULL;
+                                }
+                                var arrayNewFn = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_array_new"), "pointer", ["pointer", "ulong"]);
+                                var infoObj = il2cpp_object_new(lwiCls);
+                                try { new NativeFunction(baseAddr.add(0xC23894), "void", ["pointer", "pointer"])(infoObj, NULL); } catch (eLwiC) {}
+                                infoObj.add(0x10).writeS32(wireObj.leagueClass || 0);
+
+                                // int[] lastWeekAverage
+                                var int32Cls = getClass("mscorlib", "System", "Int32");
+                                var avgSrc = wireObj.lastWeekAverage || [1200000, 2600000, 4200000, 6200000, 8500000, 11000000, 14000000, 17500000, 21000000];
+                                if (int32Cls && !int32Cls.isNull()) {
+                                    var avgArr = arrayNewFn(int32Cls, avgSrc.length);
+                                    for (var ai = 0; ai < avgSrc.length; ai++) {
+                                        avgArr.add(0x20 + ai * 4).writeS32(avgSrc[ai]);
+                                    }
+                                    infoObj.add(0x18).writePointer(avgArr);
+                                }
+                                infoObj.add(0x20).writeS64(int64(String(wireObj.endAt || (Date.now() + 3 * 86400000))));
+
+                                // LeagueWeeklyInfo.Ranking[] ranking
+                                var rkSrc = wireObj.ranking || [];
+                                var rkObjs = [];
+                                var rkClsFound = NULL;
+                                for (var ri = 0; ri < rkSrc.length; ri++) {
+                                    var rObj = toNativeLeagueRankingSingle(rkSrc[ri]);
+                                    if (rObj && !rObj.isNull()) {
+                                        if (rkClsFound.isNull()) rkClsFound = rObj.readPointer();
+                                        rkObjs.push(rObj);
+                                    }
+                                }
+                                if (!rkClsFound.isNull() && rkObjs.length > 0) {
+                                    var rkArr = arrayNewFn(rkClsFound, rkObjs.length);
+                                    for (var rj = 0; rj < rkObjs.length; rj++) {
+                                        rkArr.add(0x20 + rj * 8).writePointer(rkObjs[rj]);
+                                    }
+                                    infoObj.add(0x28).writePointer(rkArr);
+                                } else {
+                                    log("[-] [LEAGUE] toNativeLeagueWeeklyInfo failed to build Ranking[] (rkCls=" + rkClsFound + ", count=" + rkObjs.length + ")");
+                                    return NULL;
+                                }
+                                return infoObj;
+                            } catch (eLwi) {
+                                log("[-] [LEAGUE] toNativeLeagueWeeklyInfo err: " + eLwi.message);
+                                return NULL;
+                            }
+                        }
+
+                        function hydrateLeagueControlFromNativeInfo(nativeInfo, wireOpt) {
+                            var lgStep = "init";
+                            try {
+                                if (!nativeInfo || nativeInfo.isNull()) {
+                                    log("[-] [LEAGUE] hydrateLeagueControlFromNativeInfo received NULL nativeInfo!");
+                                    return false;
+                                }
+                                lgStep = "LeagueControl.class";
+                                var lCtrlCls3 = readGotMetadata(0x30E6500); // LeagueControl Il2CppClass
+                                if (!lCtrlCls3 || lCtrlCls3.isNull()) {
+                                    log("[-] [LEAGUE] LeagueControl class not resolved!");
+                                    return false;
+                                }
+                                ensureIl2CppClassInit(lCtrlCls3);
+                                var lStat3 = lCtrlCls3.add(0xB8).readPointer();
+                                if (!lStat3 || lStat3.isNull()) return false;
+
+                                lgStep = "LeagueControl.Close";
+                                try { new NativeFunction(baseAddr.add(0x10651B8), "void", ["pointer"])(NULL); } catch (eLcCl) {}
+
+                                var leagueClsVal = nativeInfo.add(0x10).readS32();
+                                var avgArrPtr = nativeInfo.add(0x18).readPointer();
+                                var endAtMs = nativeInfo.add(0x20).readS64();
+                                var rkArrPtr = nativeInfo.add(0x28).readPointer();
+                                if (!rkArrPtr || rkArrPtr.isNull()) {
+                                    log("[-] [LEAGUE] nativeInfo.ranking is NULL!");
+                                    return false;
+                                }
+                                var rkLen = rkArrPtr.add(0x18).readS32();
+                                if (rkLen <= 0) {
+                                    log("[-] [LEAGUE] nativeInfo.ranking length=" + rkLen);
+                                    return false;
+                                }
+
+                                lgStep = "infoData";
+                                var infoDataPtr = new NativeFunction(baseAddr.add(0xC1B4B8), "pointer", ["int16", "pointer"])(leagueClsVal, NULL); // LeagueWeeklyInfoControl.Find
+                                lgStep = "endTime";
+                                var endDateTime = new NativeFunction(baseAddr.add(0xB186FC), "uint64", ["int64", "pointer"])(endAtMs, NULL); // TimeControl.MsToDateTime
+
+                                lgStep = "WeeklyRanking.build";
+                                var wrCls = readGotMetadata(0x313F620); // LeagueControl.WeeklyRanking Il2CppClass
+                                var faCls = readGotMetadata(0x31454F8); // FastArray<LeagueControl.WeeklyRanking> Il2CppClass
+                                var faCtorMi = readGotMetadata(0x31190D8); // Method$FastArray<WeeklyRanking>..ctor(int, int)
+                                var faSetMi = readGotMetadata(0x3134290); // Method$FastArray<WeeklyRanking>.set_Item(int, WeeklyRanking)
+                                if (!wrCls || wrCls.isNull() || !faCls || faCls.isNull() || !faCtorMi || faCtorMi.isNull()) {
+                                    log("[-] [LEAGUE] Missing WeeklyRanking/FastArray metadata: wr=" + wrCls + " fa=" + faCls + " ctor=" + faCtorMi);
+                                    return false;
+                                }
+                                ensureIl2CppClassInit(wrCls);
+                                ensureIl2CppClassInit(faCls);
+
+                                var wrCtorFn = new NativeFunction(baseAddr.add(0xB5E298), "void", ["pointer", "pointer", "pointer"]);
+                                var faCtorFn = new NativeFunction(baseAddr.add(0x1C48A4C), "void", ["pointer", "int", "int", "pointer"]);
+                                var faSetFn = (faSetMi && !faSetMi.isNull())
+                                    ? new NativeFunction(baseAddr.add(0x1C48D58), "void", ["pointer", "int", "pointer", "pointer"])
+                                    : null;
+
+                                var maxCnt = Math.max(20, rkLen);
+                                var faObj = il2cpp_object_new(faCls);
+                                faCtorFn(faObj, maxCnt, rkLen, faCtorMi);
+                                var faPool = faObj.add(0x10).readPointer();
+
+                                var myWrPtr = NULL;
+                                for (var i = 0; i < rkLen; i++) {
+                                    lgStep = "wr[" + i + "]";
+                                    var rawRk = rkArrPtr.add(0x20 + i * 8).readPointer();
+                                    if (!rawRk || rawRk.isNull()) continue;
+                                    var wrObj = il2cpp_object_new(wrCls);
+                                    wrCtorFn(wrObj, rawRk, NULL);
+                                    wrObj.add(0x18).writeS32(i); // 0-based Rank (matches LeagueControl.Open @ 0x1064FB0)
+                                    if (faSetFn) {
+                                        faSetFn(faObj, i, wrObj, faSetMi);
+                                    } else if (faPool && !faPool.isNull()) {
+                                        faPool.add(0x20 + i * 8).writePointer(wrObj);
+                                    }
+                                    var uid = rawRk.add(0x10).readS64().toNumber();
+                                    if (uid === 10001) {
+                                        myWrPtr = wrObj;
+                                        globalThis._offlineLeagueCurrentRank = i + 1;
+                                    }
+                                }
+                                if (myWrPtr.isNull() && faPool && !faPool.isNull()) {
+                                    myWrPtr = faPool.add(0x20).readPointer();
+                                }
+
+                                lgStep = "writeStaticFields";
+                                lStat3.add(0x00).writeS32(maxCnt);       // MaxCount = 20
+                                lStat3.add(0x04).writeS16(0);            // ForcedPromote = 0
+                                lStat3.add(0x06).writeU8(1);             // IsOpened = true
+                                lStat3.add(0x08).writePointer(infoDataPtr); // infoData
+                                lStat3.add(0x10).writeS32(leagueClsVal); // LeagueClass
+                                lStat3.add(0x18).writePointer(avgArrPtr);// LastLeagueAverage
+                                lStat3.add(0x20).writeU64(endDateTime);  // EndTime
+                                lStat3.add(0x28).writePointer(faObj);    // RankingList
+                                lStat3.add(0x30).writePointer(myWrPtr);  // MyRanking
+
+                                globalThis._offlineEtapa3LeagueReady = true;
+                                pendingLobbyBadgeRefresh = true;
+                                log("[🏆 LEAGUE] Hydrated LeagueControl natively (direct static): class=" + leagueClsVal + ", myRank=#" + globalThis._offlineLeagueCurrentRank + "/" + rkLen + ", infoData=" + infoDataPtr + ", myWr=" + myWrPtr);
+                                return true;
+                            } catch (eHl) {
+                                log("[-] [LEAGUE] hydrateLeagueControlFromNativeInfo error at [" + lgStep + "]: " + eHl.message);
+                                return false;
+                            }
+                        }
+
+                        function hydrateOfflineWeeklyLeagueDirect(profileOpt) {
+                            var lgStep = "init";
+                            try {
+                                var p = profileOpt || loadPlayerProfile() || createDefaultProfile("Orbit");
+                                lgStep = "buildWire";
+                                var wire = buildWeeklyLeagueWire(p);
+                                lgStep = "toNativeInfo";
+                                var nativeInfo = toNativeLeagueWeeklyInfo(wire);
+                                if (!nativeInfo || nativeInfo.isNull()) {
+                                    log("[-] [LEAGUE] toNativeLeagueWeeklyInfo returned NULL!");
+                                    return false;
+                                }
+                                lgStep = "hydrateDirect";
+                                return hydrateLeagueControlFromNativeInfo(nativeInfo, wire);
+                            } catch (eHl) {
+                                log("[-] [LEAGUE] hydrateOfflineWeeklyLeagueDirect error at [" + lgStep + "]: " + eHl.message);
+                                return false;
+                            }
+                        }
+                        globalThis._hydrateOfflineWeeklyLeagueDirect = hydrateOfflineWeeklyLeagueDirect;
+
+                        // Intercept LeagueControl.Open (0x1064690) so LeagueAssist.Open -> Command.LeagueWeekly.getRank never hits online UserControl/Npc tail!
+                        Interceptor.replace(baseAddr.add(0x1064690), keepCb(new NativeCallback(function (nativeInfo, methodInfo) {
+                            hydrateLeagueControlFromNativeInfo(nativeInfo, null);
+                        }, "void", ["pointer", "pointer"])));
+
+                        // Live score recorder called from ResultScene song clear
+                        globalThis.recordOfflineWeeklyLeagueScore = function (groupCode, musicCode, score) {
+                            try {
+                                var g = parseInt(groupCode, 10) || 0;
+                                var m = parseInt(musicCode, 10) || 0;
+                                var sc = parseInt(score, 10) || 0;
+                                if (g <= 0 || m <= 0 || sc <= 0) return;
+                                var p = loadPlayerProfile();
+                                if (!p) return;
+                                var lg = ensureOfflineLeagueState(p);
+                                var gKey = String(g);
+                                if (!lg.topGroupScores[gKey] || sc > (lg.topGroupScores[gKey].score || 0)) {
+                                    lg.topGroupScores[gKey] = { musicCode: m, score: sc };
+                                    savePlayerProfile(p);
+                                    hydrateOfflineWeeklyLeagueDirect(p);
+                                    log("[🏆 LEAGUE] New Weekly Top Score for group " + g + " (music " + m + "): " + sc + " -> Rank #" + globalThis._offlineLeagueCurrentRank);
+                                }
+                            } catch (eRecLg) {
+                                log("[-] [LEAGUE] recordOfflineWeeklyLeagueScore err: " + eRecLg.message);
+                            }
+                        };
+
+                        // Offline UpdateNotice (More -> Notice) hydrator using exact 474x424 official pzoxicubyb/ artwork!
+                        var offlineUpdateNoticeImgByCode = {
+                            101: "asiudgasg/asodhsg/pzoxicubyb/10.i.bytes",
+                            102: "asiudgasg/asodhsg/pzoxicubyb/12.i.bytes",
+                            103: "asiudgasg/asodhsg/pzoxicubyb/13.i.bytes",
+                            201: "asiudgasg/asodhsg/pzoxicubyb/3.i.bytes",
+                            202: "asiudgasg/asodhsg/pzoxicubyb/5.i.bytes",
+                            203: "asiudgasg/asodhsg/pzoxicubyb/6.i.bytes"
+                        };
+
+                        function buildNativeOfflineUpdateNotice() {
+                            var win = (typeof globalThis._getKstMonthWindowUtcMs === "function")
+                                ? globalThis._getKstMonthWindowUtcMs()
+                                : { startMs: Date.now() - 86400000, endMs: Date.now() + 30 * 86400000 };
+                            var notices = [
+                                {
+                                    code: 101,
+                                    targetLanguage: 1, // enUS
+                                    index: 1, orderIndex: 1,
+                                    image: "http://offline/pzoxicubyb/10.png",
+                                    clickUrl: null,
+                                    btnImage: null,
+                                    title: "SuperStar LOONA — Offline Revival",
+                                    description: "Welcome back, Orbit!\n\nAll Lobby systems now run 100% standalone offline anchored to Korea Standard Time (KST):\n• Daily, Weekly & Event Missions\n• Star Pass Free Tier (60 Tiers, 0 Cost)\n• Monthly, Playtime & Event Attendance\n• Offline Weekly League with Top 5 LOONA Scores",
+                                    startAt: win.startMs, timeStartAt: win.startMs,
+                                    endAt: win.endMs, timeEndAt: win.endMs
+                                },
+                                {
+                                    code: 102,
+                                    targetLanguage: 1, // enUS
+                                    index: 2, orderIndex: 2,
+                                    image: "http://offline/pzoxicubyb/12.png",
+                                    clickUrl: null,
+                                    btnImage: null,
+                                    title: "LOONA Challenge Events Active!",
+                                    description: "Open Mission -> Event or tap the EVENT button in the Lobby to play:\n\n• STAR PASS (Free Tier)\n• LOONA Music Play Challenge Event (57 Missions)\n• LOONA Card Collection Challenge Event (47 Missions)\n\nAll progress and rewards are saved locally to your profile.",
+                                    startAt: win.startMs, timeStartAt: win.startMs,
+                                    endAt: win.endMs, timeEndAt: win.endMs
+                                },
+                                {
+                                    code: 103,
+                                    targetLanguage: 1, // enUS
+                                    index: 3, orderIndex: 3,
+                                    image: "http://offline/pzoxicubyb/13.png",
+                                    clickUrl: null,
+                                    btnImage: null,
+                                    title: "Weekly League & Card Shop Guide",
+                                    description: "Climb from Bronze I to Gold III by setting Top 5 scores across 5 different LOONA groups!\n\nWeekly League resets every Monday at 02:00 KST, automatically promoting Top 5 players and delivering Diamond rewards to your Message Inbox.",
+                                    startAt: win.startMs, timeStartAt: win.startMs,
+                                    endAt: win.endMs, timeEndAt: win.endMs
+                                },
+                                {
+                                    code: 201,
+                                    targetLanguage: 0, // koKR
+                                    index: 1, orderIndex: 1,
+                                    image: "http://offline/pzoxicubyb/3.png",
+                                    clickUrl: null,
+                                    btnImage: null,
+                                    title: "SuperStar LOONA 오프라인 리바이벌",
+                                    description: "오빛 여러분 환영합니다!\n\n한국 표준시(KST) 기준으로 모든 로비 콘텐츠를 100% 오프라인으로 즐길 수 있습니다.\n• 일일 / 주간 / 이벤트 미션\n• 스타 패스 무료 티어 (60단계)\n• 출석부 & 플레이타임 출석\n• 오프라인 주간 리그 (Top 5 곡 합산)",
+                                    startAt: win.startMs, timeStartAt: win.startMs,
+                                    endAt: win.endMs, timeEndAt: win.endMs
+                                },
+                                {
+                                    code: 202,
+                                    targetLanguage: 0, // koKR
+                                    index: 2, orderIndex: 2,
+                                    image: "http://offline/pzoxicubyb/5.png",
+                                    clickUrl: null,
+                                    btnImage: null,
+                                    title: "LOONA 챌린지 이벤트 진행 중!",
+                                    description: "로비의 EVENT 버튼에서 스타 패스 무료 티어, Music Play Challenge, Card Collection Challenge 이벤트를 즐겨보세요!\n\n모든 진행도와 보상은 기기에 안전하게 저장됩니다.",
+                                    startAt: win.startMs, timeStartAt: win.startMs,
+                                    endAt: win.endMs, timeEndAt: win.endMs
+                                },
+                                {
+                                    code: 203,
+                                    targetLanguage: 0, // koKR
+                                    index: 3, orderIndex: 3,
+                                    image: "http://offline/pzoxicubyb/6.png",
+                                    clickUrl: null,
+                                    btnImage: null,
+                                    title: "주간 리그 & 상점 안내",
+                                    description: "서로 다른 5개 LOONA 그룹의 최고 점수를 합산해 브론즈 I부터 골드 III까지 승급하세요!\n\n매주 월요일 오전 02:00 KST에 자동 정산되어 보상 다이아가 우편함으로 지급됩니다.",
+                                    startAt: win.startMs, timeStartAt: win.startMs,
+                                    endAt: win.endMs, timeEndAt: win.endMs
+                                }
+                            ];
+
+                            var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                            var jt = jParse(createIl2CppString(JSON.stringify(notices)), NULL);
+                            if (!jt || jt.isNull()) return NULL;
+                            var listMi = readGotMetadata(0x313D020); // JToken.ToObject<List<UpdateNoticeInfo>>()
+                            if (!listMi || listMi.isNull()) return NULL;
+                            var listPtr = new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, listMi);
+                            var unCls = readGotMetadata(0x30D24C0); // UpdateNotice Il2CppClass
+                            if (!unCls || unCls.isNull()) return NULL;
+                            var unObj = il2cpp_object_new(unCls);
+                            new NativeFunction(baseAddr.add(0x1641BBC), "void", ["pointer", "pointer"])(unObj, NULL); // UpdateNotice..ctor
+                            unObj.add(0x10).writePointer(listPtr); // noticeInfo
+                            unObj.add(0x18).writeS32(1);           // version
+                            return unObj;
+                        }
+
+                        function hydrateOfflineUpdateNoticeDirect() {
+                            try {
+                                var unObj = buildNativeOfflineUpdateNotice();
+                                if (!unObj || unObj.isNull()) {
+                                    log("[-] [NOTICE] buildNativeOfflineUpdateNotice returned NULL!");
+                                    return false;
+                                }
+                                var lst = unObj.add(0x10).readPointer();
+                                var lstCnt = (lst && !lst.isNull()) ? lst.add(0x18).readS32() : -1;
+                                var nh = createOfflineSuccessNetworkHandler();
+                                var dc = Memory.alloc(0x30);
+                                dc.writeByteArray(new Array(0x30).fill(0));
+                                new NativeFunction(baseAddr.add(0xD6D510), "void", ["pointer", "pointer", "pointer", "pointer"])(dc, nh, unObj, NULL); // UpdateNoticeControl.<Open>b__0
+                                // UpdateDisplayList (0x1641F18) checks UpdateNoticeControl.IsOpened (+0x04) at 0x16420BC -> set IsOpened=true first!
+                                new NativeFunction(baseAddr.add(0x1643158), "void", ["int", "pointer"])(1, NULL); // UpdateNoticeControl.set_IsOpened(true)
+                                new NativeFunction(baseAddr.add(0x1641F18), "void", ["pointer"])(NULL); // UpdateNoticeControl.UpdateDisplayList
+                                var unMap = new NativeFunction(baseAddr.add(0x16431C4), "pointer", ["pointer"])(NULL);
+                                var unDisp = new NativeFunction(baseAddr.add(0x1643290), "pointer", ["pointer"])(NULL);
+                                var unCnt = (unDisp && !unDisp.isNull()) ? unDisp.add(0x1C).readS32() : -1;
+                                // Patch ImagePath backing field (+0x18) directly on every UpdateNoticeControl.Data in DisplayList
+                                // so UpdateNoticePopup/SetCdnTexture loads our exact 474x424 local pzoxicubyb/*.i.bytes PNG!
+                                if (unDisp && !unDisp.isNull() && unCnt > 0) {
+                                    try {
+                                        var dispPool = unDisp.add(0x10).readPointer();
+                                        if (dispPool && !dispPool.isNull()) {
+                                            for (var di = 0; di < unCnt; di++) {
+                                                var dItem = dispPool.add(0x20 + di * 8).readPointer();
+                                                if (!dItem || dItem.isNull()) continue;
+                                                var dModel = dItem.add(0x10).readPointer();
+                                                var dCode = (dModel && !dModel.isNull()) ? dModel.add(0x12).readS16() : 101;
+                                                var relImg = offlineUpdateNoticeImgByCode[dCode] || "asiudgasg/asodhsg/pzoxicubyb/10.i.bytes";
+                                                var localDp = createDownloadPath(relImg);
+                                                if (localDp && !localDp.isNull()) {
+                                                    dItem.add(0x18).writePointer(localDp);
+                                                }
+                                            }
+                                        }
+                                    } catch (eUnPatch) {
+                                        log("[-] [NOTICE] Patch DisplayList ImagePath err: " + eUnPatch.message);
+                                    }
+                                }
+                                log("[📢 NOTICE] Hydrated UpdateNoticeControl natively: rawList=" + lstCnt + ", map=" + unMap + ", disp=" + unDisp + ", displayCount=" + unCnt + " (474x424 pzoxicubyb artwork patched)!");
+                                return true;
+                            } catch (eHun) {
+                                log("[-] [NOTICE] hydrateOfflineUpdateNoticeDirect error: " + eHun.message);
+                                return false;
+                            }
+                        }
+                        globalThis._hydrateOfflineUpdateNoticeDirect = hydrateOfflineUpdateNoticeDirect;
+
+                        function ensureOfflineEtapa3TablesOpened() {
+                            if (offlineEtapa3TablesLoaded) return;
+                            try {
+                                if (typeof globalThis._ensureOfflineEtapa2TablesOpened === "function") {
+                                    globalThis._ensureOfflineEtapa2TablesOpened();
+                                }
+                                var adCls = getClass("Assembly-CSharp", "common.SuperStar.Application.Util", "AssetDownloader") ||
+                                            getClass("Assembly-CSharp", "", "AssetDownloader");
+                                if (!adCls || adCls.isNull()) return;
+                                var ad = il2cpp_object_new(adCls);
+                                var gcHandle = 0;
+                                if (il2cpp_gchandle_new && !ad.isNull()) {
+                                    try { gcHandle = il2cpp_gchandle_new(ad, 0); } catch (eGch3) {}
+                                }
+                                new NativeFunction(baseAddr.add(0xAD8EA8), "void", ["pointer", "pointer"])(ad, NULL);
+                                new NativeFunction(baseAddr.add(0xAE3660), "void", ["pointer", "pointer"])(ad, NULL);
+
+                                var dic = ad.add(0x48).readPointer();
+                                var entries = dic.add(0x18).readPointer();
+                                var count = dic.add(0x20).readS32();
+                                var targetNames = ["LeagueWeeklyInfoData", "LeagueWeeklyRewardData", "NpcData", "HelpData"];
+                                var hits = [];
+                                for (var i = 0; i < count; i++) {
+                                    var ent = entries.add(0x20 + i * 0x18);
+                                    if (ent.readS32() < 0) continue;
+                                    var kPtr = ent.add(0x8).readPointer();
+                                    var vPtr = ent.add(0x10).readPointer();
+                                    if (!kPtr || kPtr.isNull() || !vPtr || vPtr.isNull()) continue;
+                                    var k = readIl2CppString(kPtr);
+                                    if (targetNames.indexOf(k) === -1) continue;
+                                    var fp = readIl2CppString(vPtr.add(0x10).readPointer());
+                                    var jsonFp = fp.replace(/\.bin$/, ".json");
+                                    var pf = vPtr.add(0x20).readPointer();
+                                    var kp = vPtr.add(0x28).readPointer();
+                                    if (!pf || pf.isNull() || !kp || kp.isNull()) continue;
+                                    var mi = pf.add(0x28).readPointer();
+                                    var gk = kp.add(0x10).readPointer();
+                                    var rgctx = mi.add(0x30).readPointer();
+                                    hits.push({
+                                        k: k,
+                                        jsonFp: jsonFp,
+                                        gk: gk,
+                                        toObjMI: rgctx.add(0x20).readPointer(),
+                                        openMI: rgctx.add(0x08).readPointer()
+                                    });
+                                }
+
+                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                for (var j = 0; j < hits.length; j++) {
+                                    var x = hits[j];
+                                    try {
+                                        var raw = readTextFile(x.jsonFp);
+                                        if (!raw) continue;
+                                        if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+                                        if (x.k === "LeagueWeeklyInfoData") offlineLwiRows = JSON.parse(raw);
+                                        else if (x.k === "LeagueWeeklyRewardData") offlineLwrRows = JSON.parse(raw);
+                                        else if (x.k === "NpcData") offlineNpcRows = JSON.parse(raw);
+
+                                        var jt = jParse(createIl2CppString(raw), NULL);
+                                        if (!jt || jt.isNull()) continue;
+                                        var list = new NativeFunction(x.toObjMI.readPointer(), "pointer", ["pointer", "pointer"])(jt, x.toObjMI);
+                                        new NativeFunction(x.openMI.readPointer(), "void", ["pointer", "pointer", "pointer", "pointer"])(
+                                            list, x.gk, createIl2CppString(x.jsonFp), x.openMI
+                                        );
+                                        log("[🏆 ETAPA3] Loaded native Storage table: " + x.k);
+                                    } catch (eTbl3) {
+                                        log("[-] [ETAPA3] Failed loading " + x.k + ": " + eTbl3.message);
+                                    }
+                                }
+                                if (gcHandle && typeof il2cpp_gchandle_free === "function") {
+                                    try { il2cpp_gchandle_free(gcHandle); } catch (eGf3) {}
+                                }
+
+                                ["LeagueWeeklyInfoControl", "LeagueWeeklyRewardControl", "NpcControl", "LeagueControl", "HelpControl", "GuideControl", "UpdateNoticeControl"].forEach(function (cn) {
+                                    try {
+                                        var cCls3 = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", cn);
+                                        if (cCls3 && !cCls3.isNull()) ensureIl2CppClassInit(cCls3);
+                                    } catch (eCi3) {}
+                                });
+
+                                new NativeFunction(baseAddr.add(0xC239D8), "void", ["pointer"])(NULL); // LeagueWeeklyInfoControl.Open
+                                new NativeFunction(baseAddr.add(0xC24A70), "void", ["pointer"])(NULL); // LeagueWeeklyRewardControl.Open
+                                new NativeFunction(baseAddr.add(0xC11030), "void", ["pointer"])(NULL); // NpcControl.Open
+                                new NativeFunction(baseAddr.add(0xBA7A90), "void", ["pointer"])(NULL); // HelpControl.Open
+                                new NativeFunction(baseAddr.add(0xBA1F34), "void", ["pointer"])(NULL); // GuideControl.Open (gde.json -> 17 GuidePopup chapters + lkjoiulkj/)
+                                log("[❓ HELP] Hydrated NpcControl, HelpControl & GuideControl natively from npd.json / gde.json (17 chapters + lkjoiulkj/ illustrated guides ready)!");
+
+                                offlineEtapa3TablesLoaded = true;
+                                globalThis._offlineEtapa3TablesLoaded = true;
+
+                                var lgOk = hydrateOfflineWeeklyLeagueDirect(loadPlayerProfile() || createDefaultProfile("Orbit"));
+                                hydrateOfflineUpdateNoticeDirect();
+                                if (lgOk) {
+                                    try { refreshTopViewAll(); } catch (eRtE3) {}
+                                }
+                                log("[🏆 ETAPA3] Weekly League Offline, More -> Help & More -> Notice initialized cleanly!");
+                            } catch (eE3) {
+                                log("[-] [ETAPA3] ensureOfflineEtapa3TablesOpened error: " + eE3.message);
+                            }
+                        }
+                        globalThis._ensureOfflineEtapa3TablesOpened = ensureOfflineEtapa3TablesOpened;
+
+                        // 3a. Command.LeagueWeekly.getRank (0xC22F00) -> Return live offline Weekly League Info
+                        Interceptor.replace(baseAddr.add(0xC22F00), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                ensureOfflineEtapa3TablesOpened();
+                                var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                                var wire = buildWeeklyLeagueWire(p);
+                                var nativeInfo = toNativeLeagueWeeklyInfo(wire);
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[🏆 LEAGUE] Command.LeagueWeekly.getRank -> class=" + wire.leagueClass + ", myRank=#" + globalThis._offlineLeagueCurrentRank);
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", nativeInfo);
+                                return nh;
+                            } catch (eLgr) {
+                                log("[-] [LEAGUE] getRank error: " + eLgr.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 3b. Command.Game.getUserInfo (0xD3C940) -> Return clicked player's Top 5 songs & LeaderCard cleanly
+                        Interceptor.replace(baseAddr.add(0xD3C940), keepCb(new NativeCallback(function (cbPtr, targetObjId, methodInfo) {
+                            try {
+                                var tid = parseInt(targetObjId.toString(), 10);
+                                var hit = null;
+                                for (var i = 0; i < offlineLeagueRankCache.length; i++) {
+                                    if (offlineLeagueRankCache[i] && offlineLeagueRankCache[i].objectID === tid) {
+                                        hit = offlineLeagueRankCache[i];
+                                        break;
+                                    }
+                                }
+                                if (!hit && offlineLeagueRankCache.length > 0) hit = offlineLeagueRankCache[0];
+                                var nativeRank = hit ? toNativeLeagueRankingSingle(hit) : NULL;
+                                var nh = createOfflineSuccessNetworkHandler();
+                                log("[🏆 LEAGUE] Command.Game.getUserInfo(uid=" + tid + ") -> " + (hit ? hit.nickname : "null"));
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    var mPtr = cbPtr.add(0x10).readPointer();
+                                    var tgtPtr = cbPtr.add(0x20).readPointer();
+                                    var mInfo = cbPtr.add(0x28).readPointer();
+                                    if (mPtr && !mPtr.isNull()) {
+                                        if (!tgtPtr || tgtPtr.isNull()) {
+                                            var inv4Static = new NativeFunction(mPtr, "void", ["pointer", "pointer", "pointer", "int", "pointer"]);
+                                            inv4Static(nh, nativeRank, NULL, 0, mInfo || NULL);
+                                        } else {
+                                            var inv4Inst = new NativeFunction(mPtr, "void", ["pointer", "pointer", "pointer", "pointer", "int", "pointer"]);
+                                            inv4Inst(tgtPtr, nh, nativeRank, NULL, 0, mInfo || NULL);
+                                        }
+                                    }
+                                }
+                                return nh;
+                            } catch (eGui) {
+                                log("[-] [LEAGUE] getUserInfo error: " + eGui.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "int64", "pointer"])));
+
+                        // Build a genuine PlayerInfo object for Weekly League rival/player inspection (Popup_League_UserInfo)
+                        globalThis._buildOfflineLeaguePlayerInfo = function (tidNum) {
+                            try {
+                                var piCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "PlayerInfo") ||
+                                            getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "PlayerInfo");
+                                if (!piCls || piCls.isNull()) return NULL;
+                                var pi = il2cpp_object_new(piCls);
+                                pi.add(0x10).writePointer(createIl2CppString("8E9EFF")); // uiColorTop (6-char hex, NO #!)
+                                pi.add(0x18).writePointer(createIl2CppString("C8B6FF")); // uiColorBottom (6-char hex, NO #!)
+                                var hit = null;
+                                for (var i = 0; i < offlineLeagueRankCache.length; i++) {
+                                    if (offlineLeagueRankCache[i] && offlineLeagueRankCache[i].objectID === tidNum) {
+                                        hit = offlineLeagueRankCache[i];
+                                        break;
+                                    }
+                                }
+                                var ciCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "CardInfo") ||
+                                            getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client.model.account", "CardInfo");
+                                if (ciCls && !ciCls.isNull() && hit && hit.leaderCard) {
+                                    var ci = il2cpp_object_new(ciCls);
+                                    try { new NativeFunction(baseAddr.add(0x137F32C), "void", ["pointer", "pointer"])(ci, NULL); } catch (eCiC) {}
+                                    ci.add(0x10).writeS64(int64(String(tidNum)));
+                                    ci.add(0x18).writeS32(parseInt(hit.leaderCard.cardID, 10) || 1001);
+                                    ci.add(0x1C).writeS32(parseInt(hit.leaderCard.grade, 10) || 4);
+                                    ci.add(0x20).writeS32(parseInt(hit.leaderCard.level, 10) || 1);
+                                    pi.add(0x20).writePointer(ci); // repCardInfo
+                                }
+                                pi.add(0x40).writePointer(createIl2CppString(tidNum === 10001
+                                    ? ((loadPlayerProfile() && loadPlayerProfile().stateMsg) ? loadPlayerProfile().stateMsg : "SuperStar LOONA Offline Revival!")
+                                    : ("LOONA Weekly League Rival • " + (hit ? hit.nickname : "Orbit"))));
+                                return pi;
+                            } catch (eBpi) {
+                                log("[-] [LEAGUE] _buildOfflineLeaguePlayerInfo err: " + eBpi.message);
+                                return NULL;
+                            }
+                        };
+
+                        // 3b2. UserControl.RequestUserInfo (0xAB6204) -> return exact WeeklyRanking from LeagueControl.RankingList with result=1000
+                        Interceptor.replace(baseAddr.add(0xAB6204), keepCb(new NativeCallback(function (targetUid, cbPtr, methodInfo) {
+                            try {
+                                var tid = targetUid.toNumber();
+                                var curCls = 1;
+                                var wrHit = NULL;
+                                try {
+                                    var pCur = loadPlayerProfile();
+                                    if (pCur && pCur.lobbyOffline && pCur.lobbyOffline.league && typeof pCur.lobbyOffline.league.leagueClass === "number") {
+                                        curCls = pCur.lobbyOffline.league.leagueClass;
+                                    }
+                                    var rlPtr = new NativeFunction(baseAddr.add(0x1065648), "pointer", ["pointer"])(NULL);
+                                    if (rlPtr && !rlPtr.isNull()) {
+                                        var rPool = rlPtr.add(0x10).readPointer();
+                                        var rCnt = rlPtr.add(0x1C).readS32();
+                                        for (var i = 0; i < rCnt; i++) {
+                                            var wr = rPool.add(0x20 + i * 8).readPointer();
+                                            if (!wr || wr.isNull()) continue;
+                                            var uP = wr.add(0x10).readPointer();
+                                            var uD = (uP && !uP.isNull()) ? uP.add(0x10).readPointer() : NULL;
+                                            var uId = (uD && !uD.isNull()) ? uD.add(0x10).readS64().toNumber() : -1;
+                                            if (uId === tid) { wrHit = wr; break; }
+                                        }
+                                        if (wrHit.isNull() && rCnt > 0) wrHit = rPool.add(0x20).readPointer();
+                                    }
+                                } catch (eWrFind) {}
+                                log("[🏆 LEAGUE] UserControl.RequestUserInfo(uid=" + tid + ") -> class=" + curCls + ", wr=" + wrHit);
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    var mPtr = cbPtr.add(0x10).readPointer();
+                                    var tgtPtr = cbPtr.add(0x20).readPointer();
+                                    var mInfo = cbPtr.add(0x28).readPointer();
+                                    if (mPtr && !mPtr.isNull()) {
+                                        if (!tgtPtr || tgtPtr.isNull()) {
+                                            new NativeFunction(mPtr, "void", ["int", "int", "pointer", "pointer", "pointer"])(1000, curCls, wrHit, NULL, mInfo || NULL);
+                                        } else {
+                                            new NativeFunction(mPtr, "void", ["pointer", "int", "int", "pointer", "pointer", "pointer"])(tgtPtr, 1000, curCls, wrHit, NULL, mInfo || NULL);
+                                        }
+                                    }
+                                }
+                            } catch (eRui) {
+                                log("[-] [LEAGUE] RequestUserInfo err: " + eRui.message);
+                            }
+                        }, "void", ["int64", "pointer", "pointer"])));
+
+                        // 3b3. CardBookControl.GetList (0x11C907C) -> return valid CardBookControl.Info with result=1000 for Weekly League rival profiles
+                        var origCardBookGetList = new NativeFunction(baseAddr.add(0x11C907C), "void", ["bool", "int64", "pointer", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0x11C907C), keepCb(new NativeCallback(function (isMe, targetUid, cbPtr, methodInfo) {
+                            var tid = targetUid.toNumber();
+                            if (tid === 10001 || (tid >= 900001 && tid <= 900999)) {
+                                try { ensureCardBookControlData(true); } catch (eCbdLg) {}
+                                var cbInfoPtr = NULL;
+                                try { cbInfoPtr = new NativeFunction(baseAddr.add(0x11C53E8), "pointer", ["pointer"])(NULL); } catch (eGmi) {}
+                                if (cbInfoPtr && !cbInfoPtr.isNull()) {
+                                    safeInvokeActionIntObj(cbPtr, 1000, cbInfoPtr);
+                                } else {
+                                    safeInvokeActionIntObj(cbPtr, 0, NULL);
+                                }
+                                return;
+                            }
+                            origCardBookGetList(isMe, targetUid, cbPtr, methodInfo);
+                        }, "void", ["bool", "int64", "pointer", "pointer"])));
+
+                        // 3c. Online-only tabs inside LeaguePopup (SuperStar League & Arena) -> polite offline toast (0 crash)
+                        Interceptor.replace(baseAddr.add(0x10689F0), keepCb(new NativeCallback(function (popupThis, go, methodInfo) {
+                            log("[🏆 LEAGUE] SuperStar League tab tapped -> online-only toast");
+                            showOfflineToast("SuperStar League requires live online matchmaking. Weekly League is active offline!", 2.5);
+                        }, "void", ["pointer", "pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0x1068A50), keepCb(new NativeCallback(function (popupThis, go, methodInfo) {
+                            log("[🏆 LEAGUE] Arena tab tapped -> online-only toast");
+                            showOfflineToast("Master's Arena requires live online matchmaking. Weekly League is active offline!", 2.5);
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        // 3d. UpdateNoticeControl.Data.get_ImagePath (0xD6D92C) -> exact 474x424 local pzoxicubyb/ artwork!
+                        Interceptor.replace(baseAddr.add(0xD6D92C), keepCb(new NativeCallback(function (thiz, methodInfo) {
+                            try {
+                                if (thiz && !thiz.isNull()) {
+                                    var model = thiz.add(0x10).readPointer();
+                                    if (model && !model.isNull()) {
+                                        var code = model.add(0x12).readS16(); // UpdateNoticeInfo.code
+                                        var rel = offlineUpdateNoticeImgByCode[code] || "asiudgasg/asodhsg/pzoxicubyb/10.i.bytes";
+                                        return createDownloadPath(rel);
+                                    }
+                                }
+                            } catch (eUnImg) {}
+                            return createDownloadPath("asiudgasg/asodhsg/pzoxicubyb/10.i.bytes");
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 3d2. UpdateNoticeCellView.SetItem (0x1642E84) -> ensure p.imagePath (+0x10) uses local 474x424 pzoxicubyb PNG
+                        Interceptor.attach(baseAddr.add(0x1642E84), {
+                            onEnter: function (args) {
+                                try {
+                                    var pObj = args[1];
+                                    if (!pObj || pObj.isNull()) return;
+                                    var dp = pObj.add(0x10).readPointer();
+                                    var url = (dp && !dp.isNull()) ? readIl2CppString(dp.add(0x10).readPointer()) : "";
+                                    if (!url || url.indexOf("pzoxicubyb/") === -1 || url.indexOf("http://offline/") !== -1) {
+                                        var m = url ? url.match(/pzoxicubyb\/(\d+)\./) : null;
+                                        var imgId = m ? m[1] : "10";
+                                        var fixedDp = createDownloadPath("asiudgasg/asodhsg/pzoxicubyb/" + imgId + ".i.bytes");
+                                        if (fixedDp && !fixedDp.isNull()) {
+                                            pObj.add(0x10).writePointer(fixedDp);
+                                        }
+                                    }
+                                } catch (eUncv) {}
+                            }
+                        });
+
+                        // 3e. Command.Promotion.getUpdateNoticeData (0xDF1184) -> Return offline Revival notices
+                        Interceptor.replace(baseAddr.add(0xDF1184), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
+                            try {
+                                var unObj = buildNativeOfflineUpdateNotice();
+                                var nh = createOfflineSuccessNetworkHandler();
+                                safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", unObj);
+                                return nh;
+                            } catch (eGund) {
+                                log("[-] [NOTICE] getUpdateNoticeData error: " + eGund.message);
+                                return NULL;
+                            }
+                        }, "pointer", ["pointer", "pointer"])));
+
+                        // 3f. More -> Notice (LobbyScene.OnUpdateNotice 0xB4D3C8) & More -> Help (LobbyScene.OnHelp 0xB4CC14)
+                        Interceptor.replace(baseAddr.add(0xB4D3C8), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
+                            log("[📢 NOTICE] More -> Notice tapped -> opening native UpdateNoticePopup!");
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxN) {}
+                            ensureOfflineEtapa3TablesOpened();
+                            hydrateOfflineUpdateNoticeDirect();
+                            try {
+                                new NativeFunction(baseAddr.add(0x1641BC4), "void", ["bool", "bool", "pointer", "pointer"])(1, 0, NULL, NULL); // UpdateNoticeAssist.Open(isForce=true, checkBoxActive=false, null)
+                            } catch (eUna) {
+                                log("[-] [NOTICE] UpdateNoticeAssist.Open err: " + eUna.message);
+                            }
+                        }, "void", ["pointer", "pointer"])));
+
+                        // 3f2. TopView.OnHelp (0xB2CB70) & LobbyScene.OnHelp (0xB4CC14) -> open native GuidePopup via GuideAssist.Open(GuideType.GamePlay=0)!
+                        Interceptor.replace(baseAddr.add(0xB2CB70), keepCb(new NativeCallback(function (topViewThis, go, methodInfo) {
+                            log("[❓ HELP] TopView.OnHelp (More -> HELP) tapped -> opening native GuidePopup (17 chapters + lkjoiulkj guides)!");
+                            try { new NativeFunction(baseAddr.add(0xB2B8F0), "void", ["pointer", "int", "pointer"])(topViewThis, 0, NULL); } catch (eCloseDrw) {}
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxTh) {}
+                            ensureOfflineEtapa3TablesOpened();
+                            try {
+                                new NativeFunction(baseAddr.add(0xBA0374), "void", ["int16", "pointer", "pointer"])(0, NULL, NULL); // GuideAssist.Open(GuideType.GamePlay=0, null)
+                            } catch (eGaTop) {
+                                log("[-] [HELP] TopView.OnHelp GuideAssist.Open err: " + eGaTop.message);
+                            }
+                        }, "void", ["pointer", "pointer", "pointer"])));
+
+                        Interceptor.replace(baseAddr.add(0xB4CC14), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
+                            log("[❓ HELP] LobbyScene.OnHelp tapped -> opening native GuidePopup (17 chapters + lkjoiulkj guides)!");
+                            try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxH) {}
+                            ensureOfflineEtapa3TablesOpened();
+                            try {
+                                new NativeFunction(baseAddr.add(0xBA0374), "void", ["int16", "pointer", "pointer"])(0, NULL, NULL); // GuideAssist.Open(GuideType.GamePlay=0, null)
+                            } catch (eGaL) {
+                                log("[-] [HELP] GuideAssist.Open err: " + eGaL.message);
+                            }
+                        }, "void", ["pointer", "pointer"])));
+
+                        // Pre-hydration of Etapa 3 runs at the end of LobbyScene.OnOpen (after activateLobbyUIAndVideo,
+                        // populateOfflineInventoryCards, ensureOfflineProfileAndBgControl & setupUserControl complete).
+
+                        log("[+] Offline Lobby Etapa 3 hooks installed cleanly (Weekly League Offline, More -> Help, More -> Notice)!");
+                    } catch (eLobbyEtapa3) {
+                        log("[-] Error installing Offline Lobby Etapa 3 hooks: " + eLobbyEtapa3.message);
                     }
 
                     // 6. Diagnostic trace & Prefab Shield for SelectMusicScene & IngameLoadingScene & IngameScene & ResultScene
@@ -30813,6 +32047,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         }
                                     } catch (eTrp) {}
                                     log("[👤 LOBBY] TopBar profile & avatar synchronized for '" + currentProf.nickname + "'!");
+                                }
+                                // Hydrate Etapa 3 (Weekly League, Help, UpdateNotice) AFTER Inventory/CardControl, ProfileControl & UserControl.Me are ready!
+                                if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                    globalThis._ensureOfflineEtapa3TablesOpened();
                                 }
                             } catch (eProf) {
                                 log("[-] Error refreshing profile in LobbyScene: " + eProf.message);
