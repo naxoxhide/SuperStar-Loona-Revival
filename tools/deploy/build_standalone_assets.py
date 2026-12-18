@@ -43,7 +43,16 @@ ACTIVE_ASODHSG_DIRS = [
     ("agewfcbxhaa", None),   # Theme name logos
     ("uhg", None),           # Prism card overlays
     ("vhydigygvd", None),    # Card artist name text images
-    ("xcvzbnsdosi", ("22001", "22002", "22003")),  # Only Chuu active extra profile icons
+    ("xcvzbnsdosi", None),   # Full extra profile avatars (478 prd.json profiles + Chuu + extras)
+    ("lkjoiulkj", None),     # Illustrated Help / Guide screens (Custom/Popup_Guide, Etapa 3)
+    ("pzoxicubyb", None),    # Notice / What's New artwork (UpdateNoticePopup, Etapa 3)
+    ("tgnbf", (              # Active Lobby banners & Event Mission artwork (25 active files, ~2.1 MB)
+        "1_en.i.bytes", "1_ko.i.bytes", "1_t_bg_en.i.bytes", "1_t_bg_ko.i.bytes", "1_t_en.i.bytes", "1_t_ko.i.bytes",
+        "2_en.i.bytes", "2_ko.i.bytes", "2_t_bg_en.i.bytes", "2_t_bg_ko.i.bytes", "2_t_en.i.bytes", "2_t_ko.i.bytes",
+        "3_en.i.bytes", "3_ko.i.bytes",
+        "yhgr1.i.bytes", "yhgr12.i.bytes", "yhgr24.i.bytes", "yhgr35.i.bytes", "yhgr47.i.bytes",
+        "yhgr56.i.bytes", "yhgr58.i.bytes", "yhgr70.i.bytes", "yhgr81.i.bytes", "yhgr92.i.bytes", "yhgr103.i.bytes",
+    )),
     # Offline Shop active directories (excludes ~224 MB defunct live-service promos in wehgswoi/tyhjnvftyg & trfvgytrf)
     ("wehgswoi/wadceg", None),        # Card Packs (Normal/Premium 5/10/30)
     ("wehgswoi/ewsxvccewfd", None),   # Rhythm Points packs & tab backdrop

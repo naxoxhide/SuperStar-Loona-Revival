@@ -6050,3 +6050,40 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Weekly League Rival Info (`qa_lobby_e3_48_league_userinfo.png`):** `Custom/Popup_League_UserInfo` (`Dalcom 10's INFORMATION`) nativo con avatar, trofeo `BRONZE II`, degradado `8E9EFF`/`C8B6FF`, Status Message `"LOONA Weekly League Rival • Dalcom 10"` y Favorite Card `Hi High / Choerry`.
 * **More → Notice (`qa_lobby_e3_15_notice_slide1.png`, `qa_lobby_e3_16_notice_slide2.png`):** `WHAT'S NEW` con artes nativos `474 × 424` de `pzoxicubyb/` sin distorsión (Slide 1 `SPECIAL OFFER!` + Slide 2 `Guitar Collecting`), textos del Offline Revival y navegación por flechas y 3 puntos indicadores.
 * **More → Help (`qa_lobby_e3_41_guide_popup.png`, `qa_lobby_e3_42_guide_weekly_league.png`):** `Custom/Popup_Guide` (`Help`) con los 17 capítulos de `gde.json` en el acordeón izquierdo y guías ilustradas oficiales `614 × 346` de `lkjoiulkj/` (`0_0_us.i.bytes` Gameplay `HOLD`/`TAP!` y `1_0_us.i.bytes` Weekly League).
+
+---
+
+### ✅ CHECKPOINT 63 — Fixes de `PROFILE SELECT` (756/756), `Settings → Check Timing` (`TouchSync`) y Release Standalone Completo (`887.34 MB`, 8,764 archivos) (2026-12-18)
+
+#### 1. Push Inicial de Checkpoint 62
+* Commit `d297b73e` (`feat(lobby): complete Etapa 3 offline Weekly League, Notice, and Help Guide (checkpoint 62)`) pusheado a `origin/feat/shop` (`c6cd407d..d297b73e`) antes de iniciar los cambios de esta fase.
+
+#### 2. Corrección de `PROFILE SELECT` (756/756 Perfiles Sin Siluetas Grises)
+* **Root Cause:** Los 756 perfiles de `prd.json` se reparten entre `asiudgasg/asodhsg/halwuiefjs/` (278) y `asiudgasg/asodhsg/xcvzbnsdosi/` (478). Anteriormente:
+  1. `ensureOfflineProfileAndBgControl` en [`libscript.js`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/src/main/assets/libscript.js#L24029-L24046) verificaba únicamente `halDir + baseFile`, omitiendo los perfiles de `xcvzbnsdosi/` y generando **51 falsas colisiones de nombre base** (ej. `HyunJin code=1048` → `xcvzbnsdosi/1046.i.bytes` colisionaba con `halwuiefjs/1046.i.bytes`), lo que mostraba siluetas grises con candado.
+  2. `URLsControl.LoadFrom_File_or_Location` (`0x163A880`) solo hacía fast-path local para `weoihxd/` y `halwuiefjs/`, omitiendo `xcvzbnsdosi/`.
+  3. [`tools/deploy/build_standalone_assets.py`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/tools/deploy/build_standalone_assets.py#L46) filtraba `xcvzbnsdosi` a solo 3 archivos (`22001..22003`).
+* **Solución:** Verificación contra la ruta exacta `asiudBase + mapped` (`.i.bytes` / `.i.bytes.png`), adición de `xcvzbnsdosi/` al fast-path offline de `0x163A880`, e inclusión íntegra de los **657** archivos de `xcvzbnsdosi/` en el paquete standalone.
+
+#### 3. Corrección de `Settings → Check Timing` (`TouchSync` / `AutoSync`)
+* **Root Cause (verificado vía desensamblado ARM64 + crash live en `emulator-5554`):**
+  1. **Crash `NullReferenceException` en `0xED71C4` (`IngameLoadingScene.<OnLoading>d__26.MoveNext`):** `GameControl.get_SelectedMusicCode()` (`0xD3EC28`) retorna `short` (`int16`). Al abrir `Check Timing` desde el Lobby sin canción previa seleccionada, `-1` llegaba como `0xFFFF` (`65535`) en `w0`, evadiendo `if (code <= 0)` y haciendo que `MusicControl.GetData(-1)` devolviera `null`.
+  2. **Apertura tardía de `MusicControl` / `GameConfig`:** Garantizada en `IngameLoadingScene.OnOpen` (`0xF79398`) llamando `ensureOfflineMusicCatalogOpened()` y `ensureOfflineGameConfigOpened()`.
+  3. **Parche ciego en `IngameView.GameReady` (`0x14A84E0`):** El opcode `b #0x14a84fc` saltaba la comprobación de `IngameView.IsCustomMode` (`+0x25`), impidiendo que `IngameAutoSync` pausara en `Step1_CheckYourRhythmReady` (`TOUCH TO START`). Se eliminó el parche de opcode y se reemplazó por un guard consciente de `GameControl.PlayMode` (`+0x98`) en `IngameView.GameReady` (`0x14A8344`): `PlayMode === 1 || 3` mantiene `IsCustomMode = 1`; modo canción normal (`0`) fuerza `IsCustomMode = 0`.
+  4. **Fondo local en Check Timing:** Redirección en `rewriteUrlArg` (`libscript.js` L3780) de `music_background_image/ingame_bg_and.png` → `file:///storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/hcxjx/1001.i.bytes` (fondo OT12 `[+ +]`, eliminando `Curl error 7` y el fondo blanco).
+  5. Confirmado que `app/src/main/assets/sync/` ya contiene `sync.a.bytes` y `sync.seq` usados por `OnLoading_6_Bgm` y `OnLoading_7_SeqContext`.
+
+#### 4. Nuevo Release Standalone APK Completo
+* **Empaquetador actualizado ([`tools/deploy/build_standalone_assets.py`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/tools/deploy/build_standalone_assets.py)):** Incluye ahora `xcvzbnsdosi` completo (657), `lkjoiulkj` (35), `pzoxicubyb` (12), los **25** archivos activos de `tgnbf` (2.13 MB), todos los `kswoks` (`bg0..bg8`, incluidos los nuevos `bg6`/`bg7`), cartas Prism de Chuu en `wadceg`, `ehdhxnm`, `sdisgkdc`, `data/` y `player_profile.json` inicial (`1,000` diamantes, `300,000` RP).
+* **Artefacto compilado y firmado (reemplazando el APK anterior del 7 dic):**
+  - Ruta: [`app/build/outputs/apk/standalone/release/app-standalone-release.apk`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/app/build/outputs/apk/standalone/release/app-standalone-release.apk)
+  - Tamaño: **887.34 MB** (`standalone_files.zip`: 740.01 MB, **8,764 archivos activos**, `digest=8ce2485b6e1c57d0`)
+  - Firma: APK Signature Scheme **v2 + v3** verificada con `apksigner verify`
+  - SHA-256: `e0fe0e1283772e8587fbc5de591f356e040f473fdd4b8fc84e99cb7b289c7252`
+* **QA Visual en `emulator-5554` desde Instalación Limpia (`PASS ✅`):**
+  - Extracción automática (`StandaloneSetupActivity`): `Extracted 8764 standalone files (772 MB)` + marcador `.standalone_pack_version = 8ce2485b6e1c57d0`.
+  - `TitleScene` (`qa_standalone_02_title.png`): fondos `kswoks` (9/9) + `title_24.webm`.
+  - `Lobby` (`qa_standalone_03_lobby.png`): `Orbits`, `BRONZE II`, `300,000` RP, `1,000` diamantes, News Banner (`Make you mine` / `Starlight`), Etapas 1–3 hidratadas sin errores (`Daily=5, Weekly=5, Ev1=57, StarPass=1, League #20/20, Notice=3, Help=17`).
+  - `PROFILE SELECT` (`qa_standalone_04_profile_select.png`): `756 disk-backed profiles`, 9/9 HeeJin, 9/9 HyunJin y 9/9 HaSeul con 0 siluetas grises.
+  - `More → Help` (`qa_standalone_05_help.png`) y `More → Notice` (`qa_standalone_06_notice.png`): guías `lkjoiulkj/` y artes `pzoxicubyb/` renderizados nítidamente.
+  - `Settings → Check Timing` (`qa_standalone_07_checktiming.png`): entrada limpia sin crash, fondo OT12 `[+ +]`, pausa en `CHECK YOUR RHYTHM / TOUCH TO START`, notas de calibración activas y retorno limpio al Lobby.

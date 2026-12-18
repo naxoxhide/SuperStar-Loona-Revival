@@ -3777,6 +3777,9 @@ function initIl2Cpp(module) {
                             if (newU.indexOf("https://") === 0) {
                                 newU = newU.replace("https://", "http://");
                             }
+                            if (newU.indexOf("music_background_image/ingame_bg_and.png") !== -1) {
+                                newU = "file:///storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/hcxjx/1001.i.bytes";
+                            }
                             if (newU.indexOf("/api") !== -1 || newU.indexOf("dalcomsoft.net") !== -1 || newU.indexOf("amazonaws.com") !== -1) {
                                 if (newU.indexOf(":8000") === -1) {
                                     newU = newU.replace(/http:\/\/[^\/]*dalcomsoft\.net/g, "http://10.0.2.2:8000");
@@ -23958,9 +23961,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var pbStep = "init";
                     try {
                         pbStep = "read_tables";
-                        var sdisDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/";
-                        var halDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/halwuiefjs/";
-                        var weoDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/weoihxd/";
+                        var asiudBase = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/";
+                        var sdisDir = asiudBase + "sdisgkdc/";
+                        var halDir = asiudBase + "asodhsg/halwuiefjs/";
+                        var weoDir = asiudBase + "asodhsg/weoihxd/";
 
                         var umapRaw = readTextFile(sdisDir + "url_shared_map.json");
                         var umap = umapRaw ? JSON.parse(umapRaw) : {};
@@ -24031,10 +24035,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (!row || !row.profileImage) continue;
                             var mapped = umap[row.profileImage];
                             if (!mapped) continue;
-                            var baseFile = mapped.split("/").pop();
-                            var diskPng = halDir + baseFile + ".png";
-                            var diskRaw = halDir + baseFile;
-                            if (!fileExists(diskPng) && !fileExists(diskRaw)) continue;
+                            var diskRaw = asiudBase + mapped;
+                            var diskPng = diskRaw + ".png";
+                            if (!fileExists(diskRaw) && !fileExists(diskPng)) continue;
 
                             var pCode = parseInt(row.code, 10) || 0;
                             if (pCode <= 0) continue;
@@ -24595,7 +24598,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         try { if (!filePathPtr.isNull()) relPath = readIl2CppString(filePathPtr); } catch (eS) {}
                         // Never mock in-game card textures, song backgrounds (hcxjx), audio, sequences or album covers; let native engine load them from disk!
                         var isIngameAsset = relPath && (relPath.indexOf("wadceg/") !== -1 || relPath.indexOf("hcxjx/") !== -1 || relPath.indexOf("woeiurty/") !== -1 || relPath.indexOf("dslkjfsdalhh/") !== -1 || relPath.indexOf("aweid/") !== -1);
-                        if (!isIngameAsset && relPath && (relPath.indexOf("weoihxd/") !== -1 || relPath.indexOf("halwuiefjs/") !== -1)) {
+                        if (!isIngameAsset && relPath && (relPath.indexOf("weoihxd/") !== -1 || relPath.indexOf("halwuiefjs/") !== -1 || relPath.indexOf("xcvzbnsdosi/") !== -1)) {
                             var resKlass = getClass("Assembly-CSharp", "", "WWWFile/Result") ||
                                            getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "WWWFile/Result") ||
                                            getClass("Assembly-CSharp-firstpass", "", "WWWFile/Result");
@@ -31773,6 +31776,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.attach(baseAddr.add(0xF79398), {
                             onEnter: function () {
                                 log("[⏳ LOADING_SCENE] IngameLoadingScene.OnOpen entered!");
+                                try { ensureOfflineMusicCatalogOpened(); } catch (eMcLoad) {}
+                                try { ensureOfflineGameConfigOpened(); } catch (eCfgLoad) {}
                                 try { syncAllGroupCardThemeLevels(); } catch (eSyncLoad) {}
                             }
                         });
@@ -31815,12 +31820,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             baseAddr.add(0x1EEEFFC).writeByteArray([0xe0, 0x02, 0x00, 0xb4]); // cbz x0, #0x1eef058
                             log("[🛡️ UISPRITE] Patched UISprite.set_sprite null guards (0x1EEEF98, 0x1EEEFFC) with safe exit!");
 
-                            // Patch IngameView.GameReady at 0x14A84E0:
-                            // Original: cbz w8, #0x14a84fc (checks static flag at offset 0x25; if 1, returns and leaves state=2)
-                            // Patched:  b #0x14a84fc (0x07, 0x00, 0x00, 0x14) - ALWAYS transition to GameStart!
-                            Memory.protect(baseAddr.add(0x14A84E0), 4, 'rwx');
-                            baseAddr.add(0x14A84E0).writeByteArray([0x07, 0x00, 0x00, 0x14]);
-                            log("[🎮 INGAME_READY] Patched IngameView.GameReady at 0x14A84E0 (b #GameStart)!");
+                            // IngameView.GameReady (0x14A8344): do NOT blindly patch 0x14A84E0 because AutoSync (PlayMode=1)
+                            // relies on IngameView.IsCustomMode (+0x25) = true so IngameAutoSync can wait for "Touch To Start".
+                            // Mode-aware guard is installed on IngameView.GameReady (0x14A8344) below.
 
                             // Offline fail protection: block only FailDataToServer HTTP call at 0x1499994; let CalcLifeAndFeverState & OnGameOver run natively!
                             Memory.protect(baseAddr.add(0x1499994), 4, 'rwx');
@@ -31896,7 +31898,30 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             onLeave: function () { log("[🎮 INGAME_LIFECYCLE] IngameView.LoadLastSetup finished cleanly!"); }
                         });
                         Interceptor.attach(baseAddr.add(0x14A8344), { // IngameView.GameReady
-                            onEnter: function () { log("[🎮 INGAME_LIFECYCLE] IngameView.GameReady entered!"); }
+                            onEnter: function () {
+                                var playMode = 0;
+                                try {
+                                    var gcCls = readGotMetadata(0x30D3280);
+                                    if (gcCls && !gcCls.isNull()) {
+                                        ensureIl2CppClassInit(gcCls);
+                                        var gcStat = gcCls.add(0xB8).readPointer();
+                                        if (gcStat && !gcStat.isNull()) playMode = gcStat.add(0x98).readS32();
+                                    }
+                                    var ivCls = readGotMetadata(0x30EF7C0);
+                                    if (ivCls && !ivCls.isNull()) {
+                                        ensureIl2CppClassInit(ivCls);
+                                        var ivStat = ivCls.add(0xB8).readPointer();
+                                        if (ivStat && !ivStat.isNull()) {
+                                            if (playMode === 1 || playMode === 3) {
+                                                ivStat.add(0x25).writeU8(1); // AutoSync / Tutorial: pause at Step1 Touch To Start
+                                            } else {
+                                                ivStat.add(0x25).writeU8(0); // Normal song: immediately transition to GameStart
+                                            }
+                                        }
+                                    }
+                                } catch (eGrPm) {}
+                                log("[🎮 INGAME_LIFECYCLE] IngameView.GameReady entered! playMode=" + playMode);
+                            }
                         });
                         Interceptor.attach(baseAddr.add(0x14A8518), { // IngameView.GameStart
                             onEnter: function () { log("[🎮 INGAME_LIFECYCLE] IngameView.GameStart entered!"); }
@@ -31972,7 +31997,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         });
                         Interceptor.attach(baseAddr.add(0xD3EC28), {
                             onLeave: function (retval) {
-                                var code = retval.toInt32();
+                                // get_SelectedMusicCode returns short (int16); -1 arrives as 0xFFFF (65535) in ARM64 w0!
+                                var code = (retval.toInt32() << 16) >> 16;
                                 if (code <= 0) {
                                     retval.replace(ptr(1001));
                                 }
