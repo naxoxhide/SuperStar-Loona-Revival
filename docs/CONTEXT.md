@@ -6239,3 +6239,44 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Power Up Éxito + Fallo + Animaciones:** en carta Grado B (`5` materiales C1), los intentos `1, 3, 4` mostraron `SUCCEED` (`+3/+3`) y los intentos `2, 5` mostraron `FAILED` (overlay diagonal rojo, sin deltas) con avance fluido `Next → OK` y **0 `NullReferenceException`/crashes**.
 * **Upgrade (`C5 → B1`):** `Yves Hi High C5` (`5000011`) + `Yves favOriTe C5` (`100145`, desbloqueada) mostró `Upgrade Material`, `100%`, `2,500 RP`, popup `Upgrade` + `SUCCEED`, transición `C5 → B1` (`score=25, energy=25`), conservó `isLock: true` y descontó exacto (`RP: 312,180 → 307,428`, `730 → 715` cartas, `0` corruptas).
 * **Misiones `card_powerup`:** el nuevo hook en `commitConsumedMaterials` actualizó en vivo `starPass.missions[29] -> status: 1`.
+
+---
+
+### ✅ CHECKPOINT 70 — Imágenes Oficiales de Shop Recommended (1865..1907) y Consistencia Normal/Prism de Cartas de Chuu (2026-12-19)
+
+#### 1. Shop → Recommended (`codes 1865..1907`) sin imágenes
+* **Causa raíz:** `RecommendStoreData` activa los 43 paquetes finales de Recommended (`1865..1884` Group Limited Theme, `1885..1905` Group Normal Theme, `1906..1907` Power Up Package), cuyos 92 archivos de arte oficial (3.56 MB) existen en `app/src/files/asiudgasg/asodhsg/wehgswoi/tyhjnvftyg/`, pero `tools/deploy/build_standalone_assets.py` había excluido toda la carpeta `wehgswoi/tyhjnvftyg` (197 MB históricos).
+* **Fix:** añadido filtro por prefijo `("wehgswoi/tyhjnvftyg", tuple(f"{c}_" for c in range(1865, 1908)))` en `ACTIVE_ASODHSG_DIRS` (`tools/deploy/build_standalone_assets.py`), regenerado `standalone_files.zip` (8,856 archivos, 743.58 MB, digest `1cf3862849d73c15`) y desplegados los 92 archivos `.i.bytes` normalizados en `emulator-5554`.
+
+#### 2. Verificación de Cartas de Chuu (`groupID = 22001`) y Mapeo Normal/Prism (`app/src/main/assets/libscript.js`)
+* **Auditoría de datos oficiales (`cdd.json`, `atd.json`, `tmd.json`, `msd.json`, `wadceg/`):** Chuu existe como grupo solista `22001` (`Chuu Vocal`/`Dance`/`Rhythm`) con 6 cartas del tema Normal `22001` (`22001..22003` Normal `type=0`, `22004..22006` Prism `type=1`, todas con retratos `_l`/`_s` intactos) y canción `22001` (`Chuu_Heart Attack [Verse 1]`).
+* **Verificación por flujo:**
+  - **Card Packs mixtos (Shop) y sobres/regalos (Event/Daily/Weekly Missions, Star Pass, Attendance, Message Box):** **SÍ incluyen a Chuu** (`chuuNormal=3`, `normGroups=22`).
+  - **First Clear de Chuu — `Heart Attack` (`musicCode = 22001`):** **SÍ entrega 100% carta de Chuu** (`firstClearPoolsByGroup[22001].normal = [22001, 22002, 22003]`, grado C nivel 1).
+* **Fix de consistencia Normal/Prism:** `ensureOfflineShopCardPools()` ahora indexa exclusivamente cartas `type === 0` (`normal=200`, `all(incl. LE)=734`) y construye `offlinePrismCardByNormalId` (`prismMapped=734`, mapeo 1:1 exacto incluyendo `22001..22003 -> 22004..22006`), aplicado vía `resolveCardIdForPrism()` en `generateOfflinePackCards`, `generateOfflineRecommendCards` y `generateOfflineRewardCards`.
+
+#### 3. Verificación en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Shop → Recommended:** verificadas visualmente las 3 subpestañas (`Group Limited Theme Package`, `Group Normal Theme Package`, `Power Up Package`) con todas las imágenes de paquetes y fondos compartidos cargando correctamente.
+* **Compra de Card Pack 5 (`5,000 RP`):** log confirmado `[🃏 SHOP POOL] Built card pools: normal=200, all(incl. LE)=734, prismMapped=734, leGroups=20, normGroups=22, chuuNormal=3`, `inventoryCards=720`, `corruptCards=0`, 0 `NullReferenceException` / 0 crashes.
+
+---
+
+### ✅ CHECKPOINT 71 — Eliminación del Popup Fantasma `Try Again (-30002)` en Misiones e Implementación Integral de Artist Packs (2026-12-19)
+
+#### 1. Popup `Try Again (-30002)` detrás de Recompensas de Misiones (`app/src/main/assets/libscript.js`)
+* **Causa raíz:** En la ruta activa de arranque (`libscript.js:1681..1692`), los hooks de `ApiExceptControl.Except` (`0x10EF934`, `0x10F0798`) no estaban protegidos con `keepCb(...)` ni cerraban `LoadingIndicator.Complete()` (`0xB3E230`), y los 9 popups de error de red/descarga de `ViewControl` (incluyendo `OpenNetworkFailedPopup` `0xAC57CC` que muestra `Try Again / -30002`) solo estaban declarados en el bloque legado no alcanzado (`libscript.js:36176`) y omitían `OpenHttpIrreducibleErrorPopup` (`0xAC5F44`).
+* **Fix aplicado:** Blindados con `keepCb(...)` en la ruta activa `ApiExceptControl.Open` (`0x10EF674`), `ApiExceptControl.Except` (`0x10EF934`, `0x10F0798`) y los 9 popups de red/descarga/HTTP de `ViewControl` (`0xAC4DEC`, `0xAA9E58`, `0xAC52C8`, `0xAC5404`, `0xAC5690`, `0xAC57CC`, `0xAC5A5C`, `0xAC5CD4`, `0xAC5F44`), despachando `LoadingIndicator.Complete()` en cada supresión.
+
+#### 2. Implementación Completa de los 11 Artist Packs (`0..10`) (`tools/deploy/build_standalone_assets.py` + `app/src/main/assets/libscript.js`)
+* **33 firmas oficiales de botones UI (`holkjb/`):** agregado `("holkjb", None)` a `ACTIVE_ASODHSG_DIRS` en `tools/deploy/build_standalone_assets.py`, regenerado `standalone_files.zip` (**8,889 archivos, 743.84 MB**, digest `d217bb92887f4228`) y desplegados los 33 `.i.bytes` normalizados (`0..10` × `_rb` Ready, `_mb` Music Select, `_sb` Start) en `emulator-5554`.
+* **Inicialización temprana en Lobby:** agregado `VoiceControl.Open` (`0xCCFAE4`) a `ensureOfflineShopTablesOpened()` e invocado `ensureOfflineShopTablesOpened()` + `refreshLobbyReadyButton()` directamente en `LobbyScene.OnOpen` (`0xB45508`) para que firmas y voces funcionen desde el arranque en frío sin abrir el Shop primero.
+* **Voces nativas y Preview:**
+  - `playLoonaLobbyVoice("preview", idx)` prioriza ahora `dslkjfsdalhh/hidhhz/<idx>_0.a.bytes` (el `voicePreview` oficial `1-01.ogg..11-01.ogg` de `atp.json`) y permanece en silencio fuera de preview cuando `equippedArtistPack === -1`.
+  - Agregado `Interceptor.attach` en `MiniAudioCS.PlayVoice` (`0xD0A16C`) para normalizar rutas (`file://` o relativas `asiudgasg/...`) a rutas locales absolutas y auditar todas las voces disparadas por `VoiceControl.PlayVoice` (`0xCCFE84`).
+
+#### 3. Verificación en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Misiones (Daily / Weekly / Event):** apertura limpia de `Custom/Popup_Mission`, **0** popups `Try Again`, **0** warnings `REQUSET IS NOT OK! ... -30002`, escudos instalados `[🛡️ API EXCEPT] ApiExceptControl + 9 ViewControl network popup shields installed!`.
+* **Artist Pack — JinSoul (`equippedArtistPack = 6`):** verificados visualmente en frío el botón **Ready** con firma (`holkjb/6_rb.i.bytes`), el botón **Start** con firma (`holkjb/6_sb.i.bytes`) y las voces nativas en `logcat` (`6_r0.a.bytes` Ready `id=5`, `6_s0.a.bytes` Start `id=8`, `6_i0.a.bytes` InGame `id=20`).
+* **Artist Pack — Cambio a HeeJin (`equippedArtistPack = 0`):** verificados visualmente en frío el cambio de firma en **Ready** (`holkjb/0_rb.i.bytes`), **Start** (`holkjb/0_sb.i.bytes`) y voz nativa de Shop (`0_h0.a.bytes` `id=9`). Perfil original de usuario restaurado intacto al finalizar QA.

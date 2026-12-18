@@ -53,7 +53,8 @@ ACTIVE_ASODHSG_DIRS = [
         "yhgr1.i.bytes", "yhgr12.i.bytes", "yhgr24.i.bytes", "yhgr35.i.bytes", "yhgr47.i.bytes",
         "yhgr56.i.bytes", "yhgr58.i.bytes", "yhgr70.i.bytes", "yhgr81.i.bytes", "yhgr92.i.bytes", "yhgr103.i.bytes",
     )),
-    # Offline Shop active directories (excludes ~224 MB defunct live-service promos in wehgswoi/tyhjnvftyg & trfvgytrf)
+    # Offline Shop active directories (excludes ~193 MB defunct historical promos in wehgswoi/tyhjnvftyg & trfvgytrf)
+    ("wehgswoi/tyhjnvftyg", tuple(f"{c}_" for c in range(1865, 1908))),  # 43 active final-wave Recommended packages (92 files, ~3.6 MB)
     ("wehgswoi/wadceg", None),        # Card Packs (Normal/Premium 5/10/30)
     ("wehgswoi/ewsxvccewfd", None),   # Rhythm Points packs & tab backdrop
     ("wehgswoi/hnu", None),           # Headphones packs & tab backdrop
@@ -65,6 +66,7 @@ ACTIVE_ASODHSG_DIRS = [
     ("wehgswoi/hufevcz", None),       # Recommended main shop banners
     ("yhntgb", None),                 # Artist Pack shop cards
     ("iuygbcoq", None),               # Artist Pack detail popups
+    ("holkjb", None),                 # Artist Pack signature buttons (Ready, Music Select, Start)
     ("plqaplqdkqpk", None),           # Card Selector R/S/A icons
     ("qywuqhquh", None),              # UI / Shop / Gift icons
     ("iuhfdsxckjcxn", None),          # Special Diamond shop banners

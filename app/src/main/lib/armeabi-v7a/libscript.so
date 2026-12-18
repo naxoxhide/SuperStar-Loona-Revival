@@ -1678,17 +1678,54 @@ function initIl2Cpp(module) {
             }, "void", ["pointer", "pointer"]));
             log("[+] Hooked Platform.<checkAssetBundle>b__0 at: " + checkAssetBundleCallbackHandlerPtr);
 
-            // 1d. ApiExceptControl.Except (0x10EF934 & 0x10F0798) - Suppress network exception popups in offline mode
+            // 1d. ApiExceptControl & ViewControl network/download error popup suppression (active boot path, pinned with keepCb)
             try {
-                Interceptor.replace(baseAddr.add(0x10EF934), new NativeCallback(function (handle) {
+                var completeLoadingSafe = function () {
+                    try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLc) {}
+                };
+                Interceptor.replace(baseAddr.add(0x10EF674), keepCb(new NativeCallback(function (methodInfo) {
+                    log("[🛡️ API EXCEPT] Suppressed ApiExceptControl.Open() in offline mode");
+                }, "void", ["pointer"])));
+                Interceptor.replace(baseAddr.add(0x10EF934), keepCb(new NativeCallback(function (handle, methodInfo) {
+                    completeLoadingSafe();
                     log("[🛡️ API EXCEPT] Suppressed ApiExceptControl.Except(NetworkHandler) in offline mode");
-                }, "void", ["pointer"]));
-                Interceptor.replace(baseAddr.add(0x10F0798), new NativeCallback(function (code, cb) {
+                }, "void", ["pointer", "pointer"])));
+                Interceptor.replace(baseAddr.add(0x10F0798), keepCb(new NativeCallback(function (code, cb, methodInfo) {
+                    completeLoadingSafe();
                     log("[🛡️ API EXCEPT] Suppressed ApiExceptControl.Except(code=" + code + ") in offline mode");
-                }, "void", ["int", "pointer"]));
-                log("[🛡️ API EXCEPT] ApiExceptControl hooks installed successfully!");
+                }, "void", ["int", "pointer", "pointer"])));
+
+                // Suppress all ViewControl network/download/HTTP Try Again popups (incl. -30002 OpenNetworkFailedPopup 0xAC57CC)
+                [0xAC4DEC, 0xAA9E58, 0xAC52C8, 0xAC5404, 0xAC5690].forEach(function (off) {
+                    try {
+                        Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (cb, methodInfo) {
+                            completeLoadingSafe();
+                            log("[🛡️ SUPPRESSED] ViewControl network/download popup 0x" + off.toString(16) + " blocked offline");
+                            return NULL;
+                        }, "pointer", ["pointer", "pointer"])));
+                    } catch (eVp1) {}
+                });
+                [0xAC5CD4, 0xAC5F44].forEach(function (off) {
+                    try {
+                        Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (status, cb, methodInfo) {
+                            completeLoadingSafe();
+                            log("[🛡️ SUPPRESSED] ViewControl HTTP error popup 0x" + off.toString(16) + " blocked offline");
+                            return NULL;
+                        }, "pointer", ["pointer", "pointer", "pointer"])));
+                    } catch (eVp2) {}
+                });
+                [0xAC57CC, 0xAC5A5C].forEach(function (off) {
+                    try {
+                        Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (code, cb, comment, methodInfo) {
+                            completeLoadingSafe();
+                            log("[🛡️ SUPPRESSED] ViewControl network failed popup 0x" + off.toString(16) + " (code=" + code + ") blocked offline");
+                            return NULL;
+                        }, "pointer", ["int", "pointer", "pointer", "pointer"])));
+                    } catch (eVp3) {}
+                });
+                log("[🛡️ API EXCEPT] ApiExceptControl + 9 ViewControl network popup shields installed!");
             } catch (eApiEx) {
-                log("[-] Error hooking ApiExceptControl: " + eApiEx.message);
+                log("[-] Error hooking ApiExceptControl/ViewControl: " + eApiEx.message);
             }
 
             // 2. AssetControl bypass (forzar IsResourceDownloadComplete=true, State=Done=8 y Progress=1.0)
@@ -5390,19 +5427,14 @@ function initIl2Cpp(module) {
                 function playLoonaLobbyVoice(kindOpt, packCodeOpt) {
                     try {
                         var p = loadPlayerProfile();
-                        var packCode = (packCodeOpt !== undefined && packCodeOpt !== null && packCodeOpt >= 0)
-                            ? packCodeOpt
+                        var hasExplicitPack = (packCodeOpt !== undefined && packCodeOpt !== null && packCodeOpt >= 0);
+                        var packCode = hasExplicitPack
+                            ? parseInt(packCodeOpt, 10)
                             : ((p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null && parseInt(p.equippedArtistPack, 10) >= 0)
                                 ? parseInt(p.equippedArtistPack, 10)
                                 : -1);
-                        if (packCode < 0 || packCode > 10) {
-                            // Fallback to wallpaper member (1001..1011 -> 0..10) or rotate 0..10
-                            var repBg = (p && p.repLobbyBgCode) ? parseInt(p.repLobbyBgCode, 10) : 1001;
-                            if (repBg >= 1001 && repBg <= 1011) {
-                                packCode = repBg - 1001;
-                            } else {
-                                packCode = voiceClipCycleIdx % 11;
-                            }
+                        if (isNaN(packCode) || packCode < 0 || packCode > 10) {
+                            return;
                         }
                         var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
                         var relCandidates = [];
@@ -5410,12 +5442,12 @@ function initIl2Cpp(module) {
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_r0.a.bytes");
                             relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
                         } else if (kindOpt === "preview") {
-                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_p0.a.bytes");
-                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_r0.a.bytes");
                         } else if (kindOpt === "attendance") {
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
                         } else {
-                            var suffixes = ["_p0.a.bytes", "_a0.a.bytes", "_o0.a.bytes", "_s0.a.bytes", "_e0.a.bytes"];
+                            var suffixes = ["_r0.a.bytes", "_a0.a.bytes", "_o0.a.bytes", "_s0.a.bytes", "_e0.a.bytes"];
                             var chosenSuf = suffixes[voiceClipCycleIdx % suffixes.length];
                             voiceClipCycleIdx++;
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + chosenSuf);
@@ -5431,7 +5463,7 @@ function initIl2Cpp(module) {
                         if (chosenRel) {
                             var playVoiceFn = new NativeFunction(baseAddr.add(0xD0A16C), "int", ["pointer", "pointer"]);
                             playVoiceFn(createIl2CppString(filesRoot + chosenRel), NULL);
-                            log("[🎤 LOBBY VOICE] Playing LOONA voice clip: " + chosenRel);
+                            log("[🎤 LOBBY VOICE] Playing LOONA voice clip (pack=" + packCode + ", kind=" + (kindOpt || "default") + "): " + chosenRel);
                         }
                     } catch (eLv) {
                         log("[-] [LOBBY VOICE] warn: " + eLv.message);
@@ -26671,6 +26703,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var offlineShopCardPoolAll = null;
                     var offlineShopCardPoolLimitedByGroup = null;
                     var offlineShopCardPoolNormalByGroup = null;
+                    var offlinePrismCardByNormalId = null;
                     var offlineRecommendMetaByCode = {};
 
                     // Balanced offline RP -> Diamonds exchange rates (no arbitrage vs rps.json 10 Dia -> 5,000 RP)
@@ -26938,6 +26971,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 0xF87DDC, // RecommendStoreControl.Open
                                 0xAD32C8, // ArtistPackDataControl.Open (must precede ArtistStoreDataControl.Open!)
                                 0xAD64D8, // ArtistStoreDataControl.Open
+                                0xCCFAE4, // VoiceControl.Open (enables all 18 native Artist Pack voices across scenes!)
                                 0x1001BC0, // MyStoreControl.Open
                                 0x1002358, // MyStoreInfoControl.Open
                                 0xB3F628, // LobbyBgStoreDataControl.Open
@@ -27050,7 +27084,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }
 
                     function ensureOfflineShopCardPools() {
-                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll && offlineShopCardPoolLimitedByGroup && offlineShopCardPoolNormalByGroup) return;
+                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll && offlineShopCardPoolLimitedByGroup && offlineShopCardPoolNormalByGroup && offlinePrismCardByNormalId) return;
                         try {
                             getCardMetadata(1001); // warm cddCache
                             var tmdMap = {};
@@ -27069,18 +27103,30 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var allPool = [];
                             var leByGrp = {};
                             var normByGrp = {};
+                            var prismByNormal = {};
                             var rawCdd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/cdd.json");
                             if (rawCdd) {
                                 if (rawCdd.charCodeAt(0) === 0xFEFF) rawCdd = rawCdd.slice(1);
                                 var cArr = JSON.parse(rawCdd);
+                                var prismBySlot = {};
+                                for (var pi = 0; pi < cArr.length; pi++) {
+                                    var pm = cArr[pi];
+                                    if (!pm || pm.material === 1 || pm.type !== 1) continue;
+                                    if (pm.code >= 30001 && pm.code <= 30099) continue;
+                                    var pKey = (pm.groupID || 0) + "_" + (pm.theme || 0) + "_" + (pm.artistID || 0);
+                                    prismBySlot[pKey] = pm.code;
+                                }
                                 for (var ci = 0; ci < cArr.length; ci++) {
                                     var cm = cArr[ci];
                                     if (!cm || cm.material === 1) continue;
                                     if (cm.code >= 30001 && cm.code <= 30099) continue;
+                                    if (cm.type !== undefined && cm.type !== 0) continue;
                                     var tm = tmdMap[cm.theme];
                                     if (tm && tm.rehearsalTheme) continue;
                                     var isLe = !!(tm && (parseInt(tm.limitedType, 10) || 0) !== 0);
                                     var grpPrefix = Math.floor((parseInt(cm.groupID, 10) || 1001) / 1000);
+                                    var slotKey = (cm.groupID || 0) + "_" + (cm.theme || 0) + "_" + (cm.artistID || 0);
+                                    if (prismBySlot[slotKey]) prismByNormal[cm.code] = prismBySlot[slotKey];
                                     allPool.push(cm.code);
                                     if (isLe) {
                                         if (!leByGrp[grpPrefix]) leByGrp[grpPrefix] = [];
@@ -27098,14 +27144,24 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             offlineShopCardPoolAll = allPool;
                             offlineShopCardPoolLimitedByGroup = leByGrp;
                             offlineShopCardPoolNormalByGroup = normByGrp;
-                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length + ", leGroups=" + Object.keys(leByGrp).length + ", normGroups=" + Object.keys(normByGrp).length);
+                            offlinePrismCardByNormalId = prismByNormal;
+                            var chuuNormCnt = (normByGrp[22] && normByGrp[22].length) ? normByGrp[22].length : 0;
+                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length + ", prismMapped=" + Object.keys(prismByNormal).length + ", leGroups=" + Object.keys(leByGrp).length + ", normGroups=" + Object.keys(normByGrp).length + ", chuuNormal=" + chuuNormCnt);
                         } catch (ePool) {
                             log("[-] [SHOP] ensureOfflineShopCardPools error: " + ePool.message);
                             offlineShopCardPoolNormal = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
                             offlineShopCardPoolAll = offlineShopCardPoolNormal;
                             offlineShopCardPoolLimitedByGroup = {};
                             offlineShopCardPoolNormalByGroup = {};
+                            offlinePrismCardByNormalId = {};
                         }
+                    }
+
+                    function resolveCardIdForPrism(baseCardId, isPrism) {
+                        if (isPrism && offlinePrismCardByNormalId && offlinePrismCardByNormalId[baseCardId]) {
+                            return offlinePrismCardByNormalId[baseCardId];
+                        }
+                        return baseCardId;
                     }
 
                     function generateOfflineRecommendCards(recCode, profile) {
@@ -27163,7 +27219,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                             if (grade >= 3) hasHigh = true;
                             var isPrism = Math.random() < (isLimited ? 0.50 : 0.20);
-                            var cardID = pool[Math.floor(Math.random() * pool.length)];
+                            var cardID = resolveCardIdForPrism(pool[Math.floor(Math.random() * pool.length)], isPrism);
                             var stats = getCardBaseStats(grade, 1, isPrism);
                             cards.push({
                                 objectID: maxObjId + 1 + i,
@@ -27214,7 +27270,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                             var isPrism = Math.random() < (isPremium ? 0.10 : 0.02);
                             var pool = isPremium ? offlineShopCardPoolAll : offlineShopCardPoolNormal;
-                            var cardID = pool[Math.floor(Math.random() * pool.length)];
+                            var cardID = resolveCardIdForPrism(pool[Math.floor(Math.random() * pool.length)], isPrism);
                             var stats = getCardBaseStats(grade, 1, isPrism);
 
                             cards.push({
@@ -27879,9 +27935,39 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }, "void", ["pointer", "pointer", "pointer"])));
 
                         Interceptor.replace(baseAddr.add(0xB76710), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
-                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> playing bundled LOONA Artist Pack voice!");
+                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> playing bundled LOONA Artist Pack preview voice!");
                             playLoonaLobbyVoice("preview", idx);
                         }, "void", ["pointer", "int", "pointer"])));
+
+                        // Normalize local .a.bytes paths for native VoiceControl.PlayVoice -> MiniAudioCS.PlayVoice (0xD0A16C)
+                        try {
+                            Interceptor.attach(baseAddr.add(0xD0A16C), {
+                                onEnter: function (args) {
+                                    this._voicePath = "";
+                                    try {
+                                        var rawPath = readIl2CppString(args[0]) || "";
+                                        if (rawPath) {
+                                            var norm = rawPath.replace(/^file:\/\//i, "");
+                                            var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
+                                            if (norm.indexOf("/") !== 0 && norm.indexOf("asiudgasg/") === 0) {
+                                                norm = filesRoot + norm;
+                                            }
+                                            if (norm !== rawPath && fileExists(norm)) {
+                                                args[0] = createIl2CppString(norm);
+                                            }
+                                            this._voicePath = norm;
+                                        }
+                                    } catch (ePv) {
+                                        log("[-] [VOICE] MiniAudioCS.PlayVoice warn: " + ePv.message);
+                                    }
+                                },
+                                onLeave: function (retval) {
+                                    if (this._voicePath) {
+                                        log("[🎤 VOICE] MiniAudioCS.PlayVoice(" + this._voicePath + ") -> id=" + retval.toInt32());
+                                    }
+                                }
+                            });
+                        } catch (eHookPv) {}
 
                         // 3e. Store.checkDuplicateItem (0xB6E0C4) & StoreControl.BuyRecommend (0xB826F0)
                         //     -> Unblocks Recommended Limited Theme (101), Normal Theme (102), Power Up (103)
@@ -28348,6 +28434,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     : (rawEntry && (parseInt(rawEntry.cardID || rawEntry.code, 10) || 1001)) || 1001;
                                 var grade = loG + Math.floor(Math.random() * (hiG - loG + 1));
                                 var isPrism = (grade >= 2 && Math.random() < 0.15);
+                                cardID = resolveCardIdForPrism(cardID, isPrism);
                                 var stats = getCardBaseStats(grade, 1, isPrism);
                                 cards.push({
                                     objectID: nextId++,
@@ -31036,10 +31123,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 ensureOfflineEtapa2TablesOpened();
                             }
                         });
-                        // Pre-hydrate Etapa 2 cleanly when LobbyScene.OnOpen finishes
+                        // Pre-hydrate Shop/ArtistPack/VoiceControl & Etapa 2 cleanly when LobbyScene.OnOpen finishes
                         Interceptor.attach(baseAddr.add(0xB45508), { // LobbyScene.OnOpen
                             onLeave: function () {
+                                try { ensureOfflineShopTablesOpened(); } catch (eLoSh) {}
                                 try { ensureOfflineEtapa2TablesOpened(); } catch (eLoE2) {}
+                                try { refreshLobbyReadyButton(); } catch (eLoRb) {}
                             }
                         });
 
