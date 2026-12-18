@@ -20409,6 +20409,34 @@ function initIl2Cpp(module) {
                 var testIntensifyMode = "normal"; // "normal", "force_fail", "force_success", "step_demo"
                 var activePopupSession = null;
 
+                function isEligibleMaterialRaw(targetRaw, matRaw, isUpgradeMode) {
+                    try {
+                        if (!targetRaw || targetRaw.isNull() || !matRaw || matRaw.isNull()) return false;
+                        var tObjKey = objIdKey(targetRaw.add(0x10).readS64());
+                        var mObjKey = objIdKey(matRaw.add(0x10).readS64());
+                        if (tObjKey === mObjKey) return false;
+                        if (matRaw.add(0x28).readU8() !== 0) return false; // isEquip
+                        if (matRaw.add(0x29).readU8() !== 0) return false; // isLock
+                        if (isUpgradeMode) {
+                            var tCId = targetRaw.add(0x20).readS32();
+                            var mCId = matRaw.add(0x20).readS32();
+                            if (isPowerUpMaterialCard(mCId)) return false;
+                            var tGr = targetRaw.add(0x24).readS32();
+                            var mGr = matRaw.add(0x24).readS32();
+                            var mLvl = matRaw.add(0x1C).readS16();
+                            if (mGr !== tGr || mLvl < 5) return false;
+                            var tMeta = getCardMetadata(tCId);
+                            var mMeta = getCardMetadata(mCId);
+                            var tArt = tMeta ? tMeta.artistID : 0;
+                            var mArt = mMeta ? mMeta.artistID : 0;
+                            if (tArt !== mArt) return false;
+                        }
+                        return true;
+                    } catch (eElig) {
+                        return false;
+                    }
+                }
+
                 function capturePopupSessionFromScene(targetCardOverride, matListOverride) {
                     try {
                         var sceneThis = activeInventorySceneInstance;
@@ -20454,6 +20482,8 @@ function initIl2Cpp(module) {
                                             level: mRaw.add(0x1C).readS16(),
                                             cardId: mRaw.add(0x20).readS32(),
                                             grade: mRaw.add(0x24).readS32(),
+                                            isEquip: (mRaw.add(0x28).readU8() !== 0),
+                                            isLock: (mRaw.add(0x29).readU8() !== 0),
                                             isPrism: (mRaw.add(0x2A).readU8() !== 0)
                                         };
                                         mats.push(mInfo);
@@ -20486,7 +20516,8 @@ function initIl2Cpp(module) {
                         activePopupSession = {
                             targetInitial: tInit,
                             materials: mats,
-                            steps: steps
+                            steps: steps,
+                            resultTriggered: false
                         };
                         log("[📋 POPUP SNAPSHOT] Captured target(cId=" + tInit.cardId + ", gr=" + tInit.grade + ", lvl=" + tInit.level + ") and " + mats.length + " material cards: " + JSON.stringify(mats.map(function(m) { return { idx: m.index, cId: m.cardId, gr: m.grade, lvl: m.level }; })));
                         return activePopupSession;
@@ -20534,10 +20565,15 @@ function initIl2Cpp(module) {
 
                     var materials = [];
                     var totalCost = 0;
+                    var isUpgradeTarget = (grade < 4 && level >= 5);
                     for (var i = 0; i < matCount; i++) {
                         var itemPtr = matItemsArr.add(0x20 + i * Process.pointerSize).readPointer();
                         if (!itemPtr.isNull()) {
                             var mRaw = itemPtr.add(0x10).readPointer();
+                            if (!isEligibleMaterialRaw(rawObj, mRaw, isUpgradeTarget)) {
+                                log("[🛡️ INTENSIFY GUARD] Rejected ineligible/locked/equipped material at slot #" + i);
+                                continue;
+                            }
                             var mObjId = mRaw.add(0x10).readS64();
                             var mEnergy = mRaw.add(0x18).readS16();
                             var mScore = mRaw.add(0x1A).readS16();
@@ -20558,6 +20594,10 @@ function initIl2Cpp(module) {
                                 energy: mEnergy
                             });
                         }
+                    }
+                    if (materials.length === 0) {
+                        log("[⚠️ INTENSIFY] No eligible material cards remaining after safety validation.");
+                        return false;
                     }
                     log("[⚡ INTENSIFY] Material cards count: " + materials.length);
 
@@ -20591,8 +20631,14 @@ function initIl2Cpp(module) {
                         log("[🌟 GRADE UP] Upgraded card ID=" + cardId + " from Grade " + grade + " Lvl 5 -> Grade " + currentGrade + " Lvl 1! Cost=" + totalCost + " RP");
                         materials = [upMat]; // Consume only the 1 upgrade material card
                     } else {
+                        var executedMaterials = [];
                         for (var mIdx = 0; mIdx < materials.length; mIdx++) {
+                            if (currentLvl >= maxLevel) {
+                                log("[🛡️ MAX CAP] Reached max level (" + currentLvl + "/" + maxLevel + "); preserving " + (materials.length - mIdx) + " remaining material(s) and their RP.");
+                                break;
+                            }
                             var m = materials[mIdx];
+                            executedMaterials.push(m);
                             var stepBeforeStats = getCardBaseStats(currentGrade, currentLvl, isPrism);
                             var stepGradeBefore = currentGrade;
                             var stepLvlBefore = currentLvl;
@@ -20631,6 +20677,7 @@ function initIl2Cpp(module) {
                                 isMaxLevelReached: (currentLvl >= maxLevel)
                             });
                         }
+                        materials = executedMaterials;
                         try {
                             if (typeof globalThis.recordOfflineMissionProgress === "function") {
                                 globalThis.recordOfflineMissionProgress("card_powerup", {
@@ -20959,14 +21006,25 @@ function initIl2Cpp(module) {
                         var priceRate = sceneThis.add(0xB0).readDouble();
                         var price = sceneThis.add(0xB8).readS32();
 
-                        // Guard R50 MAX and insufficient RP cleanly before opening popup
+                        // Guard R50 MAX, ineligible/locked materials, and insufficient RP cleanly before opening popup
                         var tRawPop = (!tCardItem.isNull()) ? tCardItem.add(0x10).readPointer() : NULL;
+                        var popIsUpgrade = false;
                         if (!tRawPop.isNull()) {
                             var pGr = tRawPop.add(0x24).readS32();
                             var pLvl = tRawPop.add(0x1C).readS16();
                             if (pGr === 4 && pLvl >= getMaxCardLevel(4)) {
                                 log("[⚠️ TRY BLOCKED] Target card is already R50 MAX!");
                                 return;
+                            }
+                            popIsUpgrade = (pGr < 4 && pLvl >= 5);
+                            var mArrCheck = matList.add(0x10).readPointer();
+                            for (var mcIdx = 0; mcIdx < matCount; mcIdx++) {
+                                var mcItem = (!mArrCheck.isNull()) ? mArrCheck.add(0x20 + mcIdx * Process.pointerSize).readPointer() : NULL;
+                                var mcRaw = (!mcItem.isNull()) ? mcItem.add(0x10).readPointer() : NULL;
+                                if (!isEligibleMaterialRaw(tRawPop, mcRaw, popIsUpgrade)) {
+                                    log("[🛡️ TRY BLOCKED] Ineligible/locked/equipped material detected at slot #" + mcIdx + "!");
+                                    return;
+                                }
                             }
                         }
                         var profDirect = loadPlayerProfile();
@@ -21265,7 +21323,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         // Refresh SelectView, EquipView (if in STATE.Equip) & Carousel
-                        var curStateLk = sceneThis.add(0x64).readS32();
+                        var curStateLk = sceneThis.add(0x24).readS32();
                         var sceneView = sceneThis.add(0x48).readPointer();
                         if (!sceneView.isNull()) {
                             var selectView = sceneView.add(0x48).readPointer();
@@ -22474,10 +22532,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         var consumedCount = session.materials.length;
                         var consumedIds = {};
+                        var targetGuardKey = (session.targetInitial && session.targetInitial.objId !== undefined) ? objIdKey(session.targetInitial.objId) : "0";
                         for (var k = 0; k < session.materials.length; k++) {
                             var m = session.materials[k];
                             if (m && m.objId !== undefined) {
-                                consumedIds[objIdKey(m.objId)] = true;
+                                var mKey = objIdKey(m.objId);
+                                if (m.isLock || m.isEquip || (targetGuardKey !== "0" && mKey === targetGuardKey)) {
+                                    log("[🛡️ CONSUME GUARD] Refusing to consume protected card objId=" + mKey + " (isLock=" + !!m.isLock + ", isEquip=" + !!m.isEquip + ")");
+                                    continue;
+                                }
+                                consumedIds[mKey] = true;
                             }
                         }
                         log("[🔥 CONSUME MATERIALS] Burning " + consumedCount + " cards: " + JSON.stringify(session.materials.map(function(mat) { return { objId: objIdKey(mat.objId), cId: mat.cardId, gr: mat.grade, lvl: mat.level }; })));
@@ -22533,6 +22597,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 if (profile.inventoryCards && Array.isArray(profile.inventoryCards)) {
                                     var profBefore = profile.inventoryCards.length;
                                     profile.inventoryCards = profile.inventoryCards.filter(function(cj) {
+                                        if (cj.isLock || cj.isEquip) return true;
                                         return !consumedIds[objIdKey(cj.objectID)];
                                     });
                                     if (session.targetInitial && session.finalTargetStats) {
@@ -22581,6 +22646,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             try { ensureCardBookControlData(true); } catch (eCbkUp) {}
                         } catch (eSync) {}
 
+                        // 3c. Record offline mission progress for Power Up attempts/successes (Daily/Weekly/Event/Star Pass)
+                        try {
+                            if (!session.isUpgradeSession && typeof globalThis.recordOfflineMissionProgress === "function") {
+                                var mAttempts = (session.steps && session.steps.length) ? session.steps.length : 0;
+                                var mSuccesses = 0;
+                                for (var msIdx = 0; msIdx < mAttempts; msIdx++) {
+                                    if (session.steps[msIdx] && session.steps[msIdx].isSuccess) mSuccesses++;
+                                }
+                                var mIsRCard = !!(session.finalTargetStats && session.finalTargetStats.grade >= 4);
+                                if (mAttempts > 0) {
+                                    globalThis.recordOfflineMissionProgress("card_powerup", {
+                                        attempts: mAttempts,
+                                        successes: mSuccesses,
+                                        isRCard: mIsRCard
+                                    });
+                                }
+                            }
+                        } catch (eMpCcm) {}
+
                         // 4. Remove consumed cards from native CardMap Dictionary
                         try {
                             var getCardMapFn = new NativeFunction(baseAddr.add(0xF2751C), "pointer", ["pointer"]);
@@ -22617,6 +22701,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             log("[✨ INTENSIFY RESULT] activePopupSession empty, capturing from scene...");
                             capturePopupSessionFromScene(NULL, NULL);
                         }
+                        if (activePopupSession && activePopupSession.resultTriggered) {
+                            log("[🛡️ ON_TRY] Ignored duplicate triggerPopupIntensifyResult while result is already running.");
+                            return;
+                        }
+                        if (activePopupSession) {
+                            activePopupSession.resultTriggered = true;
+                        }
 
                         // 1. Ensure this.result (+0x40) is not null
                         var curResult = pop.add(0x40).readPointer();
@@ -22638,9 +22729,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var maxLevel = getMaxCardLevel(curGrade);
 
                             if (curGrade < 4 && curLevel >= 5) {
-                                // Grade Up / Upgrade (C5->B1, B5->A1, A5->S1, S5->R1): 100% guaranteed, consumes 1 material
+                                // Grade Up / Upgrade (C5->B1, B5->A1, A5->S1, S5->R1): 100% guaranteed, consumes 1 eligible material
                                 isUpgradeSession = true;
                                 var stUp = activePopupSession.steps[0];
+                                var upMatCheck = stUp ? stUp.material : null;
+                                var upTgtMeta = getCardMetadata(tInit.cardId);
+                                var upMatMeta = upMatCheck ? getCardMetadata(upMatCheck.cardId) : null;
+                                var upTgtArt = upTgtMeta ? upTgtMeta.artistID : 0;
+                                var upMatArt = upMatMeta ? upMatMeta.artistID : -1;
+                                if (!upMatCheck || upMatCheck.isLock || upMatCheck.isEquip || isPowerUpMaterialCard(upMatCheck.cardId) || upMatCheck.grade !== curGrade || upMatCheck.level < 5 || upMatArt !== upTgtArt) {
+                                    log("[🛡️ UPGRADE GUARD] Aborted Upgrade with ineligible/locked material!");
+                                    activePopupSession.resultTriggered = false;
+                                    return;
+                                }
                                 var upBeforeStats = getCardBaseStats(curGrade, curLevel, isPrism);
                                 var prevGr = curGrade;
                                 var prevLv = curLevel;
@@ -22675,14 +22776,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 log("[🌟 UPGRADE POPUP] " + tInit.cardId + ": Grade " + prevGr + " Lvl 5 -> Grade " + curGrade + " Lvl 1");
                             } else {
                                 activePopupSession.isUpgradeSession = false;
+                                var executedSteps = [];
+                                var executedMats = [];
                                 for (var s = 0; s < activePopupSession.steps.length; s++) {
+                                    if (curLevel >= maxLevel) {
+                                        log("[🛡️ MAX CAP] Reached max level (" + curLevel + "/" + maxLevel + "); preserving " + (activePopupSession.steps.length - s) + " unused material(s) and their RP.");
+                                        break;
+                                    }
                                     var st = activePopupSession.steps[s];
+                                    if (!st || !st.material || st.material.isLock || st.material.isEquip) {
+                                        log("[🛡️ INTENSIFY GUARD] Skipped locked/equipped material at step #" + s);
+                                        continue;
+                                    }
                                     var stepBeforeLevel = curLevel;
                                     var stepBeforeStats = getCardBaseStats(curGrade, stepBeforeLevel, isPrism);
 
-                                    if (curLevel >= maxLevel) {
-                                        st.isSuccess = false;
-                                    } else if (testIntensifyMode === "force_fail") {
+                                    if (testIntensifyMode === "force_fail") {
                                         st.isSuccess = false;
                                     } else if (testIntensifyMode === "force_success") {
                                         st.isSuccess = true;
@@ -22717,7 +22826,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         energy: stepAfterStats.energy
                                     };
                                     st.isMaxLevelReached = (curLevel >= maxLevel);
+                                    executedSteps.push(st);
+                                    executedMats.push(st.material);
                                     boolArr.push(!!st.isSuccess);
+                                }
+                                activePopupSession.steps = executedSteps;
+                                activePopupSession.materials = executedMats;
+                                if (executedSteps.length === 0) {
+                                    activePopupSession.resultTriggered = false;
+                                    return;
                                 }
                             }
 
@@ -22731,6 +22848,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             // Commit consumption of materials, persist profile and update in-memory lists
                             var committed = commitConsumedMaterials(activePopupSession);
                             if (committed === false) {
+                                activePopupSession.resultTriggered = false;
                                 return;
                             }
                         } else {
@@ -33218,10 +33336,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             if (!clickedCard.isNull()) {
                                                 var curState = curScene.add(0x24).readS32();
                                                 if (curState === 8) {
+                                                    var tCardTap = curScene.add(0x88).readPointer();
+                                                    if (tCardTap.isNull()) tCardTap = curScene.add(0x98).readPointer();
+                                                    var tRawTap = (!tCardTap.isNull()) ? tCardTap.add(0x10).readPointer() : NULL;
+                                                    var tapIsUpgrade = (!tRawTap.isNull() && tRawTap.add(0x24).readS32() < 4 && tRawTap.add(0x1C).readS16() >= 5);
+                                                    var maxSlotsTap = tapIsUpgrade ? 1 : 5;
                                                     var matList = curScene.add(0xA0).readPointer();
                                                     var curCount = (!matList.isNull()) ? matList.add(0x18).readS32() : 0;
-                                                    if (curCount < 5) {
-                                                        var clickedRaw = clickedCard.add(0x10).readPointer();
+                                                    var clickedRaw = clickedCard.add(0x10).readPointer();
+                                                    if (!isEligibleMaterialRaw(tRawTap, clickedRaw, tapIsUpgrade)) {
+                                                        log("[🛡️ TAP_CELL GUARD] Rejected locked/equipped/ineligible material at cell[" + cellArg + "]!");
+                                                    } else if (curCount < maxSlotsTap) {
                                                         if (!clickedRaw.isNull()) {
                                                             var cId = clickedRaw.add(0x20).readS32();
                                                             var ccd = getOrCreateCardControlData(cId);
@@ -33241,7 +33366,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                                         populateMaterialDisplayCardList(curScene);
                                                         log("[📱 TAP_CELL SUCCESS] Registered cell[" + cellArg + "] into pedestal!");
                                                     } else {
-                                                        log("[⚠️ TAP_CELL] Pedestal slots full (5/5)!");
+                                                        log("[⚠️ TAP_CELL] Pedestal slots full (" + curCount + "/" + maxSlotsTap + ")!");
                                                     }
                                                 }
                                             }

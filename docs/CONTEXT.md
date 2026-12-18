@@ -6220,3 +6220,22 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **QA en vivo (`emulator-5554`):**
   - Auto-reparación en boot: `[🃏 PROFILE REPAIR] Auto-repaired 17 inventory card(s) missing cardID!` → `corruptCards: 0`.
   - Canje de Event Mission `code=47` (`Mission 5`, `A Grade Card`): `CardGetPopup` reveló **Go Won — `[&]` PTT (Grado A, `cardID=5010`, `objectID=5000050`)** con retrato completo, emblema, tema, estrellas y marco; `inventoryCards` subió `729 → 730` con `corruptCards: 0`.
+
+---
+
+### ✅ CHECKPOINT 69 — Auditoría, Endurecimiento y QA en Vivo de Power Up, Upgrade (Cambio de Rango) y Candado de Cartas (2026-12-19)
+
+#### 1. Bugs Detectados y Corregidos (`app/src/main/assets/libscript.js`, sincronizado en `arm64-v8a` / `armeabi-v7a`)
+* **Helper unificado `isEligibleMaterialRaw(targetRaw, matRaw, isUpgradeMode)`:** valida en todas las capas (`triggerDirectPopup`, `commitConsumedMaterials`, `handleOfflineIntensify`, `tap_cell`, además del carrusel, `OnCardItem` y `executeRecommend`) que ninguna carta con candado (`isLock`), equipada (`isEquip`), auto-referenciada ni inelegible para Upgrade (mismo artista, mismo grado, nivel ≥ 5, no carta material `30001..30005`) pueda ser seleccionada o consumida.
+* **Corte limpio al alcanzar `maxLevel` a mitad de lote (`triggerPopupIntensifyResult` y `handleOfflineIntensify`):** al alcanzar nivel MAX (ej. `C5` o `R50`), el bucle se detiene de inmediato y recorta `steps`/`materials`, preservando las cartas sobrantes en inventario y sin descontar su RP.
+* **Guard contra doble toque en `CardIntensifyPopup.OnTry` (`resultTriggered`):** impide que un doble toque rápido vuelva a lanzar RNG o desincronice la animación respecto a `player_profile.json`.
+* **Registro de misiones `card_powerup` desde `commitConsumedMaterials`:** ahora las misiones Diarias/Semanales/Evento/Star Pass de Power Up avanzan correctamente al usar el flujo nativo de `CardIntensifyPopup`.
+* **Offset de estado corregido en `executeOfflineLock`:** `sceneThis.add(0x64)` → `sceneThis.add(0x24)` (`InventoryScene.currentState`) para refrescar `EquipView` al alternar el candado desde `STATE.Equip`.
+
+#### 2. Verificación QA en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` contra ambos `libscript.so`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Candado (`isLock`):** bloquear `Yves Hi High C1` (`objectID=5000011`) mostró el ícono 🔒, persistió `isLock: true` y excluyó la carta tanto en Power Up (`730 - 115 = 615` elegibles) como en Upgrade (`0` elegibles al intentar usarla como material para `Yves favOriTe C5`, incluyendo `Recommended Material`).
+* **Power Up + Corte MAX:** `Yves Hi High C1` con 5 materiales C1 llegó a `C5` en el 4.º intento → `[🛡️ MAX CAP]` preservó la 5.ª carta (`100149`) y cobró exactamente `372 RP` (`4 × 93`) en lugar de `465 RP`, mostrando `OK` en el 4.º paso sin desperdicio.
+* **Power Up Éxito + Fallo + Animaciones:** en carta Grado B (`5` materiales C1), los intentos `1, 3, 4` mostraron `SUCCEED` (`+3/+3`) y los intentos `2, 5` mostraron `FAILED` (overlay diagonal rojo, sin deltas) con avance fluido `Next → OK` y **0 `NullReferenceException`/crashes**.
+* **Upgrade (`C5 → B1`):** `Yves Hi High C5` (`5000011`) + `Yves favOriTe C5` (`100145`, desbloqueada) mostró `Upgrade Material`, `100%`, `2,500 RP`, popup `Upgrade` + `SUCCEED`, transición `C5 → B1` (`score=25, energy=25`), conservó `isLock: true` y descontó exacto (`RP: 312,180 → 307,428`, `730 → 715` cartas, `0` corruptas).
+* **Misiones `card_powerup`:** el nuevo hook en `commitConsumedMaterials` actualizó en vivo `starPass.missions[29] -> status: 1`.
