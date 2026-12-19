@@ -6365,7 +6365,7 @@ function initIl2Cpp(module) {
                     { index: 8, name: "Choerry", krName: "최리" },
                     { index: 9, name: "Yves", krName: "이브" },
                     { index: 10, name: "Go Won", krName: "고원" },
-                    { index: 11, name: "Olivia Hye", krName: "올리비아 혜" }
+                    { index: 11, name: "Hyeju", krName: "혜주" }
                 ];
 
                 var downloadPathKlass = NULL;
@@ -7750,7 +7750,7 @@ function initIl2Cpp(module) {
                     1008: "Choerry",
                     1009: "Yves",
                     1010: "Go Won",
-                    1011: "Olivia Hye"
+                    1011: "Hyeju"
                 };
 
                 var themeNamesMap = {
@@ -8833,6 +8833,7 @@ function initIl2Cpp(module) {
                         "Yves": { birthday: "1997.05.24", debut: "2017.11.28", debutAlbum: "Yves" },
                         "Chuu": { birthday: "1999.10.20", debut: "2017.12.28", debutAlbum: "Chuu" },
                         "Go Won": { birthday: "2000.11.19", debut: "2018.01.30", debutAlbum: "Go Won" },
+                        "Hyeju": { birthday: "2001.11.13", debut: "2018.03.30", debutAlbum: "Olivia Hye" },
                         "Olivia Hye": { birthday: "2001.11.13", debut: "2018.03.30", debutAlbum: "Olivia Hye" }
                     };
 
@@ -27405,7 +27406,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         var isLimited = (recCode >= 1865 && recCode <= 1884);
-                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1);
+                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode === 1908) ? 23 : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1));
                         var pool = isLimited
                             ? ((offlineShopCardPoolLimitedByGroup && offlineShopCardPoolLimitedByGroup[grpPrefix] && offlineShopCardPoolLimitedByGroup[grpPrefix].length > 0)
                                 ? offlineShopCardPoolLimitedByGroup[grpPrefix]
