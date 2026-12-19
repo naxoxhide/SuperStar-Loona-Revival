@@ -1462,10 +1462,10 @@
     "localeName": 10011603
   },
   {
-    "nameImageSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/theme/theme_s_olivia_hye.png?v=22083001",
+    "nameImageSmall": "http://d3exy8s96shf22.cloudfront.net/resources/images/theme/theme_s_olivia_hye.png?v=26121906",
     "analyticsData": "Olivia Hye_Olivia Hye",
     "code": 17001,
-    "nameImageLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/theme/theme_l_olivia_hye.png?v=22083001",
+    "nameImageLarge": "http://d3exy8s96shf22.cloudfront.net/resources/images/theme/theme_l_olivia_hye.png?v=26121906",
     "rehearsalTheme": false,
     "cardbookMarkCode": "[904]",
     "effectType": 0,
@@ -1698,5 +1698,22 @@
     "limitedType": 0,
     "themeTypeCode": 0,
     "localeName": 10012201
+  },
+  {
+    "code": 23001,
+    "analyticsData": "beauty&thebeat_love4eva",
+    "localeName": 10012301,
+    "nameImageSmall": "http://d3exy8s96shf22.cloudfront.net/resources/yyxy/theme_s_love4eva.png?v=26121905",
+    "nameImageLarge": "http://d3exy8s96shf22.cloudfront.net/resources/yyxy/theme_l_love4eva.png?v=26121904",
+    "nameImageZoom": null,
+    "limitedType": 0,
+    "themeTypeCode": 0,
+    "themePercentage": 20,
+    "selectRate": 1.0,
+    "orderIndex": 0,
+    "rehearsalTheme": false,
+    "cardbookMarkCode": "[904]",
+    "effectType": 0,
+    "specialType": null
   }
 ]

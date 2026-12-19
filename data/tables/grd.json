@@ -14,7 +14,7 @@
     "orderIndex": 0,
     "displayEndAt": null,
     "localeName": 10000001,
-    "secondOrderIndex": 15,
+    "secondOrderIndex": 17,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_double_plus.png?v=22083001"
   },
   {
@@ -176,7 +176,7 @@
     "orderIndex": 1,
     "displayEndAt": null,
     "localeName": 10000002,
-    "secondOrderIndex": 16,
+    "secondOrderIndex": 18,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_xx.png?v=22083001"
   },
   {
@@ -302,7 +302,7 @@
     "orderIndex": 2,
     "displayEndAt": null,
     "localeName": 10000003,
-    "secondOrderIndex": 17,
+    "secondOrderIndex": 19,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_hash.png?v=22083001"
   },
   {
@@ -446,7 +446,7 @@
     "orderIndex": 3,
     "displayEndAt": null,
     "localeName": 10000004,
-    "secondOrderIndex": 18,
+    "secondOrderIndex": 20,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_12.png?v=22083001"
   },
   {
@@ -662,7 +662,7 @@
     "orderIndex": 4,
     "displayEndAt": null,
     "localeName": 10000005,
-    "secondOrderIndex": 19,
+    "secondOrderIndex": 21,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_and.png?v=22083001"
   },
   {
@@ -842,7 +842,7 @@
     "orderIndex": 5,
     "displayEndAt": null,
     "localeName": 10000006,
-    "secondOrderIndex": 20,
+    "secondOrderIndex": 22,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_flip_that.png?v=22083001"
   },
   {
@@ -1130,7 +1130,7 @@
     "orderIndex": 10,
     "displayEndAt": null,
     "localeName": 10000011,
-    "secondOrderIndex": 4,
+    "secondOrderIndex": 5,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_vivi.png?v=22083001"
   },
   {
@@ -1166,7 +1166,7 @@
     "orderIndex": 11,
     "displayEndAt": null,
     "localeName": 10000012,
-    "secondOrderIndex": 5,
+    "secondOrderIndex": 7,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_kim_lip.png?v=22083001"
   },
   {
@@ -1202,7 +1202,7 @@
     "orderIndex": 12,
     "displayEndAt": null,
     "localeName": 10000013,
-    "secondOrderIndex": 6,
+    "secondOrderIndex": 8,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_jinsoul.png?v=22083001"
   },
   {
@@ -1238,7 +1238,7 @@
     "orderIndex": 13,
     "displayEndAt": null,
     "localeName": 10000014,
-    "secondOrderIndex": 7,
+    "secondOrderIndex": 9,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_choerry.png?v=22083001"
   },
   {
@@ -1274,7 +1274,7 @@
     "orderIndex": 14,
     "displayEndAt": null,
     "localeName": 10000015,
-    "secondOrderIndex": 8,
+    "secondOrderIndex": 12,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_yves.png?v=22083001"
   },
   {
@@ -1307,10 +1307,10 @@
     "emblemBuiltInResId": null,
     "equipableSlot": 3,
     "cardLocaleName": 10070116,
-    "orderIndex": 15,
+    "orderIndex": 16,
     "displayEndAt": null,
     "localeName": 10000016,
-    "secondOrderIndex": 9,
+    "secondOrderIndex": 14,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_gowon.png?v=22083001"
   },
   {
@@ -1343,11 +1343,11 @@
     "emblemBuiltInResId": null,
     "equipableSlot": 3,
     "cardLocaleName": 10070117,
-    "orderIndex": 16,
+    "orderIndex": 17,
     "displayEndAt": null,
     "localeName": 10000017,
-    "secondOrderIndex": 10,
-    "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_olivia_hye.png?v=22083001"
+    "secondOrderIndex": 15,
+    "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_olivia_hye.png?v=26121906"
   },
   {
     "profileGroupName": 10060140,
@@ -1365,7 +1365,7 @@
     "displayEndAt": 1700110800000,
     "localeName": 10000041,
     "secondOrderIndex": 78,
-    "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_olivia_hye.png?v=22083001"
+    "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_olivia_hye.png?v=26121906"
   },
   {
     "profileGroupName": 10060118,
@@ -1379,10 +1379,10 @@
     "emblemBuiltInResId": null,
     "equipableSlot": 4,
     "cardLocaleName": 10070118,
-    "orderIndex": 17,
+    "orderIndex": 18,
     "displayEndAt": null,
     "localeName": 10000018,
-    "secondOrderIndex": 11,
+    "secondOrderIndex": 4,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_love_live.png?v=22083001"
   },
   {
@@ -1433,10 +1433,10 @@
     "emblemBuiltInResId": null,
     "equipableSlot": 4,
     "cardLocaleName": 10070119,
-    "orderIndex": 18,
+    "orderIndex": 19,
     "displayEndAt": null,
     "localeName": 10000019,
-    "secondOrderIndex": 12,
+    "secondOrderIndex": 6,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_love_evil.png?v=22083001"
   },
   {
@@ -1487,10 +1487,10 @@
     "emblemBuiltInResId": null,
     "equipableSlot": 3,
     "cardLocaleName": 10070120,
-    "orderIndex": 19,
+    "orderIndex": 20,
     "displayEndAt": null,
     "localeName": 10000020,
-    "secondOrderIndex": 13,
+    "secondOrderIndex": 10,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_mix_match.png?v=22083001"
   },
   {
@@ -1523,10 +1523,10 @@
     "emblemBuiltInResId": null,
     "equipableSlot": 3,
     "cardLocaleName": 10070121,
-    "orderIndex": 20,
+    "orderIndex": 21,
     "displayEndAt": null,
     "localeName": 10000021,
-    "secondOrderIndex": 14,
+    "secondOrderIndex": 11,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_max_match.png?v=22083001"
   },
   {
@@ -1546,5 +1546,41 @@
     "localeName": 10000033,
     "secondOrderIndex": 50,
     "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_max_match.png?v=22083001"
+  },
+  {
+    "profileGroupName": 10060143,
+    "analyticsData": "Chuu",
+    "bestCardbookImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/card_book/cardbook_mybg_chuu.png?v=22083001",
+    "groupType": 0,
+    "code": 22001,
+    "integrateCode": null,
+    "displayStartAt": null,
+    "emblemIndex": null,
+    "emblemBuiltInResId": null,
+    "equipableSlot": 3,
+    "cardLocaleName": 10070143,
+    "orderIndex": 15,
+    "displayEndAt": null,
+    "localeName": 10000145,
+    "secondOrderIndex": 13,
+    "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/images/emblem/emblem_chuu.png?v=22083001"
+  },
+  {
+    "code": 23001,
+    "analyticsData": "beauty&thebeat",
+    "groupType": 1,
+    "equipableSlot": 4,
+    "localeName": 10000044,
+    "profileGroupName": 10060144,
+    "cardLocaleName": 10070144,
+    "integrateCode": null,
+    "emblemIndex": null,
+    "emblemBuiltInResId": null,
+    "emblemImage": "http://d3exy8s96shf22.cloudfront.net/resources/yyxy/emblem_beauty_the_beat.png?v=26121901",
+    "bestCardbookImage": "http://d3exy8s96shf22.cloudfront.net/resources/yyxy/cardbook_mybg_beauty_the_beat.png?v=26121901",
+    "orderIndex": 22,
+    "secondOrderIndex": 16,
+    "displayStartAt": null,
+    "displayEndAt": null
   }
 ]

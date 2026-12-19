@@ -30,3 +30,11 @@ Este repositorio contiene el proyecto de Revival de la serie de videojuegos Supe
      * [Senior UI/UX Dev](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.agents/agents/senior-ui-ux-dev.md) (`senior-ui-ux-dev`): Pipeline visual de texturas, canvas y OT11.
      * [Senior QA Tester](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.agents/agents/qa-tester.md) (`qa-tester`): Validación ADB, logcat y control de calidad (Quality Gate).
    * Ninguna entrega se considera finalizada sin el visto bueno (*Sign-off*) del `qa-tester`.
+
+7. **Uso Obligatorio de la Skill Ponytail (`.devin/skills/ponytail*`):**
+   * En cada ejecución de código (implementación, bugfix o refactorización en `libscript.js`, Java o `tools/`), aplicar obligatoriamente la disciplina de [Ponytail](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail/SKILL.md) (nivel `full` por defecto): leer todos los callers y el flujo real antes de editar, reutilizar helpers existentes del proyecto, entregar el cambio mínimo completo sin sobreingeniería y nunca omitir validaciones ni guardas contra pérdida de datos (`player_profile.json`) o crashes IL2CPP.
+   * Comandos operativos de Ponytail disponibles en el proyecto:
+     * `/ponytail [lite | full | ultra | off]` — activa/ajusta la intensidad durante la sesión.
+     * `/ponytail-review [uncommitted | staged | branch]` — obligatorio antes de commits/PRs grandes para detectar bugs, callers rotos fuera del diff y código duplicado.
+     * `/ponytail-audit` — auditoría rankeada por prioridad de subsistemas (`libscript.js`, `tools/`).
+     * `/ponytail-debt` — inventario de atajos marcados con `// shortcut: <límite>, <cuándo actualizar>` o `# shortcut:`.

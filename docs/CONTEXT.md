@@ -6125,3 +6125,267 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Compilación y Firma Verificadas (`PASS ✅`):**
   - `app-dev-debug.apk` (**161 MB**, `SHA-256: 7fc079f21ad00da86afe4997b322e96f45e8fa95807a0912f256ebd8fc7a5811`): compilado con `:app:assembleDevDebug`, firma v2 verificada con `apksigner verify`, instalado en `emulator-5554` y verificado sin override externo (`/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/libscript.js` eliminado).
   - `app-standalone-release.apk` (**887 MB**, `standalone_files.zip`: 740.01 MB, **8,764 archivos activos**, `digest=8ce2485b6e1c57d0`, `SHA-256: 6558b1134cf8c1cd6b2e4ff2b2dc74e7a0ad230cff8dbcae47aa2559e8eb9a99`): empaquetado con `tools/deploy/build_standalone_assets.py`, compilado con `:app:assembleStandaloneRelease` y verificado con `apksigner verify` (APK Signature Scheme v2).
+
+---
+
+### ✅ CHECKPOINT 65 — Rama `feat/attendance_challenges`, Integración Obligatoria de Ponytail y Pipeline CI/CD en GitHub Actions (2026-12-18)
+
+#### 1. Sincronización Git y Cambio a `feat/attendance_challenges`
+* `feat/shop` fue mergeada a `main` (`25aa39ce`, PR #2) y eliminada en remoto.
+* Validación local vs remoto (`git fetch --prune origin` + `git diff --stat HEAD origin/main` = 0 diferencias) y cambio limpio a `feat/attendance_challenges` rastreando `origin/feat/attendance_challenges`.
+
+#### 2. Integración de Ponytail (`DietrichGebert/ponytail`) — Uso Obligatorio en Cada Ejecución de Código
+* Skills instaladas en `.devin/skills/` y referenciadas como regla obligatoria #7 en [`.agents/AGENTS.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.agents/AGENTS.md):
+  - [`.devin/skills/ponytail/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail/SKILL.md) — **Regla principal (`/ponytail full` por defecto):** antes de escribir código, leer el flujo completo y todos los callers; aplicar el cambio mínimo completo reutilizando helpers ya presentes en `libscript.js` (ej. `getMsdSongCatalog`, `createProvideListForRp`, `savePlayerProfile`, `syncAccountOwnedCards`), sin sobreingeniería y sin sacrificar validaciones, guardas de `player_profile.json` ni escudos IL2CPP.
+  - [`.devin/skills/ponytail-review/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail-review/SKILL.md) — **`/ponytail-review [uncommitted|staged|branch]`:** revisión obligatoria previa a commits/PRs sustanciales para detectar bugs de borde, callers rotos fuera del diff, riesgo de pérdida de datos y código muerto/duplicado.
+  - [`.devin/skills/ponytail-audit/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail-audit/SKILL.md) — **`/ponytail-audit`:** auditoría rankeada por prioridad de subsistemas completos (`libscript.js`, `tools/`).
+  - [`.devin/skills/ponytail-debt/SKILL.md`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.devin/skills/ponytail-debt/SKILL.md) — **`/ponytail-debt`:** inventario automático de deuda técnica documentada con comentarios `// shortcut: <límite>, <disparador>` o `# shortcut:`.
+
+#### 3. GitHub Actions CI/CD (`.github/workflows/`)
+* **[`.github/workflows/ci.yml`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.github/workflows/ci.yml)** (en cada `push` a `main` / `feat/**` y `pull_request` hacia `main`):
+  - **Job `integrity-checks`:**
+    1. `node --check app/src/main/assets/libscript.js`.
+    2. Sincronía byte-a-byte entre `app/src/main/assets/libscript.js` y `app/src/main/lib/{arm64-v8a,armeabi-v7a}/libscript.so`.
+    3. Validación JSON de `player_profile.json`, `libfrida-gadget.config.so` (`arm64-v8a` / `armeabi-v7a`) y catálogos JSON (`app/src/files/asiudgasg/sdisgkdc/*.json`, `data/**/*.json`).
+    4. `python3 -m py_compile` sobre todos los scripts `tools/**/*.py`.
+    5. Guard de higiene/seguridad (bloquea `*.keystore`, `*.jks`, `local.properties` rastreados).
+  - **Job `build-dev-debug`:** JDK 17 + Android SDK + Gradle 8.7 (`gradle/actions/setup-gradle@v4`) + generación de `~/.android/debug.keystore` efímero con `keytool` + `:app:assembleDevDebug` + `apksigner verify` + artefacto `app-dev-debug.apk`.
+* **[`.github/workflows/release-standalone.yml`](file:///Users/ignaciorojas/Documents/repos/sslo_apk/.github/workflows/release-standalone.yml)** (`workflow_dispatch` y tags `v*`):
+  - Corre `integrity-checks`, genera `standalone_files.zip` con `python3 tools/deploy/build_standalone_assets.py`, compila `:app:assembleStandaloneRelease`, verifica firma con `apksigner verify`, calcula SHA-256 y publica `app-standalone-release.apk` como artefacto (y como release asset si se dispara desde un tag `v*`).
+
+---
+
+### ✅ CHECKPOINT 66 — Misiones Diarias/Semanales/Eventos, Star Pass (`Tier Point` + Premium Pass Gratis), Play Time Real y Fechas KST Dinámicas en Special Attendance (2026-12-18)
+
+#### 1. Misiones Diarias, Semanales y de Eventos (`app/src/main/assets/libscript.js`)
+* **Condiciones reales:** `Daily code=2` restringida a la canción/grupo del día (`dailyMusicCode`/`dailyGroupCode`), `Event 1` (`eventCode=1`) y `Event 2` (`eventCode=2`) actualizados con sus condiciones reales de canciones, estrellas, grupos, compras (`card_buy`) y power-ups (`card_powerup`).
+* **Mapeo de recompensas:** `mapIconCodeToReward` extendido a todos los códigos oficiales de monedas, auriculares, grados de carta y packs.
+* **Meta-misiones y re-hidratación en caliente:** `recomputeEventMetaMissions` + re-hidratación inmediata de `MissionControl`, `EventMissionControl` y `StarPassControl` dentro de `ensureOfflineEtapa2TablesOpened()` cuando las tablas ya están abiertas (evitando progreso obsoleto en pantalla tras jugar o comprar sobres sin reiniciar).
+* **Fix de refresco visual en `EventMissionAssist` (`syncActiveEventMissionAssistList`):** al re-hidratar `EventMissionControl` (`0xC98DE8`), se actualiza `EventMissionAssist.Instance.missionListAll` (`+0x20`) con `EventMissionControl.GetDisplayList(eventCode)` (`0xE2EBE8`), asegurando que al cerrar `Custom/Popup_Reward` o `Custom/Popup_Card_Get` la fila recién canjeada pase de inmediato a **gris con `✓`** (bloqueando re-canjes) y se refresquen meta-misiones y badges `N`. También se completó `mapIconCodeToReward` con los íconos `226`/`227`/`232`/`233` de `emd.json`.
+
+#### 2. Star Pass — Barra `Tier Point` y Desbloqueo Gratuito de Premium Pass
+* **Barra `Tier Point`:** `recomputeStarPassTierFromExp(sp)` recalcula tier/XP desde `fpr.json` y `refreshActiveStarPassPopup()` refresca la barra y los badges en vivo tras reclamar misiones o comprar tiers.
+* **Fix detectado en QA (`toNativeStarPassStatusSingle`):** reemplazado el parseo erróneo de objeto JSON `{...}` con `JArray.Parse` (`0x1BD5BCC`, que lanzaba `Newtonsoft.Json.JsonReaderException` en `Command.StarPass.buyTier`) reutilizando el elemento `[0]` de `toNativeStarPassStatusList(profile)` — restaurando la animación nativa **`Tier Up!`**.
+* **Premium Pass Purchase gratis:** `StoreControl.BuyStarPassIAP` (`0xB83F78`) y `StarPassControl.buyStarPass_IAP` (`0xD194AC`) interceptados 100% offline para desbloquear gratis `starPass.premium = true` (persistido en `player_profile.json`), habilitando todas las recompensas de `ppr.json` (incluyendo cartas `'Pale Blue Dot'` Normal/Prism y Tier 60) y `Receive All` sin Google Play Billing.
+
+#### 3. Play Time Event (`Hours played today`) y Fechas KST Dinámicas (`Special Attendance Gift!`)
+* **Play Time Event:** neutralizados los valores obsoletos de `CumulTimePref` (`0x113FC10`/`0x113FD90`/`0x113FE94`); `tickOfflinePlaytime()` acumula segundos reales del día KST actual en todas las escenas activas (`globalSceneId >= 3`) con sincronización continua a `PlaytimeAttendanceControl` (`0x113F008`) y reset automático a medianoche KST.
+* **Fechas dinámicas KST:** `getKstMonthWindowUtcMs()` + reemplazo acotado en `LocaleControl` para que `Special Attendance Gift!`, `Star Pass` y `LOONA Music Play Challenge` muestren el mes KST vigente (p. ej. `Dec 1 (Tue) ~ Dec 31 (Thu) KST`) en vez de fechas obsoletas de octubre de `lcd.json`.
+
+#### 4. Verificación (`PASS ✅`)
+* `node --check app/src/main/assets/libscript.js` y `cmp -s` contra `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so` → **PASS**.
+* `:app:assembleDevDebug` + `apksigner verify` → **PASS**.
+* **QA en vivo en `emulator-5554`:**
+  - **Special Attendance Gift!:** `Event Period Dec 1 (Tue) ~ Dec 31 (Thu) KST` + countdown `13:01:41:21`.
+  - **Play Time Event:** `cumulativeSec` avanzó exacto `7593s → 7655s` en `62s` (`127 : 38` en `Hours played today`).
+  - **Daily / Weekly / Event Missions:** `card_buy` actualizó `daily[4]`, `weekly[13]` y `sp[23]`; canje de Daily `code=4` (`Daily Mission Clear 1/4 → 2/4`), Weekly `code=13` (`Weekly Mission Clear 0/4 → 1/4`) y Event `code=1` (`+2,500 RP`, `status=2`) verificados visualmente y en `player_profile.json`.
+  - **Star Pass:** `Premium Pass Purchase` desbloqueó gratis (`Pass Purchased!`), reclamo individual de `HeeJin 'Pale Blue Dot' A Grade Card`, `Purchase Tier` (`Tier 5 → 6` con animación nativa `Tier Up!`), `Receive All` (`9` recompensas Free + Premium, `+13,000 RP` + cartas, 0 duplicados tras reinicio frío) y reclamo de Pass Mission `code=23` (`+50 XP` → barra **`Tier Point 50 / 70`** rellena en vivo).
+  - **Nota menor de `/ponytail-review`:** al reclamar una Pass Mission (`Command.StarPass.getMissionReward`), el juego muestra brevemente un popup `NOTICE` (`"The event period has already ended."`) antes de aplicar correctamente `+50 XP` y actualizar la barra `Tier Point 50 / 70`; queda identificado para pulir si se desea eliminar ese diálogo.
+
+---
+
+### ✅ CHECKPOINT 67 — Estabilización de Arranque en Frío y Transición Title → Lobby (2026-12-19)
+
+#### 1. Causas Raíz Confirmadas (`logcat -b crash` + Desensamblado ARM64 `libil2cpp.so`)
+* **`SIGSEGV` en `0x9F8A3C` (`fault addr 0x8`, `PID 3869`):** en `LivenessState::TraverseObjects` (`Resources.UnloadUnusedAssets`), el escudo de Array Liveness (`0x9F8A18 → 0xF28940`) validaba `obj` y `klass`, pero saltaba a `0x9F8A20` sin comprobar `klass->typeHierarchy` (`[x11, #0xc8]`). Cuando `typeHierarchy == NULL` y `typeHierarchyDepth == 2`, `0x9F8A3C` leía `[0x0 + 2*8 - 8] = [0x8]`.
+* **`SIGSEGV` en `0x9F8AE0` (`fault addr 0x7391d6a078`, `PID 3743`):** `LivenessState::TraverseGCDescriptor` (`0x9F8AA4`) recorría hasta 61 palabras (`0x1E8` bytes) según los bits de `klass->gc_desc` sin acotar contra `klass->instance_size` (`[x8, #0xF8]`, verificado en `il2cpp_class_instance_size` `0x9EDBE0`). Un `gc_desc` corrupto (`0x51`, bit 6 → offset `+0x1C8`) desbordaba hacia una página no mapeada del heap.
+* **Falta de flush de I-Cache ARM64 y carrera en arranque:** los parches `.text` usaban `Memory.protect + writeByteArray/writeU32` sin `Memory.patchCode`, y `Shield 6`/`Shield 7` (`0x9F89A4`, `0x9EA96C`) se instalaban tarde (línea 17,190 de `installCSharpHooks`). Además `installCSharpHooks` podía correr en paralelo entre `il2cpp_init.onLeave` (`UnityMain`) y `pollInterval` (100 ms), y el bloque heredado de `/sdcard/msd.bin` adjuntaba el hilo JS y lanzaba `FileNotFoundException` en cada boot.
+* **Buffers efímeros `Memory.alloc(0x40)` (`PID 3052`, `fault addr 0x7349202c313d7c` = `"|=1, Is"`):** 13 call sites de hidratación (Playtime, Misiones, Event Missions, Star Pass) pasaban `Memory.alloc(0x40)` sin pinning global como `this` a callbacks IL2CPP.
+
+#### 2. Fixes Aplicados (`app/src/main/assets/libscript.js`, sincronizado en `arm64-v8a` / `armeabi-v7a`)
+* **`installNativeStabilityShields(baseAddr)` temprano con `Memory.patchCode`:** centraliza los 6 escudos nativos ARM64 (`Boehm GC`, `Liveness Check`, `Array Liveness`, `TypeHierarchy`, `TraverseObject`, `Class::Init`) ejecutados al instante en `tryInitAll()` (~2 ms tras detectar `libil2cpp.so`) con invalidación atómica de I-Cache.
+* **Nuevo trampolín `0x9F8A34 → 0xD62100`:** valida `klass->typeHierarchy` (`!= NULL`, alineado a 8 bytes, rango canónico `[0x10, 0x80)` tras limpiar tag Scudo) antes de leer `[x11 + x12*8 - 8]`, saltando a `0x9F8A70` si es inválido.
+* **Nuevo trampolín `0x9F8AC8 → 0xD62140`:** lee `klass->instance_size` (`[x8, #0xF8]`), descarta tamaños inválidos (`< 0x10` o `> 0x10000`) y enmascara `x21` (`gc_desc`) a los bits `< instance_size` (`lsr`/`lsl` con `64 - (instance_size >> 3)`) antes del bucle.
+* **Arranque limpio y buffers persistentes:** lock `hooksInstalling` en `installCSharpHooks()`, guard `libc.so!access("/sdcard/msd.bin", 0) === 0`, helper persistente `getSafeDisplayClassDummy()` en los 13 call sites de hidratación y validación canónica de punteros en `EnhancedScroller.GetCellView` (`0x125C3F4`) y `Object.Instantiate` (`0x10BE470`).
+
+#### 3. Verificación (`PASS ✅`)
+* `node --check`, sincronía byte-a-byte (`cmp -s`) en `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Prueba de estrés en vivo (`emulator-5554`):** **10/10 ciclos consecutivos** de arranque en frío + *Touch to Start* → Lobby completados con **0 crashes** en `logcat -b crash`, PID intacto en 10/10, los 6 escudos instalados en 2 ms al arrancar y Lobby completamente hidratado (`Daily=5, Weekly=5, Ev1=57, IsEvent=1, IsStarPassOpen=1`, screenshot validada).
+
+---
+
+### ✅ CHECKPOINT 68 — Fix de Retratos de Cartas en Canje de Event Missions y Recompensas Offline (2026-12-19)
+
+#### 1. Causa Raíz Confirmada
+* **`generateOfflineRewardCards()` (`app/src/main/assets/libscript.js`):** `ensureOfflineShopCardPools()` devuelve arrays de enteros (`[1001, 1002, ...]`), pero `generateOfflineRewardCards` leía `meta.code` (siempre `undefined`) y usaba campos no canónicos (`code`, `locked`, `prism`, `equipped`) en vez del esquema oficial `Card` (`objectID`, `cardID`, `grade`, `level`, `energy`, `score`, `isEquip`, `isLock`, `isPrism`). Al abrir `CardGetPopup`, `card.cardID` llegaba como `0` (`wadceg/0_l.i.bytes` inexistente) y la carta se dibujaba sin retrato.
+* **Inconsistencias conectadas:** `buildSpecificCardRewardEntry()` leía `stats.scoreBonus`/`stats.hp` (`undefined`, ya que `getCardBaseStats()` devuelve `{ energy, score }`), y `grantOfflinePaymentCategory()` omitía `provideEntry.cards = cards` al construir entradas para `toNativeRecentProvideList()`.
+
+#### 2. Fixes Aplicados (`app/src/main/assets/libscript.js`, sincronizado en `arm64-v8a` / `armeabi-v7a`)
+* **`generateOfflineRewardCards()`:** toma `cardID` directamente del pool de enteros, calcula `getCardBaseStats(grade, 1, isPrism)` y emite el objeto `Card` canónico idéntico al Shop.
+* **`buildSpecificCardRewardEntry()` y `grantOfflinePaymentCategory()`:** alineados al esquema oficial (`energy`, `score`, `isEquip`, `isLock`, `isPrism`) y añadido `provideEntry.cards = cards`.
+* **Auto-reparación en `ensureProfileUserFields()`:** detecta y repara automáticamente cartas ya guardadas sin `cardID` válido en `player_profile.json` sin pérdida de inventario.
+
+#### 3. Verificación (`PASS ✅`)
+* `node --check`, `cmp -s` contra ambos `libscript.so`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **QA en vivo (`emulator-5554`):**
+  - Auto-reparación en boot: `[🃏 PROFILE REPAIR] Auto-repaired 17 inventory card(s) missing cardID!` → `corruptCards: 0`.
+  - Canje de Event Mission `code=47` (`Mission 5`, `A Grade Card`): `CardGetPopup` reveló **Go Won — `[&]` PTT (Grado A, `cardID=5010`, `objectID=5000050`)** con retrato completo, emblema, tema, estrellas y marco; `inventoryCards` subió `729 → 730` con `corruptCards: 0`.
+
+---
+
+### ✅ CHECKPOINT 69 — Auditoría, Endurecimiento y QA en Vivo de Power Up, Upgrade (Cambio de Rango) y Candado de Cartas (2026-12-19)
+
+#### 1. Bugs Detectados y Corregidos (`app/src/main/assets/libscript.js`, sincronizado en `arm64-v8a` / `armeabi-v7a`)
+* **Helper unificado `isEligibleMaterialRaw(targetRaw, matRaw, isUpgradeMode)`:** valida en todas las capas (`triggerDirectPopup`, `commitConsumedMaterials`, `handleOfflineIntensify`, `tap_cell`, además del carrusel, `OnCardItem` y `executeRecommend`) que ninguna carta con candado (`isLock`), equipada (`isEquip`), auto-referenciada ni inelegible para Upgrade (mismo artista, mismo grado, nivel ≥ 5, no carta material `30001..30005`) pueda ser seleccionada o consumida.
+* **Corte limpio al alcanzar `maxLevel` a mitad de lote (`triggerPopupIntensifyResult` y `handleOfflineIntensify`):** al alcanzar nivel MAX (ej. `C5` o `R50`), el bucle se detiene de inmediato y recorta `steps`/`materials`, preservando las cartas sobrantes en inventario y sin descontar su RP.
+* **Guard contra doble toque en `CardIntensifyPopup.OnTry` (`resultTriggered`):** impide que un doble toque rápido vuelva a lanzar RNG o desincronice la animación respecto a `player_profile.json`.
+* **Registro de misiones `card_powerup` desde `commitConsumedMaterials`:** ahora las misiones Diarias/Semanales/Evento/Star Pass de Power Up avanzan correctamente al usar el flujo nativo de `CardIntensifyPopup`.
+* **Offset de estado corregido en `executeOfflineLock`:** `sceneThis.add(0x64)` → `sceneThis.add(0x24)` (`InventoryScene.currentState`) para refrescar `EquipView` al alternar el candado desde `STATE.Equip`.
+
+#### 2. Verificación QA en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` contra ambos `libscript.so`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Candado (`isLock`):** bloquear `Yves Hi High C1` (`objectID=5000011`) mostró el ícono 🔒, persistió `isLock: true` y excluyó la carta tanto en Power Up (`730 - 115 = 615` elegibles) como en Upgrade (`0` elegibles al intentar usarla como material para `Yves favOriTe C5`, incluyendo `Recommended Material`).
+* **Power Up + Corte MAX:** `Yves Hi High C1` con 5 materiales C1 llegó a `C5` en el 4.º intento → `[🛡️ MAX CAP]` preservó la 5.ª carta (`100149`) y cobró exactamente `372 RP` (`4 × 93`) en lugar de `465 RP`, mostrando `OK` en el 4.º paso sin desperdicio.
+* **Power Up Éxito + Fallo + Animaciones:** en carta Grado B (`5` materiales C1), los intentos `1, 3, 4` mostraron `SUCCEED` (`+3/+3`) y los intentos `2, 5` mostraron `FAILED` (overlay diagonal rojo, sin deltas) con avance fluido `Next → OK` y **0 `NullReferenceException`/crashes**.
+* **Upgrade (`C5 → B1`):** `Yves Hi High C5` (`5000011`) + `Yves favOriTe C5` (`100145`, desbloqueada) mostró `Upgrade Material`, `100%`, `2,500 RP`, popup `Upgrade` + `SUCCEED`, transición `C5 → B1` (`score=25, energy=25`), conservó `isLock: true` y descontó exacto (`RP: 312,180 → 307,428`, `730 → 715` cartas, `0` corruptas).
+* **Misiones `card_powerup`:** el nuevo hook en `commitConsumedMaterials` actualizó en vivo `starPass.missions[29] -> status: 1`.
+
+---
+
+### ✅ CHECKPOINT 70 — Imágenes Oficiales de Shop Recommended (1865..1907) y Consistencia Normal/Prism de Cartas de Chuu (2026-12-19)
+
+#### 1. Shop → Recommended (`codes 1865..1907`) sin imágenes
+* **Causa raíz:** `RecommendStoreData` activa los 43 paquetes finales de Recommended (`1865..1884` Group Limited Theme, `1885..1905` Group Normal Theme, `1906..1907` Power Up Package), cuyos 92 archivos de arte oficial (3.56 MB) existen en `app/src/files/asiudgasg/asodhsg/wehgswoi/tyhjnvftyg/`, pero `tools/deploy/build_standalone_assets.py` había excluido toda la carpeta `wehgswoi/tyhjnvftyg` (197 MB históricos).
+* **Fix:** añadido filtro por prefijo `("wehgswoi/tyhjnvftyg", tuple(f"{c}_" for c in range(1865, 1908)))` en `ACTIVE_ASODHSG_DIRS` (`tools/deploy/build_standalone_assets.py`), regenerado `standalone_files.zip` (8,856 archivos, 743.58 MB, digest `1cf3862849d73c15`) y desplegados los 92 archivos `.i.bytes` normalizados en `emulator-5554`.
+
+#### 2. Verificación de Cartas de Chuu (`groupID = 22001`) y Mapeo Normal/Prism (`app/src/main/assets/libscript.js`)
+* **Auditoría de datos oficiales (`cdd.json`, `atd.json`, `tmd.json`, `msd.json`, `wadceg/`):** Chuu existe como grupo solista `22001` (`Chuu Vocal`/`Dance`/`Rhythm`) con 6 cartas del tema Normal `22001` (`22001..22003` Normal `type=0`, `22004..22006` Prism `type=1`, todas con retratos `_l`/`_s` intactos) y canción `22001` (`Chuu_Heart Attack [Verse 1]`).
+* **Verificación por flujo:**
+  - **Card Packs mixtos (Shop) y sobres/regalos (Event/Daily/Weekly Missions, Star Pass, Attendance, Message Box):** **SÍ incluyen a Chuu** (`chuuNormal=3`, `normGroups=22`).
+  - **First Clear de Chuu — `Heart Attack` (`musicCode = 22001`):** **SÍ entrega 100% carta de Chuu** (`firstClearPoolsByGroup[22001].normal = [22001, 22002, 22003]`, grado C nivel 1).
+* **Fix de consistencia Normal/Prism:** `ensureOfflineShopCardPools()` ahora indexa exclusivamente cartas `type === 0` (`normal=200`, `all(incl. LE)=734`) y construye `offlinePrismCardByNormalId` (`prismMapped=734`, mapeo 1:1 exacto incluyendo `22001..22003 -> 22004..22006`), aplicado vía `resolveCardIdForPrism()` en `generateOfflinePackCards`, `generateOfflineRecommendCards` y `generateOfflineRewardCards`.
+
+#### 3. Verificación en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Shop → Recommended:** verificadas visualmente las 3 subpestañas (`Group Limited Theme Package`, `Group Normal Theme Package`, `Power Up Package`) con todas las imágenes de paquetes y fondos compartidos cargando correctamente.
+* **Compra de Card Pack 5 (`5,000 RP`):** log confirmado `[🃏 SHOP POOL] Built card pools: normal=200, all(incl. LE)=734, prismMapped=734, leGroups=20, normGroups=22, chuuNormal=3`, `inventoryCards=720`, `corruptCards=0`, 0 `NullReferenceException` / 0 crashes.
+
+---
+
+### ✅ CHECKPOINT 71 — Eliminación del Popup Fantasma `Try Again (-30002)` en Misiones e Implementación Integral de Artist Packs (2026-12-19)
+
+#### 1. Popup `Try Again (-30002)` detrás de Recompensas de Misiones (`app/src/main/assets/libscript.js`)
+* **Causa raíz:** En la ruta activa de arranque (`libscript.js:1681..1692`), los hooks de `ApiExceptControl.Except` (`0x10EF934`, `0x10F0798`) no estaban protegidos con `keepCb(...)` ni cerraban `LoadingIndicator.Complete()` (`0xB3E230`), y los 9 popups de error de red/descarga de `ViewControl` (incluyendo `OpenNetworkFailedPopup` `0xAC57CC` que muestra `Try Again / -30002`) solo estaban declarados en el bloque legado no alcanzado (`libscript.js:36176`) y omitían `OpenHttpIrreducibleErrorPopup` (`0xAC5F44`).
+* **Fix aplicado:** Blindados con `keepCb(...)` en la ruta activa `ApiExceptControl.Open` (`0x10EF674`), `ApiExceptControl.Except` (`0x10EF934`, `0x10F0798`) y los 9 popups de red/descarga/HTTP de `ViewControl` (`0xAC4DEC`, `0xAA9E58`, `0xAC52C8`, `0xAC5404`, `0xAC5690`, `0xAC57CC`, `0xAC5A5C`, `0xAC5CD4`, `0xAC5F44`), despachando `LoadingIndicator.Complete()` en cada supresión.
+
+#### 2. Implementación Completa de los 11 Artist Packs (`0..10`) (`tools/deploy/build_standalone_assets.py` + `app/src/main/assets/libscript.js`)
+* **33 firmas oficiales de botones UI (`holkjb/`):** agregado `("holkjb", None)` a `ACTIVE_ASODHSG_DIRS` en `tools/deploy/build_standalone_assets.py`, regenerado `standalone_files.zip` (**8,889 archivos, 743.84 MB**, digest `d217bb92887f4228`) y desplegados los 33 `.i.bytes` normalizados (`0..10` × `_rb` Ready, `_mb` Music Select, `_sb` Start) en `emulator-5554`.
+* **Inicialización temprana en Lobby:** agregado `VoiceControl.Open` (`0xCCFAE4`) a `ensureOfflineShopTablesOpened()` e invocado `ensureOfflineShopTablesOpened()` + `refreshLobbyReadyButton()` directamente en `LobbyScene.OnOpen` (`0xB45508`) para que firmas y voces funcionen desde el arranque en frío sin abrir el Shop primero.
+* **Voces nativas y Preview:**
+  - `playLoonaLobbyVoice("preview", idx)` prioriza ahora `dslkjfsdalhh/hidhhz/<idx>_0.a.bytes` (el `voicePreview` oficial `1-01.ogg..11-01.ogg` de `atp.json`) y permanece en silencio fuera de preview cuando `equippedArtistPack === -1`.
+  - Agregado `Interceptor.attach` en `MiniAudioCS.PlayVoice` (`0xD0A16C`) para normalizar rutas (`file://` o relativas `asiudgasg/...`) a rutas locales absolutas y auditar todas las voces disparadas por `VoiceControl.PlayVoice` (`0xCCFE84`).
+
+#### 3. Verificación en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `:app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Misiones (Daily / Weekly / Event):** apertura limpia de `Custom/Popup_Mission`, **0** popups `Try Again`, **0** warnings `REQUSET IS NOT OK! ... -30002`, escudos instalados `[🛡️ API EXCEPT] ApiExceptControl + 9 ViewControl network popup shields installed!`.
+* **Artist Pack — JinSoul (`equippedArtistPack = 6`):** verificados visualmente en frío el botón **Ready** con firma (`holkjb/6_rb.i.bytes`), el botón **Start** con firma (`holkjb/6_sb.i.bytes`) y las voces nativas en `logcat` (`6_r0.a.bytes` Ready `id=5`, `6_s0.a.bytes` Start `id=8`, `6_i0.a.bytes` InGame `id=20`).
+* **Artist Pack — Cambio a HeeJin (`equippedArtistPack = 0`):** verificados visualmente en frío el cambio de firma en **Ready** (`holkjb/0_rb.i.bytes`), **Start** (`holkjb/0_sb.i.bytes`) y voz nativa de Shop (`0_h0.a.bytes` `id=9`). Perfil original de usuario restaurado intacto al finalizar QA.
+
+---
+
+### ✅ CHECKPOINT 72 — Auditoría de Servicios Dalcomsoft en Segundo Plano y Optimización de Lag entre Escenas (2026-12-19)
+
+#### 1. Eliminación de Cuellos de Botella de Syscalls, Disco y Polling (`app/src/main/assets/libscript.js`)
+* **Trampas Frida globales retiradas (`libc.so!open`, `libc.so!openat`, doble `libandroid.so!AAssetManager_open`):** eliminados 4 hooks de depuración obsoletos que interceptaban cada apertura de archivo en todo el proceso durante las cargas de escena (conservando intacto el escudo `libc.so!{unlink,remove,unlinkat}` sobre `asiudgasg/`).
+* **Perfil en memoria `O(1)` y reducción de I/O:** `checkProfileResetTrigger()` ahora se ejecuta una sola vez al arrancar (`profileResetChecked`) en lugar de llamar a `libc!access("reset_profile.txt")` en los 159 call sites de `loadPlayerProfile()`; `savePlayerProfile()` escribe `FALLBACK_PATH` únicamente si falla `PROFILE_PATH`.
+* **Limpieza de `UnityMain` y polling:** silenciado el spam síncrono en `Object.Instantiate` (`0x10BE470`) y `EnhancedScroller.GetCellView` (`0x125C3F4`) (conservando el prefab-rescue guard), eliminado el polling duplicado `System.IO.File.Exists("scene_cmd.txt")` cada 30 frames dentro de `SceneControl.Update`, silenciado `SCENE MONITOR`/`IL2CPP LOCK` por segundo (loguea solo al cambiar de `sceneId`), relajados los intervalos de `scene_cmd.txt` (`100ms → 300ms`) y del FastMutex watchdog (`100ms → 250ms`), y detenido limpiamente `pollInterval` (`CS POLL`) tras inicializar o superar 150 ticks (eliminando el bucle infinito `#5800+`).
+
+#### 2. Cortacircuitos Offline Dalcomsoft y Parcheo Completo de SDKs (`app/src/main/assets/libscript.js`)
+* **Cortacircuitos offline `Client`:** reemplazados `Client.request` (`0xC4BB78`), `Client.requestFront` (`0xC4BCF8`) y `Client.requestRetry` (`0xC4BDD0`) con `keepCb(...)` para completar al instante (`0 ms`) cualquier RPC de Dalcom no enganchado sin abrir sockets ni colgar coroutines; retiradas las redirecciones obsoletas a `10.0.2.2:8000` en `Client.endpoint`, `libc.so!getaddrinfo` y `libc.so!connect`.
+* **Telemetría, Firebase, Tracking y Facebook desactivados con `Memory.patchCode` (flush I-Cache ARM64) + `keepCb(...)`:** añadidos `TrackingBusinessControl.{SendProvideList,SendProvideList_EarnAds,SendDiamond,SendRhythmPoint}` (`0x14DFFC0`, `0x14E0270`, `0x14E0A88`, `0x14E0C9C`), `TrackingControl.{TrackPurchase,TrackEvent(x3),StartSession,EndSession,SetTargetingData}` (`0x14E3C1C`, `0x14E3CB8`, `0x14E3CBC`, `0x14E026C`, `0x14E4EC0`, `0x14E4E64`, `0x14E4F1C`), `FirebaseControl.{InitializeFirebase,RequestFCMToken,CheckAppOpenByNotification,SendAppOpenToServer,SubscribeTopic,UnSubscribeTopic,SetUserID}` (`0xD328C0..0xD340B8`) y `FacebookControl.Init` (`0xD2D7D0`); eliminados 4 doble-parcheos (`0x14E32A4`, `0x14E36C4`, `0xD45BAC`, `0xD45408`); añadidos callbacks `keepCb(...)` para `FirebaseControl.Initialize` (`0xD325A8`), `TrackingControl.{Request,Show}PlacementContent` (`0x14E43A4`, `0x14E44E4`), `KeyVault`, `NetworkControl`, `AdPopcorn` y `Scene.Update` (`0xD5330C`).
+
+#### 3. Resultados Comparativos Antes vs Después (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS** (diff neto en `libscript.js`: **+152 / -318 líneas**).
+* **Tiempos de transición (Antes → Después):**
+  - `Lobby → CardBook`: **543 ms → 260 ms (-52%)**
+  - `Lobby → SelectMusic (Ready)`: **333 ms → 253 ms (-24%)**
+  - `SelectMusic → Lobby`: **timeout/crash (15,000 ms) → 50 ms**
+  - **Circuito completo de 6 escenas:** **28,713 ms → 19,229 ms (-33%)**, PID intacto (`16983` / `17652`).
+* **Auditoría de Red, Spam y Estabilidad (sesión completa `Cold Boot → Title → Lobby → Inventory → CardBook → Lobby → Shop → Lobby → SelectMusic`):**
+  - `OFFLINE RPC` fugados: **0** | `DNS/PORT REDIRECT (10.0.2.2:8000)`: **0** | `REQUSET IS NOT OK / -30002`: **0**
+  - `INSTANTIATE` spam: **74 → 0** | `SCROLLER GetCellView` spam: **44 → 0** | `CS POLL` infinito: **detenido tras boot** | `IL2CPP LOCK` spam: **0**
+  - `NullReferenceException`: **0** | `SIGSEGV / SIGABRT`: **0** | Artist Pack firmas & voces: **PASS**.
+
+---
+
+### ✅ CHECKPOINT 73 — Bloqueo Multi-Idioma de Live Theme + Flujo de Nuevo Usuario + Pop-up de Bienvenida Revival y Sobre de Bienvenida (2026-12-19)
+
+#### 1. Respaldo del Perfil Actual (fuera de Git)
+* Respaldo local guardado en `backups/player_profile_backup_20261219.json` y añadido `backups/` a `.gitignore`.
+
+#### 2. Live Theme — Pop-up "En construcción / siguiente release" (9 Idiomas + Bloqueo Total) (`app/src/main/assets/libscript.js`)
+* Agregados diccionario multi-idioma `LIVE_THEME_WIP_I18N` (los 9 idiomas oficiales: `koKR`, `enUS`, `esES`, `ptPT`, `idID`, `zhCN`, `zhTW`, `jpJP`, `thTH`), `getCurrentOfflineLangCode()` y `triggerLiveThemeWipPopup(tag)` (reproduce `btn_touch` en `0xD0A3B4` y abre `openOfflineNoticePopup`).
+* Bloqueados con `keepCb(...)` los **7 puntos de entrada** a Live Theme impidiendo entrar a `LiveThemeBookScene`: `SelectMyCollectionPopup.OnLiveThemeBook` (`0x104E4C8`), `MyLobbyAssist.OnLiveThemeBook` (`0xB0988C`), `MyLobbyAssist.OnLiveThemeCard` (`0xB09150`), `MyLobbyAssist.OnLiveThemeChange` (`0xB0C51C`), `LobbyMyLobbyView.OnLiveThemeCard` (`0xB43F40`), `CardBookView.OnLiveBook` (`0x11D2DF8`) y `CardBookScene.OnLiveBook` (`0x11D45F4`).
+
+#### 3. Flujo de Nuevo Usuario + Pop-up Revival (`300,000 RP` y `2,000 Diamantes`) + Sobre de Bienvenida Nativo (`app/src/main/assets/libscript.js`)
+* **Modelo de perfil retrocompatible:** `createDefaultProfile()` inicializa nuevos perfiles con `tutorialStep: 0`, `inGameTutorialDone: false`, `welcomeBonusClaimed: false`, `welcomePackClaimed: false`, `rhythmPoint: 0`, `diamond: 0`, `inventoryCards: []`; `ensureProfileUserFields()` marca perfiles existentes sin `tutorialStep` como `tutorialStep: -1` para no repetir tutorial ni bonos.
+* **Hooks de tutorial offline:** conectados `TutorialControl.{get_IsCompleted,get_Step,set_Step,get_InGameTutorialDone,set_InGameTutorialDone}`, `KeyVault.get_InGameTutorialInfo` (síntesis local para música `1001` Hi High), `Command.User.tutorialStepComplete` (`0xD3B998`) y `TutorialAssist.OpenAccountConfirmPopup` (`0x14E54F0`), con guarda contra `set_Step(-1)` prematuro mientras el flujo de nuevo usuario está pendiente.
+* **Pop-up de Bienvenida Revival (`REVIVAL_WELCOME_I18N`, 9 idiomas) antes del Sobre de Bienvenida:** `grantRevivalWelcomeBonusAndShowPopup(onOkFn)` acredita una sola vez **`+300,000 RP`** y **`+2,000 Diamantes`**, refresca `UserControl.Me` y `TopView` de inmediato, y al pulsar **OK** dispara `deliverOfflineWelcomePack()` (diferido 350 ms en el hilo principal de Unity) que genera **5 cartas reales**, las persiste en `inventoryCards`, las registra en `InventoryControl` y `CardBookControl` y abre el **Sobre de Bienvenida nativo animado (`Custom/Popup_Card_Get`)** usando `createMockLargeCardParamsRef` (puenteado al scope exterior para evitar `ReferenceError`).
+
+#### 4. Verificación en Vivo (`emulator-5554`, `PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a`/`armeabi-v7a`, `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **Flujo completo de Usuario Nuevo (perfil limpio):**
+  - `CreateUserAssist` (`NICKNAME` → `Orbit`) → `TitleScene` (`TOUCH TO START`) → `LobbyScene` → **Pop-up `"SuperStar LOONA Revival"`** (`+300,000 RP` y `+2,000 Diamantes` visibles al instante en `TopView`) → al pulsar **OK** abre **`Welcome Card Pack`** nativo (`Touch to Open`) → al tocar revela las 5 cartas con retrato, marco, emblema y nombre completos (ej. **HyunJin — `[12:00]` Fall Again Grado A**).
+  - Perfil final: `rhythmPoint: 300000`, `diamond: 2000`, `tutorialStep: -1`, `welcomeBonusClaimed: true`, `welcomePackClaimed: true`, `cardCount: 5`, `corruptCards: 0`, CardBook `ALL CARDS COLLECTION: P 5 / 200`.
+* **Reinicio en frío (Pass 2):** **0** repeticiones del pop-up Revival ni del sobre de bienvenida; balances (`300,000 RP`, `2,000 Diamantes`) y `5` cartas intactas; PID vivo sin crashes.
+* **Live Theme WIP (Inglés `enUS` + Español `esES`):** clic en `Live Book` desde `CardBookScene` bloqueado limpiamente con pop-up localizado (`"Live Theme is currently under construction and will be available in the next release."` / `"Live Theme está en construcción y saldrá en la siguiente release."`), permaneciendo en la escena actual sin cargar `LiveThemeBookScene`.
+
+---
+
+### ✅ CHECKPOINT 74 — Integración Completa de LOONA yyxy (`beauty&thebeat`, Grupo `23001`, 4 Integrantes) + Fix de Emblemas en `PROFILE SELECT` / `SelectMusic` (2026-12-19)
+
+#### 1. Texturas, Cartas, EmptyCards, Profile Pictures y Portada Oficial
+* **Cartas reordenadas (`wadceg/23001..23008_{l,s}.i.bytes.png`):** reordenadas desde `22007..220014` al orden oficial LOONA (**Normal `type=0`:** `23001` Yves, `23002` Chuu, `23003` Go Won, `23004` Olivia Hye; **Prism `type=1`:** `23005` Yves, `23006` Chuu, `23007` Go Won, `23008` Olivia Hye) y eliminados los archivos mal numerados `22007..220014`.
+* **4 EmptyCards (`sdhgauwehdnu/23001..23004_{l,s}.i.bytes.png`, `226×318` / `85×120` RGBA):** generadas al estilo oficial (retrato desaturado/oscurecido con bordes redondeados, emblema `aweoijs/23001` arriba-izquierda y nombre de miembro abajo-derecha, incluyendo recorte limpio de `vhydigygvd/23002.i.bytes.png` para Chuu).
+* **4 Profile Pictures (`halwuiefjs/23001..23004.i.bytes.png`, `122×122` RGBA circular):** recortadas desde las 4 fotos oficiales (Yves, Chuu, Go Won, Olivia Hye) y registradas en `prd.json` (`total=760`).
+* **Emblema, Logos de Tema, Best CardBook, Fondos Ingame y Portada Oficial:**
+  - Logos de tema `agewfcbxhaa/23001_{s,l}.i.bytes.png` (`149×22`, `233×45` RGBA) adaptados desde `aweoijs/23001`.
+  - Best CardBook `foewghkc/23001.i.bytes.png` (`480×264`) e Ingame backgrounds `hcxjx/{23001,23002}.i.bytes.png` (`1024×1024`) desde `foewghkc/22002`.
+  - Portada oficial del álbum `beauty&thebeat` (`256×256` RGB) integrada como `woeiurty/23001.i.bytes.png` y `woeiurty/23002.i.bytes.png` (eliminando las portadas temporales).
+
+#### 2. Audio, Beatmaps y Tablas JSON (`app/src/files/asiudgasg/`)
+* **Canciones desplegadas desde `app/src/files/unused/`:**
+  - **`23001` — `love4eva (Feat. Grimes) [Verse 1]`:** audio completo + preview (`dslkjfsdalhh/23001.a.bytes`, `asdlkasdqoweirypqwier/23001.a.bytes`) y beatmaps `aweid/23001_{4,7,13}.seq` (**306 / 438 / 858 notas**).
+  - **`23002` — `one way [Verse 1]`:** audio completo + preview (`dslkjfsdalhh/23002.a.bytes`, `asdlkasdqoweirypqwier/23002.a.bytes`) y beatmaps `aweid/23002_{4,7,13}.seq` (**145 / 261 / 437 notas**).
+* **Tablas actualizadas:** `grd.json` (grupo `23001`, `equipableSlot=4`, `orderIndex=22`), `atd.json` (4 miembros `23001..23004`), `tmd.json` (tema Normal `23001`), `cdd.json` (8 cartas `23001..23008`), `msd.json` (2 canciones `23001..23002`, `cardRotation=2.0`, `artistCode="[23001,23002,23003,23004]"`), `prd.json` (4 perfiles `23001..23004`), `lcd.json`, `url_shared_map.json`, `url_version.json` y regeneración de `app/src/main/assets/data/card_metadata_map.json` (**1,481 cartas, 101 temas, 23 grupos, 118 artistas**).
+
+#### 3. Fix en `libscript.js` (Grupo `23001` + Bug de Emblema `[+ +] LOONA` en `PROFILE SELECT` y `SelectMusic`)
+* Registrado grupo `23001` en `PLAYABLE_GROUP_CODES`, `cardbookBgMap`, `cardbookEmblemMap`, `cardbookThemeLogoMap` y `getBaseGroupCode`.
+* **Root cause fix en `InventoryControl.GroupItem` (`0xB56E40`, `0xB56E7C`, `0xB56EB8`):** los getters leían `thisPtr.add(0x50)` (`ThemeCode`, que vale `0` sin tema equipado) en vez de leer `thisPtr.add(0x10)` (`GroupControl.Data`) → `0x10` (`GroupData`) → `0x10` (`code`), lo que causaba que todos los grupos mostraran `[+ +] LOONA` en **`PROFILE SELECT`** y en el carrusel izquierdo de **`SelectMusicScene`**. Reemplazado por `getGroupCodeFromGroupItem(thisPtr)` con callbacks blindados con `keepCb(...)`.
+
+#### 4. Empaquetado y QA Visual Completo en `emulator-5554` (`PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`, `standalone_files.zip` (**8,937 archivos, 751.32 MB**, digest `69f7d9a5e3ddd4a6`), `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **QA visual verificado con capturas en vivo:**
+  - **CardBook (Página 3 + Detalle + Best CardBook):** 23 grupos, `beauty&thebeat` visible con emblema, Normal/Prism (`Yves R1`, `Chuu A Prism`) y las 4 EmptyCards limpias.
+  - **Inventory (`23 / 23`):** mazo de 4 slots (`Yves`, `Chuu`, `Go Won`, `Olivia Hye`) con `Group Theme: RAVE Lv 1 Beauty & The Beat`.
+  - **`PROFILE SELECT` (`ChangeGroupPopup` + `ChangeProfileNewPopup`):** todos los 23 grupos muestran ahora su emblema y nombre reales (sin `[+ +] LOONA`), y al entrar a **`beauty&thebeat`** aparecen los **4 avatares circulares nuevos** (`Yves 1997.05.24`, `Chuu 1999.10.20`, `Go Won 2000.11.19`, `Olivia Hye 2001.11.13`).
+  - **`SelectMusicScene`:** carrusel izquierdo con emblemas reales (`Max & Match`, `Chuu`, `Beauty & The Beat`) y ambas canciones (**`love4eva (Feat. Grimes)`** y **`one way`**) con la **portada oficial del disco `beauty&thebeat`**.
+  - **`IngameScene` (`love4eva` Easy):** fondo `1024×1024` con las 4 integrantes visible y nítido detrás de la pista, HUD de 4 cartas en rotación, BGM `23001.a.bytes` cargado por MiniAudio y notas de `23001_4.seq` cayendo sin errores ni crashes.
+* **Fix EmptyCards en barra inferior de `SelectMusicScene` (`ViewControl.GetSmallCardViewData` `0xABEB30` y `GetLargeCardViewData` `0xABE5FC`):**
+  - Agregado `allocCardSmallViewParams()` directo (`il2cpp_object_new` + `0xE49E98`) eliminando la llamada recursiva interna a `0xABEB30` en `createMockSmallCardParams` y `createMockEmptySmallCardParams`, y propagando `isStencil` (`0x55`).
+  - Cuando `cardItem` es `NULL` (slot sin carta equipada), `0xABEB30` ahora extrae `artistCode` y `smallEmptyImagePath` (`artistData + 0x38`) y devuelve `createMockEmptySmallCardParams(...)` en lugar del fallback hardcodeado `HeeJin R Lv50`, con ambos hooks (`0xABEB30` y `0xABE5FC`) blindados con `keepCb(...)`.
+  - **QA visual (`emulator-5554`, `PASS ✅`):** verificado en `SelectMusicScene` para **`beauty&thebeat`** (`Yves R1` + `Chuu A Prism` + `EmptyCard Go Won` + `EmptyCard Olivia Hye`), **`Chuu`** (3 EmptyCards oficiales), **`Love & Live`** (4 EmptyCards oficiales: HeeJin, HyunJin, HaSeul, ViVi) e `InventoryScene` sin regresiones ni crashes (`PID 17552` vivo).
+* **Mejora de fondo Ingame YYXY (`hcxjx/23001.i.bytes.png` y `23002.i.bytes.png`, `v=26121902`):**
+  - Reemplazado el fondo anterior (derivado de `foewghkc/22002`) por la foto completa `1000×1000` reescalada a `1024×1024` RGB PNG (Lanczos) con desplazamiento vertical óptimo `+62 px` y extensión difuminada de cielo fuera de cámara (`y = 0..62`), actualizando `msd.json`, `url_shared_map.json`, `url_version.json` y `standalone_files.zip`.
+  - **QA visual (`emulator-5554`, `PASS ✅`):** verificado en vivo en `IngameScene` (`love4eva`, `PID 19060` vivo): **Yves** queda 100% visible debajo del HUD `SCORE` y las 4 integrantes (**Yves, Chuu, Go Won, Olivia Hye**) se visualizan nítidas y balanceadas detrás de la pista.
+
+---
+
+### CHECKPOINT 75 (2026-12-19) — Reordenamiento Maestro de los 23 Grupos + Reparación de Getters de Ordenamiento (`GroupControl.Data`)
+
+* **Orden maestro oficial Dalcomsoft corregido (`orderIndex` `0..22`) y cronológico debut (`secondOrderIndex` `0..22`):**
+  - Actualizados `app/src/files/asiudgasg/sdisgkdc/grd.json`, `data/tables/grd.json` y `app/src/main/assets/data/card_metadata_map.json` sin alterar ningún `groupCode` (`1001..23001`), preservando 100% retrocompatibilidad de `player_profile.json`:
+    - `orderIndex` (`0..22`): OT12 (`[+ +]`..`[Flip That]`) → 12 Solistas en orden de debut con **`Chuu` (`22001`) en índice `15`** entre **Yves** (`14`) y **Go Won** (`16`) → 5 Subunidades (`Love & Live` → `Love & Evil` → `Mix & Match` → `Max & Match` → **`beauty&thebeat` (`23001`) en índice `22`**).
+    - `secondOrderIndex` (`0..22`): orden cronológico real de debut 2016→2022 sin colisiones (`HeeJin=0` → ... → `Love&Live=4` → `ViVi=5` → `Love&Evil=6` → ... → `Yves=12` → `Chuu=13` → `Go Won=14` → `Olivia Hye=15` → `beauty&thebeat=16` → `[+ +]=17` → ... → `[Flip That]=22`).
+    - `alphaOrderIndex` (`0..22`): orden alfabético determinista por nombre visible.
+* **Runtime (`app/src/main/assets/libscript.js`):**
+  - Actualizado `PLAYABLE_GROUP_CODES` y ordenada dinámicamente la síntesis offline de `globalMetadataMap.playableGroups` por `orderIndex`.
+  - Reparados y blindados con `keepCb(...)` los 3 getters de `GroupControl.Data`:
+    - `get_Index` (`0xCA4E10`): respeta `orderIndex = 0` para `[+ +]` (eliminado `|| 1`).
+    - `get_OrderIndexAlphabet` (`0xCA4EA4`): devuelve `alphaOrderIndex` real (antes devolvía `isMajorGroup ? 1 : 0`).
+    - `get_OrderIndexDebutDate` (`0xC9A4E8`): devuelve `secondOrderIndex` real (antes estaba hardcodeado a `1`).
+* **Build & QA visual en vivo (`emulator-5554`, `PASS ✅`):**
+  - `node --check`, `cmp -s` en `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`, `build_standalone_assets.py` (digest `a899a20dd94b981a`), `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2): **PASS**.
+  - **CardBook (`2/3` y `3/3`):** `... JinSoul → Choerry → Yves → Chuu` y `Go Won → Olivia Hye → Love & Live → Love & Evil → Mix & Match → Max & Match → beauty&thebeat`.
+  - **`PROFILE SELECT`:** fila de solistas `JinSoul | Choerry | Yves | Chuu | Go Won | Olivia Hye` y fila de subunidades `Love & Live | Love & Evil | Mix & Match | Max & Match | beauty&thebeat`.
+  - **`SelectMusicScene`:** carrusel izquierdo `Mix & Match → Max & Match → Beauty & The Beat`, inventario inferior intacto (`Yves R1`, `Chuu A Prism`, `EmptyCard Go Won`, `EmptyCard Olivia Hye`), `PID 22039` vivo sin crashes.

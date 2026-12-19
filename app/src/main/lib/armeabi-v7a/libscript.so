@@ -48,97 +48,299 @@ var globalPlayerObj = null;
 var isCardBookDetailOpen = false;
 var activeClosingPopupClass = null;
 var il2cppInitialized = false;
+var nativeStabilityShieldsInstalled = false;
+var _pinnedDisplayClassZero = null;
+var _pinnedDisplayClassPlaytime = null;
+
+function getSafeDisplayClassDummy(playtimeCode) {
+    if (playtimeCode) {
+        if (!_pinnedDisplayClassPlaytime) {
+            _pinnedDisplayClassPlaytime = Memory.alloc(0x40);
+            _pinnedDisplayClassPlaytime.writeByteArray(new Array(0x40).fill(0));
+        }
+        _pinnedDisplayClassPlaytime.add(0x20).writeS16(playtimeCode);
+        return _pinnedDisplayClassPlaytime;
+    }
+    if (!_pinnedDisplayClassZero) {
+        _pinnedDisplayClassZero = Memory.alloc(0x40);
+        _pinnedDisplayClassZero.writeByteArray(new Array(0x40).fill(0));
+    }
+    return _pinnedDisplayClassZero;
+}
+
+function patchArm64Bytes(addr, byteArr) {
+    Memory.patchCode(addr, byteArr.length, function (code) {
+        code.writeByteArray(byteArr);
+    });
+}
+
+function patchArm64U32s(addr, words) {
+    Memory.patchCode(addr, words.length * 4, function (code) {
+        for (var i = 0; i < words.length; i++) {
+            code.add(i * 4).writeU32(words[i]);
+        }
+    });
+}
+
+function installNativeStabilityShields(baseAddr) {
+    if (nativeStabilityShieldsInstalled || !baseAddr || Process.arch !== "arm64") return;
+    nativeStabilityShieldsInstalled = true;
+
+    // 1. Boehm GC Mark Procedure Shield (0xA28D38 -> 0xF288B0)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF288B0), [
+            0xea, 0x02, 0x40, 0xf9, // 0xF288B0: ldr x10, [x23]
+            0x2a, 0x01, 0x00, 0xb4, // 0xF288B4: cbz x10, #0xf288d8
+            0x4b, 0xdd, 0x40, 0x92, // 0xF288B8: and x11, x10, #0x00ffffffffffffff
+            0x6b, 0xfd, 0x64, 0xd3, // 0xF288BC: lsr x11, x11, #36
+            0xcb, 0x00, 0x00, 0xb4, // 0xF288C0: cbz x11, #0xf288d8
+            0x8b, 0x01, 0x80, 0x92, // 0xF288C4: mov x11, #-0xd
+            0x68, 0x01, 0x08, 0xcb, // 0xF288C8: sub x8, x11, x8
+            0x48, 0x01, 0x08, 0x8b, // 0xF288CC: add x8, x10, x8
+            0x08, 0x01, 0x40, 0xf9, // 0xF288D0: ldr x8, [x8]
+            0x1f, 0x01, 0xec, 0x17, // 0xF288D4: b #0xa28d50
+            0xe6, 0x00, 0xec, 0x17  // 0xF288D8: b #0xa28c70
+        ]);
+        patchArm64Bytes(baseAddr.add(0xA28D38), [
+            0xde, 0xfe, 0x13, 0x14, // 0xA28D38: b #0xf288b0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5
+        ]);
+        log("[🛡️ BOEHM GC SHIELD] Installed early with Memory.patchCode (0xA28D38 -> 0xF288B0)");
+    } catch (eGcs) {
+        log("[-] Error installing Boehm GC shield: " + eGcs.message);
+    }
+
+    // 2. IL2CPP Liveness Check Shield (0x9F8DCC -> 0xF288E0)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF288E0), [
+            0x80, 0x02, 0x00, 0xb4, // 0xF288E0: cbz x0, #0xf28930
+            0x1f, 0x08, 0x40, 0xf2, // 0xF288E4: tst x0, #7
+            0x41, 0x02, 0x00, 0x54, // 0xF288E8: b.ne #0xf28930
+            0x10, 0xfc, 0x70, 0xd3, // 0xF288EC: lsr x16, x0, #48
+            0x10, 0x02, 0x00, 0xb5, // 0xF288F0: cbnz x16, #0xf28930
+            0x10, 0xfc, 0x5c, 0xd3, // 0xF288F4: lsr x16, x0, #28
+            0xd0, 0x01, 0x00, 0xb4, // 0xF288F8: cbz x16, #0xf28930
+            0x08, 0x00, 0x40, 0xf9, // 0xF288FC: ldr x8, [x0]
+            0xf3, 0x03, 0x00, 0xaa, // 0xF28900: mov x19, x0
+            0x68, 0x01, 0x00, 0x37, // 0xF28904: tbnz w8, #0, #0xf28930
+            0x1f, 0x09, 0x40, 0xf2, // 0xF28908: tst x8, #7
+            0x21, 0x01, 0x00, 0x54, // 0xF2890C: b.ne #0xf28930
+            0x10, 0xdd, 0x60, 0xd3, // 0xF28910: ubfx x16, x8, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF28914: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF28918: cmp x16, #0x70
+            0xa2, 0x00, 0x00, 0x54, // 0xF2891C: b.hs #0xf28930
+            0x30, 0x41, 0xeb, 0x17, // 0xF28920: b #0x9f8de0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x56, 0x41, 0xeb, 0x17  // 0xF28930: b #0x9f8e88
+        ]);
+        patchArm64Bytes(baseAddr.add(0x9F8DCC), [
+            0xc5, 0xbe, 0x14, 0x14, // 0x9F8DCC: b #0xf288e0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5
+        ]);
+        log("[🛡️ LIVENESS GC SHIELD] Installed early with Memory.patchCode (0x9F8DCC -> 0xF288E0)");
+    } catch (eLiv) {
+        log("[-] Error installing Liveness GC shield: " + eLiv.message);
+    }
+
+    // 3. IL2CPP Array Liveness Check Shield (0x9F8A18 -> 0xF28940) + TypeHierarchy NULL Guard (0x9F8A34 -> 0xD62100)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF28940), [
+            0xc9, 0x02, 0x00, 0xb4, // 0xF28940: cbz x9, #0xf28998
+            0x3f, 0x09, 0x40, 0xf2, // 0xF28944: tst x9, #7
+            0x81, 0x02, 0x00, 0x54, // 0xF28948: b.ne #0xf28998
+            0x30, 0xfd, 0x70, 0xd3, // 0xF2894C: lsr x16, x9, #48
+            0x50, 0x02, 0x00, 0xb5, // 0xF28950: cbnz x16, #0xf28998
+            0x30, 0xfd, 0x5c, 0xd3, // 0xF28954: lsr x16, x9, #28
+            0x10, 0x02, 0x00, 0xb4, // 0xF28958: cbz x16, #0xf28998
+            0xca, 0x01, 0x00, 0xb4, // 0xF2895C: cbz x10, #0xf28994
+            0x2b, 0x01, 0x40, 0xf9, // 0xF28960: ldr x11, [x9]
+            0x6b, 0xf9, 0x7f, 0x92, // 0xF28964: and x11, x11, #-2
+            0x8b, 0x01, 0x00, 0xb4, // 0xF28968: cbz x11, #0xf28998
+            0x7f, 0x09, 0x40, 0xf2, // 0xF2896C: tst x11, #7
+            0x41, 0x01, 0x00, 0x54, // 0xF28970: b.ne #0xf28998
+            0x70, 0xdd, 0x60, 0xd3, // 0xF28974: ubfx x16, x11, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF28978: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF2897C: cmp x16, #0x70
+            0xc2, 0x00, 0x00, 0x54, // 0xF28980: b.hs #0xf28998
+            0x27, 0x40, 0xeb, 0x17, // 0xF28984: b #0x9f8a20
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x2d, 0x40, 0xeb, 0x17, // 0xF28994: b #0x9f8a48
+            0x36, 0x40, 0xeb, 0x17  // 0xF28998: b #0x9f8a70
+        ]);
+        patchArm64Bytes(baseAddr.add(0x9F8A18), [
+            0xca, 0xbf, 0x14, 0x14, // 0x9F8A18: b #0xf28940
+            0x1f, 0x20, 0x03, 0xd5  // 0x9F8A1C: nop
+        ]);
+        // Guard klass->typeHierarchy ([x11, #0xc8]) at 0x9F8A34 (fixes SIGSEGV at 0x9F8A3C fault addr 0x8)
+        patchArm64U32s(baseAddr.add(0xD62100), [
+            0xF940656B, // 0xD62100: ldr x11, [x11, #0xc8]
+            0xB400018B, // 0xD62104: cbz x11, #0xD62134
+            0xF240097F, // 0xD62108: tst x11, #7
+            0x54000141, // 0xD6210C: b.ne #0xD62134
+            0xD360DD70, // 0xD62110: ubfx x16, x11, #32, #24
+            0xD1004210, // 0xD62114: sub x16, x16, #0x10
+            0xF101C21F, // 0xD62118: cmp x16, #0x70
+            0x540000C2, // 0xD6211C: b.hs #0xD62134
+            0x8B0C0D6B, // 0xD62120: add x11, x11, x12, lsl #3
+            0xF85F816B, // 0xD62124: ldur x11, [x11, #-0x8]
+            0x17F25A46, // 0xD62128: b #0x9F8A40
+            0xD503201F, // 0xD6212C: nop
+            0xD503201F, // 0xD62130: nop
+            0x17F25A4F  // 0xD62134: b #0x9F8A70
+        ]);
+        patchArm64U32s(baseAddr.add(0x9F8A34), [
+            0x140DA5B3, // 0x9F8A34: b #0xD62100
+            0xD503201F, // 0x9F8A38: nop
+            0xD503201F  // 0x9F8A3C: nop
+        ]);
+        log("[🛡️ ARRAY LIVENESS GC SHIELD] Installed early with Memory.patchCode + typeHierarchy guard (0x9F8A34 -> 0xD62100)");
+    } catch (eArrLiv) {
+        log("[-] Error installing Array Liveness GC shield: " + eArrLiv.message);
+    }
+
+    // 4. IL2CPP Liveness TypeHierarchy GC Shield (0x9F8E04 -> 0xF289A0)
+    try {
+        patchArm64Bytes(baseAddr.add(0xF289A0), [
+            0x08, 0x65, 0x40, 0xf9, // 0xF289A0: ldr x8, [x8, #0xc8]
+            0xa8, 0x02, 0x00, 0xb4, // 0xF289A4: cbz x8, #0xf289f8
+            0x1f, 0x09, 0x40, 0xf2, // 0xF289A8: tst x8, #7
+            0x61, 0x02, 0x00, 0x54, // 0xF289AC: b.ne #0xf289f8
+            0x10, 0xdd, 0x60, 0xd3, // 0xF289B0: ubfx x16, x8, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF289B4: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF289B8: cmp x16, #0x70
+            0xe2, 0x01, 0x00, 0x54, // 0xF289BC: b.hs #0xf289f8
+            0x08, 0x0d, 0x2a, 0x8b, // 0xF289C0: add x8, x8, w10, uxtb #3
+            0x08, 0x21, 0x00, 0xd1, // 0xF289C4: sub x8, x8, #8
+            0x1f, 0x09, 0x40, 0xf2, // 0xF289C8: tst x8, #7
+            0x61, 0x01, 0x00, 0x54, // 0xF289CC: b.ne #0xf289f8
+            0x10, 0xdd, 0x60, 0xd3, // 0xF289D0: ubfx x16, x8, #32, #24
+            0x10, 0x42, 0x00, 0xd1, // 0xF289D4: sub x16, x16, #0x10
+            0x1f, 0xc2, 0x01, 0xf1, // 0xF289D8: cmp x16, #0x70
+            0xe2, 0x00, 0x00, 0x54, // 0xF289DC: b.hs #0xf289f8
+            0x08, 0x01, 0x40, 0xf9, // 0xF289E0: ldr x8, [x8]
+            0x1f, 0x01, 0x09, 0xeb, // 0xF289E4: cmp x8, x9
+            0x81, 0x00, 0x00, 0x54, // 0xF289E8: b.ne #0xf289f8
+            0x0b, 0x41, 0xeb, 0x17, // 0xF289EC: b #0x9f8e18
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x24, 0x41, 0xeb, 0x17  // 0xF289F8: b #0x9f8e88
+        ]);
+        patchArm64Bytes(baseAddr.add(0x9F8E04), [
+            0xe7, 0xbe, 0x14, 0x14, // 0x9F8E04: b #0xf289a0
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5,
+            0x1f, 0x20, 0x03, 0xd5
+        ]);
+        log("[🛡️ LIVENESS TYPEHIERARCHY GC SHIELD] Installed early with Memory.patchCode (0x9F8E04 -> 0xF289A0)");
+    } catch (eLivTh) {
+        log("[-] Error installing Liveness TypeHierarchy GC shield: " + eLivTh.message);
+    }
+
+    // 5. LivenessState::TraverseObject (0x9F89A4 -> 0xD620B8) + TraverseGCDescriptor bounds mask (0x9F8AC8 -> 0xD62140)
+    try {
+        patchArm64U32s(baseAddr.add(0xD620B8), [
+            0xF240081F, // tst x0, #7
+            0x54000201, // b.ne #0xD620FC
+            0xD370FC0B, // lsr x11, x0, #48
+            0xB50001CB, // cbnz x11, #0xD620FC
+            0xD35CFC0B, // lsr x11, x0, #28
+            0xB400018B, // cbz x11, #0xD620FC
+            0xF9400008, // ldr x8, [x0]
+            0x927FF902, // and x2, x8, #-2
+            0xF240085F, // tst x2, #7
+            0x54000101, // b.ne #0xD620FC
+            0xD360DC4B, // ubfx x11, x2, #32, #24
+            0xD100416B, // sub x11, x11, #0x10
+            0xF101C17F, // cmp x11, #0x70
+            0x54000082, // b.hs #0xD620FC
+            0xAA0103E3, // mov x3, x1
+            0x39402048, // ldrb w8, [x2, #8]
+            0x17F25A2F, // b #0x9F89B4
+            0xD65F03C0  // ret
+        ]);
+        patchArm64U32s(baseAddr.add(0x9F89A4), [
+            0x140DA5C5, // b #0xD620B8
+            0xD503201F,
+            0xD503201F,
+            0xD503201F
+        ]);
+        // Mask gc_desc bitmap to klass->instance_size ([x8, #0xF8]) before loop (fixes SIGSEGV at 0x9F8AE0)
+        patchArm64U32s(baseAddr.add(0xD62140), [
+            0x927FF908, // 0xD62140: and x8, x8, #~1
+            0xF9400515, // 0xD62144: ldr x21, [x8, #0x8] (gc_desc)
+            0xB940F909, // 0xD62148: ldr w9, [x8, #0xf8] (instance_size)
+            0x7100413F, // 0xD6214C: cmp w9, #0x10
+            0x54000163, // 0xD62150: b.lo #0xD6217C
+            0x7140413F, // 0xD62154: cmp w9, #0x10000
+            0x54000128, // 0xD62158: b.hi #0xD6217C
+            0x53037D29, // 0xD6215C: lsr w9, w9, #3
+            0x7101013F, // 0xD62160: cmp w9, #0x40
+            0x540000A2, // 0xD62164: b.hs #0xD62178
+            0x52800810, // 0xD62168: mov w16, #0x40
+            0x4B090210, // 0xD6216C: sub w16, w16, w9
+            0x9AD026B5, // 0xD62170: lsr x21, x21, x16
+            0x9AD022B5, // 0xD62174: lsl x21, x21, x16
+            0x17F25A56, // 0xD62178: b #0x9F8AD0
+            0x17F25A60  // 0xD6217C: b #0x9F8AFC
+        ]);
+        patchArm64U32s(baseAddr.add(0x9F8AC8), [
+            0x140DA59E, // 0x9F8AC8: b #0xD62140
+            0xD503201F  // 0x9F8ACC: nop
+        ]);
+        log("[🛡️ LIVENESS_TRAVERSE SHIELD] Installed early with Memory.patchCode + instance_size mask (0x9F8AC8 -> 0xD62140)");
+    } catch (eLivTr) {
+        log("[-] Error installing Liveness Traverse shields: " + eLivTr.message);
+    }
+
+    // 6. Class::Init (0x9EA96C -> 0xD62090) Scudo-filtered trampoline
+    try {
+        patchArm64U32s(baseAddr.add(0xD62090), [
+            0xB4000100, // cbz x0, #0xD620B0
+            0xD378DC08, // lsl x8, x0, #8
+            0xD368FD08, // lsr x8, x8, #40
+            0xF100411F, // cmp x8, #0x10
+            0x54000083, // b.lo #0xD620B0
+            0xD10103FF, // sub sp, sp, #0x40
+            0xA90157F6, // stp x22, x21, [sp, #0x10]
+            0x17F22232, // b #0x9EA974
+            0x2A1F03E0, // mov w0, wzr
+            0xD65F03C0  // ret
+        ]);
+        patchArm64U32s(baseAddr.add(0x9EA96C), [
+            0x140DDDC9, // b #0xD62090
+            0xD503201F  // nop
+        ]);
+        log("[🛡️ CLASS_INIT SHIELD] Installed early with Memory.patchCode (0x9EA96C -> 0xD62090)");
+    } catch (eClsInit) {
+        log("[-] Error installing Class::Init shield: " + eClsInit.message);
+    }
+}
+
 function tryInitAll() {
     if (il2cppInitialized) return;
     var mod = Process.findModuleByName("libil2cpp.so");
     if (mod) {
         il2cppInitialized = true;
         log("[🚀 IL2CPP AUTO-INIT] libil2cpp.so detected at: " + mod.base);
+        installNativeStabilityShields(mod.base);
         initIl2Cpp(mod);
     }
 }
 
-// --- 0. LOW-LEVEL LIBC DNS REDIRECT & PORT REDIRECT ---
+// --- 0. LOW-LEVEL LIBC ASSET PROTECTION SHIELD ---
 try {
-    var getaddrinfoPtr = Module.findExportByName("libc.so", "getaddrinfo");
-    if (getaddrinfoPtr) {
-        Interceptor.attach(getaddrinfoPtr, {
-            onEnter: function (args) {
-                tryInitAll();
-                try {
-                    if (!args[0].isNull()) {
-                        var host = args[0].readCString();
-                        if (host && (host.indexOf("dalcomsoft") !== -1 || host.indexOf("sslo") !== -1 || host.indexOf("cloudfront") !== -1 || host.indexOf("amazonaws") !== -1 || host === "localhost" || host === "127.0.0.1")) {
-                            log("[🌐 DNS REDIRECT] " + host + " -> 10.0.2.2 (Local Revival Server)");
-                            this.newHost = Memory.allocUtf8String("10.0.2.2");
-                            args[0] = this.newHost;
-                        }
-                    }
-                } catch (e) {}
-            }
-        });
-        log("[+] Hooked libc.so!getaddrinfo for universal DNS redirection");
-    }
-
-    // Comprehensive File Access Monitor for CAB and Data loading
-    function checkFilePath(path, funcName) {
-        if (!path) return;
-        if (path.indexOf("0ce") !== -1 || path.indexOf("level3") !== -1 || path.indexOf("sharedassets3") !== -1 || path.indexOf("bin/Data") !== -1) {
-            log("[📂 " + funcName + "] " + path);
-        }
-    }
-
-    var aAssetOpen = Module.findExportByName("libandroid.so", "AAssetManager_open");
-    if (aAssetOpen) {
-        Interceptor.attach(aAssetOpen, {
-            onEnter: function (args) {
-                try {
-                    this.name = args[1].readCString();
-                    checkFilePath(this.name, "AAsset_open");
-                } catch (e) {}
-            },
-            onLeave: function (retval) {
-                if (this.name && (this.name.indexOf("0ce") !== -1 || this.name.indexOf("sharedassets3") !== -1)) {
-                    log("[📂 AAsset_open RESULT] " + this.name + " -> " + retval);
-                }
-            }
-        });
-    }
-
-    var openPtr = Module.findExportByName("libc.so", "open");
-    if (openPtr) {
-        Interceptor.attach(openPtr, {
-            onEnter: function (args) {
-                try {
-                    this.path = args[0].readCString();
-                    checkFilePath(this.path, "open");
-                } catch (e) {}
-            },
-            onLeave: function (retval) {
-                if (this.path && (this.path.indexOf("0ce") !== -1 || this.path.indexOf("sharedassets3") !== -1)) {
-                    log("[📂 open RESULT] " + this.path + " -> fd: " + retval.toInt32());
-                }
-            }
-        });
-    }
-
-    var openatPtr = Module.findExportByName("libc.so", "openat");
-    if (openatPtr) {
-        Interceptor.attach(openatPtr, {
-            onEnter: function (args) {
-                try {
-                    this.path = args[1].readCString();
-                    checkFilePath(this.path, "openat");
-                } catch (e) {}
-            },
-            onLeave: function (retval) {
-                if (this.path && (this.path.indexOf("0ce") !== -1 || this.path.indexOf("sharedassets3") !== -1)) {
-                    log("[📂 openat RESULT] " + this.path + " -> fd: " + retval.toInt32());
-                }
-            }
-        });
-    }
-
     // Native POSIX shield: block unlinking any local asset under asiudgasg/ and capture exact caller backtrace
     function installProtectedLibcUnlink(exportName, pathArgIdx, argTypes) {
         try {
@@ -179,57 +381,8 @@ try {
     installProtectedLibcUnlink("unlink", 0, ["pointer"]);
     installProtectedLibcUnlink("remove", 0, ["pointer"]);
     installProtectedLibcUnlink("unlinkat", 1, ["int", "pointer", "int"]);
-
-    var connectPtr = Module.findExportByName("libc.so", "connect");
-    if (connectPtr) {
-        Interceptor.attach(connectPtr, {
-            onEnter: function (args) {
-                tryInitAll();
-                try {
-                    var sockAddr = args[1];
-                    if (!sockAddr.isNull()) {
-                        var family = sockAddr.readU16();
-                        if (family === 2) { // AF_INET
-                            var port = (sockAddr.add(2).readU8() << 8) | sockAddr.add(3).readU8();
-                            if (port === 80) {
-                                // Redirect port 80 -> 8000 (0x1F40 -> 0x1F, 0x40 in network byte order)
-                                sockAddr.add(2).writeU8(0x1F);
-                                sockAddr.add(3).writeU8(0x40);
-                                // Universal IPv4 redirection to 10.0.2.2 (Local Revival Server)
-                                sockAddr.add(4).writeU8(10);
-                                sockAddr.add(5).writeU8(0);
-                                sockAddr.add(6).writeU8(2);
-                                sockAddr.add(7).writeU8(2);
-                                log("[🔌 PORT REDIRECT] Redirected port 80 and IP -> 10.0.2.2:8000 (HTTP Revival Server)");
-                            }
-                        }
-                    }
-                } catch (e) {}
-            }
-        });
-        log("[+] Hooked libc.so!connect for port redirection");
-        // 1.5 Hook AAssetManager_open to log every asset file opened by Unity
-        try {
-            var assetOpen = Module.findExportByName("libandroid.so", "AAssetManager_open");
-            if (assetOpen) {
-                Interceptor.attach(assetOpen, {
-                    onEnter: function (args) {
-                        try {
-                            var filename = args[1].readUtf8String();
-                            if (filename && filename.indexOf("bin/Data") !== -1) {
-                                log("[📦 AAsset] Opened: " + filename);
-                            }
-                        } catch (e) {}
-                    }
-                });
-                log("[+] Hooked libandroid.so!AAssetManager_open");
-            }
-        } catch (e) {
-            log("[-] AAssetManager hook error: " + e.message);
-        }
-    }
 } catch (e) {
-    log("[-] DNS/Socket hook error: " + e.message);
+    log("[-] Libc shield hook error: " + e.message);
 }
 
 function onLibraryLoaded(libName, callback) {
@@ -1099,211 +1252,8 @@ function initIl2Cpp(module) {
             log("[-] Error patching SelectThemeCellView.RefreshCellView: " + eStcv.message);
         }
 
-        // Boehm GC Mark Procedure Shield: native direct branch trampoline in libil2cpp .text (at 0xF288B0)
-        // Prevents SIGSEGV when conservative scanning encounters non-pointer/32-bit values with GC_DS_PROC tag
-        try {
-            var patchAddr = baseAddr.add(0xA28D38);
-            var trampAddr = baseAddr.add(0xF288B0);
-
-            // 1. Write native trampoline into unused .text of CardListCompare (0xF288B0):
-            // 0xF288B0: ldr x10, [x23]               (0xf94002ea)
-            // 0xF288B4: cbz x10, #0xf288d8           (0xb400012a)
-            // 0xF288B8: and x11, x10, #0xffffffffffff (0x9240dd4b)
-            // 0xF288BC: lsr x11, x11, #36            (0xd364fd6b)
-            // 0xF288C0: cbz x11, #0xf288d8           (0xb40000cb)
-            // 0xF288C4: mov x11, #-0xd               (0x9280018b)
-            // 0xF288C8: sub x8, x11, x8              (0xcb080168)
-            // 0xF288CC: add x8, x10, x8              (0x8b080148)
-            // 0xF288D0: ldr x8, [x8]                 (0xf9400108)
-            // 0xF288D4: b #0xa28d50                  (0x17ec011f)
-            // 0xF288D8: b #0xa28c70                  (0x17ec00e6)
-            Memory.protect(trampAddr, 48, "rwx");
-            var trampBytes = [
-                0xea, 0x02, 0x40, 0xf9, // 0xF288B0: ldr x10, [x23]
-                0x2a, 0x01, 0x00, 0xb4, // 0xF288B4: cbz x10, #0xf288d8
-                0x4b, 0xdd, 0x40, 0x92, // 0xF288B8: and x11, x10, #0x00ffffffffffffff
-                0x6b, 0xfd, 0x64, 0xd3, // 0xF288BC: lsr x11, x11, #36
-                0xcb, 0x00, 0x00, 0xb4, // 0xF288C0: cbz x11, #0xf288d8
-                0x8b, 0x01, 0x80, 0x92, // 0xF288C4: mov x11, #-0xd
-                0x68, 0x01, 0x08, 0xcb, // 0xF288C8: sub x8, x11, x8
-                0x48, 0x01, 0x08, 0x8b, // 0xF288CC: add x8, x10, x8
-                0x08, 0x01, 0x40, 0xf9, // 0xF288D0: ldr x8, [x8]
-                0x1f, 0x01, 0xec, 0x17, // 0xF288D4: b #0xa28d50
-                0xe6, 0x00, 0xec, 0x17  // 0xF288D8: b #0xa28c70
-            ];
-            trampAddr.writeByteArray(trampBytes);
-            Memory.protect(trampAddr, 48, "r-x");
-
-            // 2. Direct branch from 0xA28D38 to 0xF288B0 (b #0xf288b0 = 0x1413fede):
-            Memory.protect(patchAddr, 24, "rwx");
-            var patchBytes = [
-                0xde, 0xfe, 0x13, 0x14, // 0xA28D38: b #0xf288b0
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D3C: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D40: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D44: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xA28D48: nop
-                0x1f, 0x20, 0x03, 0xd5  // 0xA28D4C: nop
-            ];
-            patchAddr.writeByteArray(patchBytes);
-            Memory.protect(patchAddr, 24, "r-x");
-
-            log("[🛡️ BOEHM GC SHIELD] Successfully installed direct .text trampoline at 0xF288B0 from 0xA28D38!");
-        } catch (eGcs) {
-            log("[-] Error installing Boehm GC shield: " + eGcs.message);
-        }
-
-        // IL2CPP Liveness Check Shield: native direct branch trampoline in libil2cpp .text (at 0xF288E0)
-        // Prevents SIGSEGV at 0x9F8DE0 (GetLivenessCheck) while keeping all valid user-space Il2CppObject* (including < 0x50_0000_0000) alive
-        try {
-            var livenessPatchAddr = baseAddr.add(0x9F8DCC);
-            var livenessTrampAddr = baseAddr.add(0xF288E0);
-
-            // 1. Write native trampoline into unused .text of CardListCompare (0xF288E0):
-            // 0xF288E0..0xF28930 (84 bytes < 0xF28940)
-            Memory.protect(livenessTrampAddr, 84, "rwx");
-            var livenessTrampBytes = [
-                0x80, 0x02, 0x00, 0xb4, // 0xF288E0: cbz x0, #0xf28930
-                0x1f, 0x08, 0x40, 0xf2, // 0xF288E4: tst x0, #7
-                0x41, 0x02, 0x00, 0x54, // 0xF288E8: b.ne #0xf28930
-                0x10, 0xfc, 0x70, 0xd3, // 0xF288EC: lsr x16, x0, #48
-                0x10, 0x02, 0x00, 0xb5, // 0xF288F0: cbnz x16, #0xf28930 (must be 48-bit canonical)
-                0x10, 0xfc, 0x5c, 0xd3, // 0xF288F4: lsr x16, x0, #28
-                0xd0, 0x01, 0x00, 0xb4, // 0xF288F8: cbz x16, #0xf28930 (>= 0x1000_0000)
-                0x08, 0x00, 0x40, 0xf9, // 0xF288FC: ldr x8, [x0]
-                0xf3, 0x03, 0x00, 0xaa, // 0xF28900: mov x19, x0
-                0x68, 0x01, 0x00, 0x37, // 0xF28904: tbnz w8, #0, #0xf28930 (if bit 0 set -> already marked)
-                0x1f, 0x09, 0x40, 0xf2, // 0xF28908: tst x8, #7
-                0x21, 0x01, 0x00, 0x54, // 0xF2890C: b.ne #0xf28930
-                0x10, 0xdd, 0x60, 0xd3, // 0xF28910: ubfx x16, x8, #32, #24 (clear Scudo tag)
-                0x10, 0x42, 0x00, 0xd1, // 0xF28914: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF28918: cmp x16, #0x70 ([0x10, 0x80))
-                0xa2, 0x00, 0x00, 0x54, // 0xF2891C: b.hs #0xf28930
-                0x30, 0x41, 0xeb, 0x17, // 0xF28920: b #0x9f8de0
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28924: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28928: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF2892C: nop
-                0x56, 0x41, 0xeb, 0x17  // 0xF28930: b #0x9f8e88 (safe ret 0)
-            ];
-            livenessTrampAddr.writeByteArray(livenessTrampBytes);
-            Memory.protect(livenessTrampAddr, 84, "r-x");
-
-            // 2. Direct branch from 0x9F8DCC to 0xF288E0 (b #0xf288e0 = 0x1414bec5):
-            Memory.protect(livenessPatchAddr, 20, "rwx");
-            var livenessPatchBytes = [
-                0xc5, 0xbe, 0x14, 0x14, // 0x9F8DCC: b #0xf288e0
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8DD0: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8DD4: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8DD8: nop
-                0x1f, 0x20, 0x03, 0xd5  // 0x9F8DDC: nop
-            ];
-            livenessPatchAddr.writeByteArray(livenessPatchBytes);
-            Memory.protect(livenessPatchAddr, 20, "r-x");
-
-            log("[🛡️ LIVENESS GC SHIELD] Successfully installed direct .text trampoline at 0xF288E0 from 0x9F8DCC!");
-        } catch (eLiv) {
-            log("[-] Error installing Liveness GC shield: " + eLiv.message);
-        }
-
-        // IL2CPP Array Liveness Check Shield: native direct branch trampoline in libil2cpp .text (at 0xF28940)
-        // Preserves marked array elements (and x11, #-2 instead of skipping bit 0) and accepts all canonical user-space elements >= 0x1000_0000
-        try {
-            var arrayLivenessPatchAddr = baseAddr.add(0x9F8A18);
-            var arrayLivenessTrampAddr = baseAddr.add(0xF28940);
-
-            Memory.protect(arrayLivenessTrampAddr, 92, "rwx");
-            var arrayLivenessTrampBytes = [
-                0xc9, 0x02, 0x00, 0xb4, // 0xF28940: cbz x9, #0xf28998
-                0x3f, 0x09, 0x40, 0xf2, // 0xF28944: tst x9, #7
-                0x81, 0x02, 0x00, 0x54, // 0xF28948: b.ne #0xf28998
-                0x30, 0xfd, 0x70, 0xd3, // 0xF2894C: lsr x16, x9, #48
-                0x50, 0x02, 0x00, 0xb5, // 0xF28950: cbnz x16, #0xf28998 (must be 48-bit canonical)
-                0x30, 0xfd, 0x5c, 0xd3, // 0xF28954: lsr x16, x9, #28
-                0x10, 0x02, 0x00, 0xb4, // 0xF28958: cbz x16, #0xf28998 (>= 0x1000_0000)
-                0xca, 0x01, 0x00, 0xb4, // 0xF2895C: cbz x10, #0xf28994
-                0x2b, 0x01, 0x40, 0xf9, // 0xF28960: ldr x11, [x9]
-                0x6b, 0xf9, 0x7f, 0x92, // 0xF28964: and x11, x11, #-2 (do NOT skip marked elements!)
-                0x8b, 0x01, 0x00, 0xb4, // 0xF28968: cbz x11, #0xf28998
-                0x7f, 0x09, 0x40, 0xf2, // 0xF2896C: tst x11, #7
-                0x41, 0x01, 0x00, 0x54, // 0xF28970: b.ne #0xf28998
-                0x70, 0xdd, 0x60, 0xd3, // 0xF28974: ubfx x16, x11, #32, #24 (clear Scudo tag)
-                0x10, 0x42, 0x00, 0xd1, // 0xF28978: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF2897C: cmp x16, #0x70 ([0x10, 0x80))
-                0xc2, 0x00, 0x00, 0x54, // 0xF28980: b.hs #0xf28998
-                0x27, 0x40, 0xeb, 0x17, // 0xF28984: b #0x9f8a20
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28988: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF2898C: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF28990: nop
-                0x2d, 0x40, 0xeb, 0x17, // 0xF28994: b #0x9f8a48
-                0x36, 0x40, 0xeb, 0x17  // 0xF28998: b #0x9f8a70
-            ];
-            arrayLivenessTrampAddr.writeByteArray(arrayLivenessTrampBytes);
-            Memory.protect(arrayLivenessTrampAddr, 92, "r-x");
-
-            // 2. Direct branch from 0x9F8A18 to 0xF28940 (b #0xf28940 = 0x1414bfca):
-            Memory.protect(arrayLivenessPatchAddr, 8, "rwx");
-            var arrayLivenessPatchBytes = [
-                0xca, 0xbf, 0x14, 0x14, // 0x9F8A18: b #0xf28940
-                0x1f, 0x20, 0x03, 0xd5  // 0x9F8A1C: nop
-            ];
-            arrayLivenessPatchAddr.writeByteArray(arrayLivenessPatchBytes);
-            Memory.protect(arrayLivenessPatchAddr, 8, "r-x");
-
-            log("[🛡️ ARRAY LIVENESS GC SHIELD] Successfully installed direct .text trampoline at 0xF28940 from 0x9F8A18!");
-        } catch (eArrLiv) {
-            log("[-] Error installing Array Liveness GC shield: " + eArrLiv.message);
-        }
-
-        // IL2CPP Liveness Check TypeHierarchy Shield: native direct branch trampoline in libil2cpp .text (at 0xF289A0)
-        // Widened to [0x10, 0x80) to support all ASLR/Scudo metadata allocations while blocking ASCII/junk pointers
-        try {
-            var livenessThPatchAddr = baseAddr.add(0x9F8E04);
-            var livenessThTrampAddr = baseAddr.add(0xF289A0);
-
-            Memory.protect(livenessThTrampAddr, 92, "rwx");
-            var livenessThTrampBytes = [
-                0x08, 0x65, 0x40, 0xf9, // 0xF289A0: ldr x8, [x8, #0xc8]
-                0xa8, 0x02, 0x00, 0xb4, // 0xF289A4: cbz x8, #0xf289f8
-                0x1f, 0x09, 0x40, 0xf2, // 0xF289A8: tst x8, #7
-                0x61, 0x02, 0x00, 0x54, // 0xF289AC: b.ne #0xf289f8
-                0x10, 0xdd, 0x60, 0xd3, // 0xF289B0: ubfx x16, x8, #32, #24
-                0x10, 0x42, 0x00, 0xd1, // 0xF289B4: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF289B8: cmp x16, #0x70
-                0xe2, 0x01, 0x00, 0x54, // 0xF289BC: b.hs #0xf289f8
-                0x08, 0x0d, 0x2a, 0x8b, // 0xF289C0: add x8, x8, w10, uxtb #3
-                0x08, 0x21, 0x00, 0xd1, // 0xF289C4: sub x8, x8, #8
-                0x1f, 0x09, 0x40, 0xf2, // 0xF289C8: tst x8, #7
-                0x61, 0x01, 0x00, 0x54, // 0xF289CC: b.ne #0xf289f8
-                0x10, 0xdd, 0x60, 0xd3, // 0xF289D0: ubfx x16, x8, #32, #24
-                0x10, 0x42, 0x00, 0xd1, // 0xF289D4: sub x16, x16, #0x10
-                0x1f, 0xc2, 0x01, 0xf1, // 0xF289D8: cmp x16, #0x70
-                0xe2, 0x00, 0x00, 0x54, // 0xF289DC: b.hs #0xf289f8
-                0x08, 0x01, 0x40, 0xf9, // 0xF289E0: ldr x8, [x8]
-                0x1f, 0x01, 0x09, 0xeb, // 0xF289E4: cmp x8, x9
-                0x81, 0x00, 0x00, 0x54, // 0xF289E8: b.ne #0xf289f8
-                0x0b, 0x41, 0xeb, 0x17, // 0xF289EC: b #0x9f8e18
-                0x1f, 0x20, 0x03, 0xd5, // 0xF289F0: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0xF289F4: nop
-                0x24, 0x41, 0xeb, 0x17  // 0xF289F8: b #0x9f8e88
-            ];
-            livenessThTrampAddr.writeByteArray(livenessThTrampBytes);
-            Memory.protect(livenessThTrampAddr, 92, "r-x");
-
-            // 2. Direct branch from 0x9F8E04 to 0xF289A0 (b #0xf289a0 = 0x1414bee7):
-            Memory.protect(livenessThPatchAddr, 20, "rwx");
-            var livenessThPatchBytes = [
-                0xe7, 0xbe, 0x14, 0x14, // 0x9F8E04: b #0xf289a0
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8E08: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8E0C: nop
-                0x1f, 0x20, 0x03, 0xd5, // 0x9F8E10: nop
-                0x1f, 0x20, 0x03, 0xd5  // 0x9F8E14: nop
-            ];
-            livenessThPatchAddr.writeByteArray(livenessThPatchBytes);
-            Memory.protect(livenessThPatchAddr, 20, "r-x");
-
-            log("[🛡️ LIVENESS TYPEHIERARCHY GC SHIELD] Successfully installed direct .text trampoline at 0xF289A0 from 0x9F8E04!");
-        } catch (eLivTh) {
-            log("[-] Error installing Liveness TypeHierarchy GC shield: " + eLivTh.message);
-        }
+        // Native Boehm GC & IL2CPP Liveness Shields (installed early via Memory.patchCode in installNativeStabilityShields)
+        installNativeStabilityShields(baseAddr);
 
         // 0. Comprehensive exception tracers: capture root thrower (0x9F1AC8), null refs (0xA43CC0), __cxa_throw (0xA8A284 / 0x81EF40)
         // 0. Comprehensive exception tracers: capture root thrower (0x9F1AC8), null refs (0xA43CC0), __cxa_throw (0xA8A284), abort
@@ -1600,17 +1550,54 @@ function initIl2Cpp(module) {
             }, "void", ["pointer", "pointer"]));
             log("[+] Hooked Platform.<checkAssetBundle>b__0 at: " + checkAssetBundleCallbackHandlerPtr);
 
-            // 1d. ApiExceptControl.Except (0x10EF934 & 0x10F0798) - Suppress network exception popups in offline mode
+            // 1d. ApiExceptControl & ViewControl network/download error popup suppression (active boot path, pinned with keepCb)
             try {
-                Interceptor.replace(baseAddr.add(0x10EF934), new NativeCallback(function (handle) {
+                var completeLoadingSafe = function () {
+                    try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLc) {}
+                };
+                Interceptor.replace(baseAddr.add(0x10EF674), keepCb(new NativeCallback(function (methodInfo) {
+                    log("[🛡️ API EXCEPT] Suppressed ApiExceptControl.Open() in offline mode");
+                }, "void", ["pointer"])));
+                Interceptor.replace(baseAddr.add(0x10EF934), keepCb(new NativeCallback(function (handle, methodInfo) {
+                    completeLoadingSafe();
                     log("[🛡️ API EXCEPT] Suppressed ApiExceptControl.Except(NetworkHandler) in offline mode");
-                }, "void", ["pointer"]));
-                Interceptor.replace(baseAddr.add(0x10F0798), new NativeCallback(function (code, cb) {
+                }, "void", ["pointer", "pointer"])));
+                Interceptor.replace(baseAddr.add(0x10F0798), keepCb(new NativeCallback(function (code, cb, methodInfo) {
+                    completeLoadingSafe();
                     log("[🛡️ API EXCEPT] Suppressed ApiExceptControl.Except(code=" + code + ") in offline mode");
-                }, "void", ["int", "pointer"]));
-                log("[🛡️ API EXCEPT] ApiExceptControl hooks installed successfully!");
+                }, "void", ["int", "pointer", "pointer"])));
+
+                // Suppress all ViewControl network/download/HTTP Try Again popups (incl. -30002 OpenNetworkFailedPopup 0xAC57CC)
+                [0xAC4DEC, 0xAA9E58, 0xAC52C8, 0xAC5404, 0xAC5690].forEach(function (off) {
+                    try {
+                        Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (cb, methodInfo) {
+                            completeLoadingSafe();
+                            log("[🛡️ SUPPRESSED] ViewControl network/download popup 0x" + off.toString(16) + " blocked offline");
+                            return NULL;
+                        }, "pointer", ["pointer", "pointer"])));
+                    } catch (eVp1) {}
+                });
+                [0xAC5CD4, 0xAC5F44].forEach(function (off) {
+                    try {
+                        Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (status, cb, methodInfo) {
+                            completeLoadingSafe();
+                            log("[🛡️ SUPPRESSED] ViewControl HTTP error popup 0x" + off.toString(16) + " blocked offline");
+                            return NULL;
+                        }, "pointer", ["pointer", "pointer", "pointer"])));
+                    } catch (eVp2) {}
+                });
+                [0xAC57CC, 0xAC5A5C].forEach(function (off) {
+                    try {
+                        Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (code, cb, comment, methodInfo) {
+                            completeLoadingSafe();
+                            log("[🛡️ SUPPRESSED] ViewControl network failed popup 0x" + off.toString(16) + " (code=" + code + ") blocked offline");
+                            return NULL;
+                        }, "pointer", ["int", "pointer", "pointer", "pointer"])));
+                    } catch (eVp3) {}
+                });
+                log("[🛡️ API EXCEPT] ApiExceptControl + 9 ViewControl network popup shields installed!");
             } catch (eApiEx) {
-                log("[-] Error hooking ApiExceptControl: " + eApiEx.message);
+                log("[-] Error hooking ApiExceptControl/ViewControl: " + eApiEx.message);
             }
 
             // 2. AssetControl bypass (forzar IsResourceDownloadComplete=true, State=Done=8 y Progress=1.0)
@@ -1765,7 +1752,10 @@ function initIl2Cpp(module) {
                 }
             }
 
+            var profileResetChecked = false;
             function checkProfileResetTrigger() {
+                if (profileResetChecked) return;
+                profileResetChecked = true;
                 var triggerPath = PROFILE_DIR + "reset_profile.txt";
                 if (fileExists(triggerPath)) {
                     log("[🔄 PROFILE RESET] reset_profile.txt detected! Resetting offline profile...");
@@ -1831,69 +1821,6 @@ function initIl2Cpp(module) {
             }
 
             function createDefaultProfile(nickname) {
-                var invCards = [];
-                // 11 cards equipped for LOONA (Theme: Hi High, 1001-1011): ~15% Grade R (lvl 1-5) + lower grades for Power Up testing
-                var defGrades = [4, 3, 2, 1, 0, 4, 3, 2, 1, 0, 2];
-                var defLevels = [3, 4, 2, 5, 1, 2, 3, 4, 2, 3, 5];
-                function calcStat(gr, lv) {
-                    if (gr === 0) return { s: 10 + (lv - 1) * 3, e: 10 + (lv - 1) * 3 };
-                    if (gr === 1) return { s: 25 + (lv - 1) * 3, e: 25 + (lv - 1) * 3 };
-                    if (gr === 2) return { s: 40 + (lv - 1) * 5, e: 40 + (lv - 1) * 5 };
-                    if (gr === 3) return { s: 65 + (lv - 1) * 7, e: 65 + (lv - 1) * 7 };
-                    return { s: Math.min(199, 101 + (lv - 1) * 2), e: 100 };
-                }
-                for (var i = 0; i < 11; i++) {
-                    var dg = defGrades[i];
-                    var dl = defLevels[i];
-                    var dst = calcStat(dg, dl);
-                    invCards.push({
-                        objectID: 100001 + i,
-                        cardID: 1001 + i,
-                        grade: dg,
-                        level: dl,
-                        energy: dst.e,
-                        score: dst.s,
-                        isEquip: true,
-                        isLock: false,
-                        isPrism: false
-                    });
-                }
-                // 1 Prism card (1012 - HeeJin Prism)
-                invCards.push({
-                    objectID: 100012,
-                    cardID: 1012,
-                    grade: 3,
-                    level: 2,
-                    energy: 72,
-                    score: 72,
-                    isEquip: false,
-                    isLock: false,
-                    isPrism: true
-                });
-                // 2 extra cards in inventory (unequipped) for Power Up testing
-                invCards.push({
-                    objectID: 100013,
-                    cardID: 1001, // HeeJin extra copy
-                    grade: 2, // Grade A
-                    level: 1,
-                    energy: 40,
-                    score: 40,
-                    isEquip: false,
-                    isLock: false,
-                    isPrism: false
-                });
-                invCards.push({
-                    objectID: 100014,
-                    cardID: 1002, // HyunJin extra copy
-                    grade: 1, // Grade B
-                    level: 1,
-                    energy: 25,
-                    score: 25,
-                    isEquip: false,
-                    isLock: false,
-                    isPrism: false
-                });
-
                 return {
                     userId: 10001,
                     nickname: nickname || "Orbit",
@@ -1907,12 +1834,16 @@ function initIl2Cpp(module) {
                     ownedLobbyBgs: [],
                     ownedArtistPacks: [],
                     equippedArtistPack: -1,
-                    diamond: 10,
-                    rhythmPoint: 10000,
+                    diamond: 0,
+                    rhythmPoint: 0,
                     headphone: 20,
-                    dalcomCoin: 5000,
-                    themeChanger: 10,
+                    dalcomCoin: 0,
+                    themeChanger: 0,
                     cardInvenMax: 200,
+                    tutorialStep: 0,
+                    inGameTutorialDone: false,
+                    welcomeBonusClaimed: false,
+                    welcomePackClaimed: false,
                     equipedLobbyBgList: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011],
                     favoriteGroups: [1001, 2001, 3001, 4001, 5001],
                     collectionRewardsClaimed: { card: 0, theme: 0 },
@@ -1927,16 +1858,9 @@ function initIl2Cpp(module) {
                         monthlyAttendance: 1,
                         bestCardbook: 0
                     },
-                    leaderCard: {
-                        objectID: 100001,
-                        cardID: 1001,
-                        grade: 4,
-                        level: 3
-                    },
-                    inventoryCards: invCards,
-                    equipedCards: {
-                        "1001": [100001, 100002, 100003, 100004, 100005, 100006, 100007, 100008, 100009, 100010, 100011]
-                    }
+                    leaderCard: null,
+                    inventoryCards: [],
+                    equipedCards: {}
                 };
             }
 
@@ -1993,10 +1917,54 @@ function initIl2Cpp(module) {
                 if (!Array.isArray(profile.favoriteMusics)) profile.favoriteMusics = [];
                 if (!Array.isArray(profile.favoriteGroups)) profile.favoriteGroups = [];
                 if (!profile.musicRecords || typeof profile.musicRecords !== "object") profile.musicRecords = {};
+                if (Array.isArray(profile.inventoryCards)) {
+                    var repairedCards = 0;
+                    for (var rci = 0; rci < profile.inventoryCards.length; rci++) {
+                        var rc = profile.inventoryCards[rci];
+                        if (!rc || typeof rc !== "object") continue;
+                        var rcId = parseInt(rc.cardID, 10);
+                        if (!rcId || isNaN(rcId) || rcId <= 0) {
+                            var fallbackCid = parseInt(rc.code, 10);
+                            rc.cardID = (fallbackCid && !isNaN(fallbackCid) && fallbackCid > 0) ? fallbackCid : (1001 + (rci % 11));
+                            var rcGrade = Math.max(0, Math.min(4, parseInt(rc.grade, 10) || 0));
+                            var rcLvl = Math.max(1, parseInt(rc.level, 10) || 1);
+                            var rcPrism = !!(rc.isPrism || rc.prism);
+                            rc.grade = rcGrade;
+                            rc.level = rcLvl;
+                            rc.isPrism = rcPrism;
+                            rc.isEquip = !!(rc.isEquip || rc.equipped);
+                            rc.isLock = !!(rc.isLock || rc.locked);
+                            if (rc.energy === undefined || rc.energy === null) rc.energy = 100 + rcGrade * 15;
+                            if (rc.score === undefined || rc.score === null) rc.score = 100 + rcGrade * 20;
+                            delete rc.code;
+                            delete rc.prism;
+                            delete rc.equipped;
+                            delete rc.locked;
+                            repairedCards++;
+                        }
+                    }
+                    if (repairedCards > 0) {
+                        log("[🃏 PROFILE REPAIR] Auto-repaired " + repairedCards + " inventory card(s) missing cardID!");
+                        try { savePlayerProfile(profile); } catch (eRepSv) {}
+                    }
+                }
                 if (profile.lastHeadphoneChargeMs === undefined || profile.lastHeadphoneChargeMs === null || isNaN(parseInt(profile.lastHeadphoneChargeMs, 10))) {
                     profile.lastHeadphoneChargeMs = Date.now();
                 }
                 if (profile.challengeMission === undefined) profile.challengeMission = null;
+                // Backward-compatible tutorial/welcome flags: existing profiles without tutorialStep are already completed (-1)
+                if (profile.tutorialStep === undefined || profile.tutorialStep === null) {
+                    profile.tutorialStep = -1;
+                }
+                if (profile.inGameTutorialDone === undefined) {
+                    profile.inGameTutorialDone = (profile.tutorialStep !== 0);
+                }
+                if (profile.welcomeBonusClaimed === undefined) {
+                    profile.welcomeBonusClaimed = (profile.tutorialStep === -1);
+                }
+                if (profile.welcomePackClaimed === undefined) {
+                    profile.welcomePackClaimed = (profile.tutorialStep === -1);
+                }
                 return profile;
             }
 
@@ -2234,18 +2202,18 @@ function initIl2Cpp(module) {
                 cachedProfile = profile;
                 var jsonStr = JSON.stringify(profile, null, 2);
                 var ok = writeTextFile(PROFILE_PATH, jsonStr);
-                writeTextFile(FALLBACK_PATH, jsonStr);
                 if (ok) {
                     log("[💾 PROFILE] Player profile saved successfully to " + PROFILE_PATH + " (" + profile.nickname + ")");
                 } else {
+                    writeTextFile(FALLBACK_PATH, jsonStr);
                     log("[-] Warning: Failed to write to " + PROFILE_PATH + ", saved to fallback path");
                 }
                 return ok;
             }
 
             function loadPlayerProfile() {
-                checkProfileResetTrigger();
                 if (cachedProfile) return cachedProfile;
+                checkProfileResetTrigger();
                 if (fileExists(PROFILE_PATH)) {
                     var content = readTextFile(PROFILE_PATH);
                     if (content) {
@@ -2521,6 +2489,168 @@ function initIl2Cpp(module) {
                 try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (e) {}
                 return openOfflineNoticePopup("Shop (Offline Mode)", "The Shop is not available in offline standalone mode yet.");
             }
+            var LIVE_THEME_WIP_I18N = {
+                0:  { title: "라이브 테마", body: "라이브 테마는 현재 개발 중이며\n다음 릴리스에서 공개될 예정입니다.", ok: "확인" },
+                1:  { title: "Live Theme", body: "Live Theme is currently under construction\nand will be available in the next release.", ok: "OK" },
+                2:  { title: "Live Theme", body: "Live Theme está en construcción y\nsaldrá en la siguiente release.", ok: "Aceptar" },
+                3:  { title: "Live Theme", body: "Live Theme está em construção e\nserá lançado na próxima release.", ok: "OK" },
+                6:  { title: "Live Theme", body: "Live Theme sedang dalam pengembangan dan\nakan hadir pada rilis berikutnya.", ok: "OK" },
+                7:  { title: "Live Theme", body: "Live Theme 正在建设中，\n将在下一个版本中推出。", ok: "确定" },
+                8:  { title: "Live Theme", body: "Live Theme 正在開發中，\n將在下一個版本中推出。", ok: "確定" },
+                9:  { title: "ライブテーマ", body: "ライブテーマは現在開発中で、\n次のリリースで公開予定です。", ok: "OK" },
+                10: { title: "Live Theme", body: "Live Theme กำลังอยู่ระหว่างการพัฒนา\nและจะเปิดให้ใช้งานในเวอร์ชันถัดไป", ok: "ตกลง" }
+            };
+            var REVIVAL_WELCOME_I18N = {
+                0:  { title: "SuperStar LOONA Revival", body: "SuperStar LOONA Revival에 오신 것을 환영합니다!\n\n환영 선물이 지급되었습니다:\n• 300,000 RP\n• 2,000 다이아몬드\n\n확인 버튼을 눌러 환영 카드 팩을 열어보세요!", ok: "확인" },
+                1:  { title: "SuperStar LOONA Revival", body: "Welcome to SuperStar LOONA Revival!\n\nAs a welcome gift, you have received:\n• 300,000 Rhythm Points (RP)\n• 2,000 Diamonds\n\nTap OK to open your Welcome Card Pack!", ok: "OK" },
+                2:  { title: "SuperStar LOONA Revival", body: "¡Bienvenido a SuperStar LOONA Revival!\n\nComo regalo de bienvenida has recibido:\n• 300,000 Rhythm Points (RP)\n• 2,000 Diamantes\n\n¡Pulsa Aceptar para abrir tu Sobre de Bienvenida!", ok: "Aceptar" },
+                3:  { title: "SuperStar LOONA Revival", body: "Bem-vindo ao SuperStar LOONA Revival!\n\nComo presente de boas-vindas, você recebeu:\n• 300.000 Rhythm Points (RP)\n• 2.000 Diamantes\n\nToque em OK para abrir seu Pacote de Boas-vindas!", ok: "OK" },
+                6:  { title: "SuperStar LOONA Revival", body: "Selamat datang di SuperStar LOONA Revival!\n\nSebagai hadiah sambutan, kamu menerima:\n• 300.000 Rhythm Points (RP)\n• 2.000 Berlian\n\nKetuk OK untuk membuka Paket Kartu Sambutanmu!", ok: "OK" },
+                7:  { title: "SuperStar LOONA Revival", body: "欢迎来到 SuperStar LOONA Revival！\n\n作为欢迎礼物，您已获得：\n• 300,000 Rhythm Points (RP)\n• 2,000 钻石\n\n点击确定打开您的欢迎卡包！", ok: "确定" },
+                8:  { title: "SuperStar LOONA Revival", body: "歡迎來到 SuperStar LOONA Revival！\n\n作為歡迎禮物，您已獲得：\n• 300,000 Rhythm Points (RP)\n• 2,000 鑽石\n\n點擊確定開啟您的歡迎卡包！", ok: "確定" },
+                9:  { title: "SuperStar LOONA Revival", body: "SuperStar LOONA Revivalへようこそ！\n\nウェルカムギフトを受け取りました：\n• 300,000 RP\n• 2,000 ダイヤモンド\n\nOKをタップしてウェルカムカードパックを開封しよう！", ok: "OK" },
+                10: { title: "SuperStar LOONA Revival", body: "ยินดีต้อนรับสู่ SuperStar LOONA Revival!\n\nคุณได้รับของขวัญต้อนรับ:\n• 300,000 Rhythm Points (RP)\n• 2,000 เพชร\n\nแตะตกลงเพื่อเปิดซองการ์ดต้อนรับของคุณ!", ok: "ตกลง" }
+            };
+            function getCurrentOfflineLangCode() {
+                try {
+                    if (typeof globalThis.__activeOfflineLanguageCode === "number") return globalThis.__activeOfflineLanguageCode;
+                    var pLang = loadPlayerProfile();
+                    if (pLang && pLang.language !== undefined && pLang.language !== null) return parseInt(pLang.language, 10);
+                } catch (eGl) {}
+                return 1;
+            }
+            function triggerLiveThemeWipPopup(tag) {
+                var lc = getCurrentOfflineLangCode();
+                var loc = LIVE_THEME_WIP_I18N[lc] || LIVE_THEME_WIP_I18N[1];
+                log("[🚧 LIVE THEME WIP] " + tag + " blocked (lang=" + lc + ") -> opening construction popup");
+                try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (e) {}
+                return openOfflineNoticePopup(loc.title, loc.body, loc.ok);
+            }
+            function grantRevivalWelcomeBonusAndShowPopup(onOkFn) {
+                try {
+                    var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                    if (!p.welcomeBonusClaimed) {
+                        p.rhythmPoint = (parseInt(p.rhythmPoint, 10) || 0) + 300000;
+                        p.diamond = (parseInt(p.diamond, 10) || 0) + 2000;
+                        p.welcomeBonusClaimed = true;
+                        savePlayerProfile(p);
+                        try { setupUserControl(p); } catch (eSuW) {}
+                        try { refreshTopViewRhythmPoint(p.rhythmPoint); } catch (eRpW) {}
+                        try { refreshTopViewDiamond(p.diamond); } catch (eDiW) {}
+                        log("[🎁 REVIVAL WELCOME] Credited +300,000 RP & +2,000 Diamonds! Totals: RP=" + p.rhythmPoint + ", Diamond=" + p.diamond);
+                    }
+                    var lc = getCurrentOfflineLangCode();
+                    var loc = REVIVAL_WELCOME_I18N[lc] || REVIVAL_WELCOME_I18N[1];
+                    return openOfflineConfirmPopup(loc.title, loc.body, loc.ok, null, function () {
+                        if (typeof onOkFn === "function") onOkFn();
+                    });
+                } catch (eRw) {
+                    log("[-] Error in grantRevivalWelcomeBonusAndShowPopup: " + eRw.message);
+                    if (typeof onOkFn === "function") onOkFn();
+                    return NULL;
+                }
+            }
+            var createMockLargeCardParamsRef = null;
+            function deliverOfflineWelcomePack(onCompleteFn) {
+                try {
+                    var p2 = loadPlayerProfile() || createDefaultProfile("Orbit");
+                    var welcomeCards = [];
+                    if (!p2.welcomePackClaimed) {
+                        var genFn = globalThis.__generateOfflineRewardCards;
+                        if (typeof genFn === "function") {
+                            welcomeCards = genFn(5, 0, 2, p2);
+                        }
+                        if (welcomeCards.length > 0) {
+                            welcomeCards[0].grade = 2;
+                            welcomeCards[0].score = 40;
+                            welcomeCards[0].energy = 40;
+                            if (!Array.isArray(p2.inventoryCards)) p2.inventoryCards = [];
+                            for (var wi = 0; wi < welcomeCards.length; wi++) {
+                                p2.inventoryCards.push(welcomeCards[wi]);
+                            }
+                            log("[🃏 WELCOME PACK] Generated " + welcomeCards.length + " welcome cards for new user!");
+                        }
+                        p2.welcomePackClaimed = true;
+                    }
+                    p2.tutorialStep = -1;
+                    p2.inGameTutorialDone = true;
+                    savePlayerProfile(p2);
+                    try { setupUserControl(p2); } catch (eSuWp) {}
+                    try { if (typeof syncAccountOwnedCards === "function") syncAccountOwnedCards(); } catch (eScWp) {}
+                    try { isCardBookDataEnsured = false; } catch (eCbWp) {}
+
+                    if (welcomeCards.length > 0) {
+                        var lcWp = getCurrentOfflineLangCode();
+                        var wpTitles = {
+                            0: "웰컴 카드팩",
+                            1: "Welcome Card Pack",
+                            2: "Sobre de Bienvenida",
+                            3: "Pacote de Boas-Vindas",
+                            6: "Paket Kartu Selamat Datang",
+                            7: "欢迎卡包",
+                            8: "歡迎卡包",
+                            9: "ウェルカムカードパック",
+                            10: "แพ็กการ์ดต้อนรับ"
+                        };
+                        var wpTitle = wpTitles[lcWp] || wpTitles[1];
+                        var wpTouch = (lcWp === 2) ? "Toca para abrir" : "Touch to Open";
+                        var wpOk = (REVIVAL_WELCOME_I18N[lcWp] && REVIVAL_WELCOME_I18N[lcWp].ok) ? REVIVAL_WELCOME_I18N[lcWp].ok : "OK";
+                        var wpNext = (lcWp === 2) ? "Siguiente" : "Next";
+                        var wpEquip = (lcWp === 2) ? "Equipar" : "Equip";
+
+                        var cgCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.popup", "CardGetPopup/Params");
+                        var arrCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardLargeView/Params");
+                        if (cgCls && !cgCls.isNull() && arrCls && !arrCls.isNull()) {
+                            var cgp = il2cpp_object_new(cgCls);
+                            if (il2cpp_gchandle_new && !cgp.isNull()) il2cpp_gchandle_new(cgp, 2);
+                            new NativeFunction(baseAddr.add(0xE4529C), "void", ["pointer", "pointer"])(cgp, NULL);
+
+                            var fInfo = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_get_field_from_name"), "pointer", ["pointer", "pointer"])(cgCls, Memory.allocUtf8String("itemParams"));
+                            var fType = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_field_get_type"), "pointer", ["pointer"])(fInfo);
+                            var listCls = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_class_from_type"), "pointer", ["pointer"])(fType);
+
+                            var arr = il2cpp_array_new(arrCls, welcomeCards.length);
+                            for (var ci = 0; ci < welcomeCards.length; ci++) {
+                                var wc = welcomeCards[ci];
+                                var clvp = (typeof createMockLargeCardParamsRef === "function") ? createMockLargeCardParamsRef(wc.cardID, wc.grade, wc.level || 1, !!wc.isPrism) : NULL;
+                                arr.add(0x20 + ci * 8).writePointer(clvp);
+                            }
+                            var lObj = il2cpp_object_new(listCls);
+                            if (il2cpp_gchandle_new && !lObj.isNull()) il2cpp_gchandle_new(lObj, 2);
+                            lObj.add(0x10).writePointer(arr);
+                            lObj.add(0x18).writeS32(welcomeCards.length);
+                            lObj.add(0x1C).writeS32(1);
+
+                            cgp.add(0x18).writePointer(createIl2CppString(wpTitle));
+                            cgp.add(0x48).writePointer(createIl2CppString(wpOk));
+                            cgp.add(0x58).writeU8(1); // useBlind
+                            cgp.add(0x59).writeU8(0); // useBtnX
+                            cgp.add(0x5A).writeU8(0); // hideScene
+                            cgp.add(0x64).writeU8(1); // foremost
+                            cgp.add(0x78).writePointer(createIl2CppString(wpEquip));
+                            cgp.add(0x80).writePointer(createIl2CppString(wpNext));
+                            cgp.add(0x88).writePointer(createIl2CppString(wpTouch));
+                            cgp.add(0x90).writePointer(createIl2CppString("card_pack_open"));
+                            cgp.add(0x98).writePointer(createIl2CppString("card_pack_open"));
+                            cgp.add(0xA0).writePointer(createIl2CppString("card_wind"));
+                            cgp.add(0xA8).writePointer(createIl2CppString("card_get"));
+                            cgp.add(0xB0).writePointer(createIl2CppString("card_equip"));
+                            cgp.add(0xB8).writeU8(0); // isMaterialCard = false
+                            cgp.add(0xC8).writePointer(lObj);
+                            cgp.add(0xD8).writeS32(2); // CardGetPopup.TYPE.Premium
+                            cgp.add(0xDC).writeU8(0); // preEquip = false
+
+                            log("[🃏 WELCOME PACK] Opening native animated 5-Card Welcome Pack (Custom/Popup_Card_Get)!");
+                            new NativeFunction(baseAddr.add(0xAAA0D0), "pointer", ["pointer", "pointer", "pointer", "pointer", "pointer", "bool", "bool", "pointer"])(
+                                createIl2CppString("Custom/Popup_Card_Get"), cgp, NULL, NULL, NULL, 1, 0, NULL
+                            );
+                        }
+                    }
+                    if (typeof onCompleteFn === "function") onCompleteFn(welcomeCards);
+                } catch (eWp) {
+                    log("[-] Error in deliverOfflineWelcomePack: " + eWp.message);
+                }
+            }
             function openOfflineNoticePopup(title, message, okText) {
                 return openOfflineConfirmPopup(title, message, okText || "OK", null, null);
             }
@@ -2713,6 +2843,9 @@ function initIl2Cpp(module) {
                         log("[-] Error initializing LeaderCard: " + e.message);
                     }
 
+                    // tutorialStep: TutorialStep (int32) at 0x40
+                    var initTutStep = (profile.tutorialStep !== undefined && profile.tutorialStep !== null) ? parseInt(profile.tutorialStep, 10) : -1;
+                    playerObj.add(0x40).writeS32(initTutStep);
                     // cardInvenExpandCount: int at 0x44
                     playerObj.add(0x44).writeInt(0);
                     // maxCardInvenCount: int at 0x48
@@ -3780,12 +3913,6 @@ function initIl2Cpp(module) {
                             if (newU.indexOf("music_background_image/ingame_bg_and.png") !== -1) {
                                 newU = "file:///storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/hcxjx/1001.i.bytes";
                             }
-                            if (newU.indexOf("/api") !== -1 || newU.indexOf("dalcomsoft.net") !== -1 || newU.indexOf("amazonaws.com") !== -1) {
-                                if (newU.indexOf(":8000") === -1) {
-                                    newU = newU.replace(/http:\/\/[^\/]*dalcomsoft\.net/g, "http://10.0.2.2:8000");
-                                    newU = newU.replace(/http:\/\/[^\/]*amazonaws\.com/g, "http://10.0.2.2:8000");
-                                }
-                            }
                             if (newU !== u) {
                                 args[index] = createIl2CppString(newU);
                                 log("[🌐 URL REWRITE] " + u + " -> " + newU);
@@ -3808,48 +3935,39 @@ function initIl2Cpp(module) {
             Interceptor.attach(uwrInternalSetUrl, { onEnter: function (args) { rewriteUrlArg(args, 1); } });
             log("[+] UnityWebRequest HTTPS -> HTTP rewriters active");
 
-            // 2.6 Client Configuration & RPC Monitoring
+            // 2.6 Client Offline Circuit Breaker (prevents any unhooked Dalcomsoft RPC from opening dead TCP sockets)
             try {
-                var clientClassPtr = getClass("Assembly-CSharp-firstpass", "com.dalcomsoft.project.client", "Client") ||
-                                     getClass("Assembly-CSharp", "com.dalcomsoft.project.client", "Client");
-                if (clientClassPtr && !clientClassPtr.isNull() && clientClassPtr.compare(ptr("0x100000000")) > 0) {
-                    if ((clientClassPtr.add(0x133).readU8() & 4) !== 0 && clientClassPtr.add(0xE0).readS32() === 0) {
-                        try { new NativeFunction(baseAddr.add(0xA43C9C), "void", ["pointer"])(clientClassPtr); } catch (eInitCl) {}
-                    }
-                    var staticFields = clientClassPtr.add(0xB8).readPointer();
-                    if (staticFields && !staticFields.isNull() && staticFields.compare(ptr("0x100000000")) > 0) {
-                        // Force endpoint to 10.0.2.2:8000/api
-                        staticFields.add(0x8).writePointer(createIl2CppString("http://10.0.2.2:8000/api"));
-                        // Disable encryption and decryption so it uses plain JSON
-                        staticFields.add(0x10).writeU8(0);
-                        staticFields.add(0x11).writeU8(0);
-                        log("[🔧 CLIENT CONFIG] Client.endpoint forced to http://10.0.2.2:8000/api | isEncrypted=0, isDecrypted=0");
-                    }
-                }
-            } catch (e) {
-                log("[-] Error configuring Client static fields: " + e.message);
-            }
-
-            var clientRequestPtr = baseAddr.add(0xC4BB60);
-            Interceptor.attach(clientRequestPtr, {
-                onEnter: function (args) {
+                var completeLoadingRpcFn = new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"]);
+                Interceptor.replace(baseAddr.add(0xC4BB78), keepCb(new NativeCallback(function (thisPtr, callback, clazzVersion, ignoreAsset, clazz, method, paramz, methodInfo) {
                     try {
-                        var clazz = readIl2CppString(args[3]);
-                        var method = readIl2CppString(args[4]);
-                        log("[📡 CLIENT RPC] -> Clazz: " + clazz + " | Method: " + method);
+                        var cName = readIl2CppString(clazz) || "?";
+                        var mName = readIl2CppString(method) || "?";
+                        log("[🔌 OFFLINE RPC] Short-circuited Client.request: " + cName + "." + mName);
+                    } catch (eRpc) {}
+                    try { completeLoadingRpcFn(NULL); } catch (eLd) {}
+                    return NULL;
+                }, "pointer", ["pointer", "pointer", "pointer", "bool", "pointer", "pointer", "pointer", "pointer"])));
 
-                        var clientClassSlot = baseAddr.add(0x3138358).readPointer();
-                        if (!clientClassSlot.isNull()) {
-                            var staticFields = clientClassSlot.add(0xB8).readPointer();
-                            if (!staticFields.isNull()) {
-                                staticFields.add(0x8).writePointer(createIl2CppString("http://10.0.2.2:8000/api"));
-                                staticFields.add(0x10).writeU8(0); // isEncrypted = false
-                                staticFields.add(0x11).writeU8(0); // isDecrypted = false
-                            }
-                        }
-                    } catch (e) {}
-                }
-            });
+                Interceptor.replace(baseAddr.add(0xC4BCF8), keepCb(new NativeCallback(function (thisPtr, callback, clazzVersion, ignoreAsset, clazz, method, paramz, methodInfo) {
+                    try {
+                        var cName = readIl2CppString(clazz) || "?";
+                        var mName = readIl2CppString(method) || "?";
+                        log("[🔌 OFFLINE RPC] Short-circuited Client.requestFront: " + cName + "." + mName);
+                    } catch (eRpcF) {}
+                    try { completeLoadingRpcFn(NULL); } catch (eLdF) {}
+                    return NULL;
+                }, "pointer", ["pointer", "pointer", "pointer", "bool", "pointer", "pointer", "pointer", "pointer"])));
+
+                Interceptor.replace(baseAddr.add(0xC4BDD0), keepCb(new NativeCallback(function (thisPtr, handleOld, methodInfo) {
+                    log("[🔌 OFFLINE RPC] Short-circuited Client.requestRetry");
+                    try { completeLoadingRpcFn(NULL); } catch (eLdR) {}
+                    return NULL;
+                }, "pointer", ["pointer", "pointer", "pointer"])));
+
+                log("[+] Offline RPC circuit breaker installed on Client.request / requestFront / requestRetry!");
+            } catch (e) {
+                log("[-] Error installing Client offline circuit breaker: " + e.message);
+            }
 
             // 2.7 Account.<createAuthentication>b__0 bypass (RVA 0xCE7FC8)
             var createAuthCbPtr = baseAddr.add(0xCE7FC8);
@@ -5281,19 +5399,14 @@ function initIl2Cpp(module) {
                 function playLoonaLobbyVoice(kindOpt, packCodeOpt) {
                     try {
                         var p = loadPlayerProfile();
-                        var packCode = (packCodeOpt !== undefined && packCodeOpt !== null && packCodeOpt >= 0)
-                            ? packCodeOpt
+                        var hasExplicitPack = (packCodeOpt !== undefined && packCodeOpt !== null && packCodeOpt >= 0);
+                        var packCode = hasExplicitPack
+                            ? parseInt(packCodeOpt, 10)
                             : ((p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null && parseInt(p.equippedArtistPack, 10) >= 0)
                                 ? parseInt(p.equippedArtistPack, 10)
                                 : -1);
-                        if (packCode < 0 || packCode > 10) {
-                            // Fallback to wallpaper member (1001..1011 -> 0..10) or rotate 0..10
-                            var repBg = (p && p.repLobbyBgCode) ? parseInt(p.repLobbyBgCode, 10) : 1001;
-                            if (repBg >= 1001 && repBg <= 1011) {
-                                packCode = repBg - 1001;
-                            } else {
-                                packCode = voiceClipCycleIdx % 11;
-                            }
+                        if (isNaN(packCode) || packCode < 0 || packCode > 10) {
+                            return;
                         }
                         var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
                         var relCandidates = [];
@@ -5301,12 +5414,12 @@ function initIl2Cpp(module) {
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_r0.a.bytes");
                             relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
                         } else if (kindOpt === "preview") {
-                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_p0.a.bytes");
-                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/hidhhz/" + packCode + "_0.a.bytes");
+                            relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_r0.a.bytes");
                         } else if (kindOpt === "attendance") {
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + "_a0.a.bytes");
                         } else {
-                            var suffixes = ["_p0.a.bytes", "_a0.a.bytes", "_o0.a.bytes", "_s0.a.bytes", "_e0.a.bytes"];
+                            var suffixes = ["_r0.a.bytes", "_a0.a.bytes", "_o0.a.bytes", "_s0.a.bytes", "_e0.a.bytes"];
                             var chosenSuf = suffixes[voiceClipCycleIdx % suffixes.length];
                             voiceClipCycleIdx++;
                             relCandidates.push("asiudgasg/dslkjfsdalhh/uhtngvh/" + packCode + chosenSuf);
@@ -5322,7 +5435,7 @@ function initIl2Cpp(module) {
                         if (chosenRel) {
                             var playVoiceFn = new NativeFunction(baseAddr.add(0xD0A16C), "int", ["pointer", "pointer"]);
                             playVoiceFn(createIl2CppString(filesRoot + chosenRel), NULL);
-                            log("[🎤 LOBBY VOICE] Playing LOONA voice clip: " + chosenRel);
+                            log("[🎤 LOBBY VOICE] Playing LOONA voice clip (pack=" + packCode + ", kind=" + (kindOpt || "default") + "): " + chosenRel);
                         }
                     } catch (eLv) {
                         log("[-] [LOBBY VOICE] warn: " + eLv.message);
@@ -5501,21 +5614,180 @@ function initIl2Cpp(module) {
                     log("[-] Error hooking OpenVideoFromFile: " + e.message);
                 }
 
-                // Hook TutorialControl to prevent tutorial mode from hiding Lobby buttons
+                // Hook Live Theme entry points -> block navigation & show multi-language "under construction / next release" popup
                 try {
-                    // TutorialControl.get_IsCompleted (0x14E5230) -> returns true (1)
-                    Interceptor.replace(baseAddr.add(0x14E5230), new NativeCallback(function () {
-                        return 1;
-                    }, "int", []));
-                    // TutorialControl.get_InGameTutorialDone (0x14E60AC) -> returns true (1)
-                    Interceptor.replace(baseAddr.add(0x14E60AC), new NativeCallback(function () {
-                        return 1;
-                    }, "int", []));
-                    // TutorialControl.get_Step (0x14E6050) -> returns NONE (-1)
-                    Interceptor.replace(baseAddr.add(0x14E6050), new NativeCallback(function () {
-                        return -1;
-                    }, "int", []));
-                    log("[🎓 TUTORIAL] Hooked TutorialControl methods to report completed tutorial");
+                    Interceptor.replace(baseAddr.add(0x104E4C8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("SelectMyCollectionPopup.OnLiveThemeBook");
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB0988C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("MyLobbyAssist.OnLiveThemeBook");
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB09150), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
+                        triggerLiveThemeWipPopup("MyLobbyAssist.OnLiveThemeCard");
+                    }, "void", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB0C51C), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
+                        triggerLiveThemeWipPopup("MyLobbyAssist.OnLiveThemeChange");
+                    }, "void", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB43F40), keepCb(new NativeCallback(function (thisPtr, go, methodInfo) {
+                        triggerLiveThemeWipPopup("LobbyMyLobbyView.OnLiveThemeCard");
+                    }, "void", ["pointer", "pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x11D2DF8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("CardBookScene.OnLiveBook");
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x11D45F4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        triggerLiveThemeWipPopup("CardBookView.OnLiveBook");
+                    }, "void", ["pointer", "pointer"])));
+                    log("[🚧 LIVE THEME] Installed 7 multi-language WIP popup blockers (0x104E4C8, 0xB0988C, 0xB09150, 0xB0C51C, 0xB43F40, 0x11D2DF8, 0x11D45F4)");
+                } catch (eLtWip) {
+                    log("[-] Error hooking Live Theme WIP popups: " + eLtWip.message);
+                }
+
+                // Hook TutorialControl + Command.User.tutorialStepComplete + TutorialAssist for official New User flow
+                try {
+                    function getProfileTutorialStep() {
+                        var p = loadPlayerProfile();
+                        if (!p) return 0; // AUTOSYNC_PLAY for brand-new user
+                        if (p.tutorialStep === undefined || p.tutorialStep === null) return -1;
+                        return parseInt(p.tutorialStep, 10);
+                    }
+                    // TutorialControl.get_IsCompleted (0x14E5230) -> true only when tutorialStep === -1 (NONE)
+                    Interceptor.replace(baseAddr.add(0x14E5230), keepCb(new NativeCallback(function () {
+                        return (getProfileTutorialStep() === -1) ? 1 : 0;
+                    }, "bool", [])));
+                    // TutorialControl.get_InGameTutorialDone (0x14E60AC)
+                    Interceptor.replace(baseAddr.add(0x14E60AC), keepCb(new NativeCallback(function () {
+                        var p = loadPlayerProfile();
+                        if (!p) return 0;
+                        return p.inGameTutorialDone ? 1 : 0;
+                    }, "bool", [])));
+                    // TutorialControl.set_InGameTutorialDone (0x14E6104)
+                    Interceptor.replace(baseAddr.add(0x14E6104), keepCb(new NativeCallback(function (val) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                p.inGameTutorialDone = !!val;
+                                if (p.inGameTutorialDone && p.tutorialStep === 0) {
+                                    p.tutorialStep = 1; // Advance to PROFILE_SETTING
+                                }
+                                savePlayerProfile(p);
+                            }
+                        } catch (eStDone) {}
+                    }, "void", ["bool"])));
+                    // TutorialControl.get_Step (0x14E6050)
+                    Interceptor.replace(baseAddr.add(0x14E6050), keepCb(new NativeCallback(function () {
+                        return getProfileTutorialStep();
+                    }, "int", [])));
+                    // TutorialControl.set_Step (0x14E5950)
+                    Interceptor.replace(baseAddr.add(0x14E5950), keepCb(new NativeCallback(function (stepVal) {
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                if (stepVal === -1 && p.tutorialStep >= 0 && !p.welcomeBonusClaimed) {
+                                    log("[🎓 TUTORIAL] Ignored premature set_Step(-1) while new-user tutorial/welcome is pending (step=" + p.tutorialStep + ")");
+                                    return;
+                                }
+                                p.tutorialStep = stepVal;
+                                if (stepVal === -1 || stepVal === 1) p.inGameTutorialDone = true;
+                                savePlayerProfile(p);
+                                log("[🎓 TUTORIAL] set_Step -> " + stepVal);
+                            }
+                        } catch (eStStep) {}
+                    }, "void", ["int"])));
+
+                    // KeyVault.get_InGameTutorialInfo (0x10616D8) -> provide valid local tutorial song data (Hi High 1001)
+                    var cachedInGameTutInfo = NULL;
+                    Interceptor.replace(baseAddr.add(0x10616D8), keepCb(new NativeCallback(function () {
+                        try {
+                            if (!cachedInGameTutInfo || cachedInGameTutInfo.isNull()) {
+                                var tutDataKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "KeyVault/InGameTutorialData");
+                                if (tutDataKlass && !tutDataKlass.isNull()) {
+                                    cachedInGameTutInfo = il2cpp_object_new(tutDataKlass);
+                                    if (il2cpp_gchandle_new) il2cpp_gchandle_new(cachedInGameTutInfo, 2);
+                                } else {
+                                    cachedInGameTutInfo = Memory.alloc(0x80);
+                                }
+                                cachedInGameTutInfo.add(0x10).writeS16(1001); // musicCode = 1001 (Hi High)
+                                cachedInGameTutInfo.add(0x18).writePointer(NULL);
+                                cachedInGameTutInfo.add(0x20).writePointer(createIl2CppString("0"));
+                                cachedInGameTutInfo.add(0x28).writePointer(createIl2CppString("10"));
+                                cachedInGameTutInfo.add(0x30).writePointer(createIl2CppString("10"));
+                                cachedInGameTutInfo.add(0x38).writePointer(createIl2CppString("20"));
+                                cachedInGameTutInfo.add(0x40).writePointer(createIl2CppString("20"));
+                                cachedInGameTutInfo.add(0x48).writePointer(createIl2CppString("30"));
+                                cachedInGameTutInfo.add(0x50).writePointer(createIl2CppString("30"));
+                                cachedInGameTutInfo.add(0x58).writePointer(createIl2CppString("40"));
+                            }
+                            return cachedInGameTutInfo;
+                        } catch (eTutInfo) {
+                            return NULL;
+                        }
+                    }, "pointer", [])));
+
+                    // TutorialAssist.OpenAccountConfirmPopup (0x14E54F0) -> skip online Google/Dalcom account binding & complete cleanly
+                    var tutAssistCompleteFn = new NativeFunction(baseAddr.add(0x14E533C), "void", ["pointer", "bool", "pointer"]);
+                    Interceptor.replace(baseAddr.add(0x14E54F0), keepCb(new NativeCallback(function (assistThis, methodInfo) {
+                        log("[🎓 TUTORIAL] Skipping online AccountConfirmPopup -> TutorialAssist.Complete(false)");
+                        try {
+                            var p = loadPlayerProfile();
+                            if (p) {
+                                p.tutorialStep = -1;
+                                p.inGameTutorialDone = true;
+                                savePlayerProfile(p);
+                            }
+                        } catch (eAcP) {}
+                        try { tutAssistCompleteFn(assistThis, 0, NULL); } catch (eAcC) {}
+                    }, "void", ["pointer", "pointer"])));
+
+                    // Command.User.tutorialStepComplete (0xD3B998) -> offline tutorial progression + Revival Welcome Popup BEFORE Welcome Card Pack
+                    var tutStepInvokeFn = new NativeFunction(baseAddr.add(0x18F0A98), "void", ["pointer", "pointer", "pointer", "pointer"]);
+                    Interceptor.replace(baseAddr.add(0xD3B998), keepCb(new NativeCallback(function (cbPtr, stepVal, methodInfo) {
+                        log("[🎓 TUTORIAL RPC] Command.User.tutorialStepComplete(step=" + stepVal + ") intercepted offline!");
+                        try {
+                            var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            if (stepVal === 0) {
+                                // Step 0 (AUTOSYNC_PLAY) complete -> advance to PROFILE_SETTING (1)
+                                p.inGameTutorialDone = true;
+                                if (p.tutorialStep === 0) p.tutorialStep = 1;
+                                savePlayerProfile(p);
+                                var emptyProvide = (typeof toNativeRecentProvideList === "function") ? toNativeRecentProvideList([]) : NULL;
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    tutStepInvokeFn(cbPtr, NULL, emptyProvide, NULL);
+                                }
+                                return NULL;
+                            }
+                            if (stepVal === 1) {
+                                // Step 1 (PROFILE_SETTING) -> FIRST show Revival Welcome Popup (+300,000 RP & +2,000 Diamonds), THEN deliver Welcome Card Pack on OK!
+                                grantRevivalWelcomeBonusAndShowPopup(function () {
+                                    try {
+                                        deliverOfflineWelcomePack(function () {
+                                            var emptyProvide = (typeof globalThis.__toNativeRecentProvideList === "function")
+                                                ? globalThis.__toNativeRecentProvideList([])
+                                                : NULL;
+                                            if (cbPtr && !cbPtr.isNull()) {
+                                                tutStepInvokeFn(cbPtr, NULL, emptyProvide, NULL);
+                                            }
+                                        });
+                                    } catch (eWp) {
+                                        log("[-] Error delivering Welcome Card Pack: " + eWp.message);
+                                    }
+                                });
+                                return NULL;
+                            }
+                            // Any other step -> mark complete & invoke
+                            p.tutorialStep = -1;
+                            p.inGameTutorialDone = true;
+                            savePlayerProfile(p);
+                            var fallbackProvide = (typeof toNativeRecentProvideList === "function") ? toNativeRecentProvideList([]) : NULL;
+                            if (cbPtr && !cbPtr.isNull()) {
+                                tutStepInvokeFn(cbPtr, NULL, fallbackProvide, NULL);
+                            }
+                        } catch (eTutRpc) {
+                            log("[-] Error in tutorialStepComplete offline hook: " + eTutRpc.message);
+                        }
+                        return NULL;
+                    }, "pointer", ["pointer", "int16", "pointer"])));
+
+                    log("[🎓 TUTORIAL] Hooked TutorialControl + KeyVault.InGameTutorialInfo + Command.User.tutorialStepComplete + TutorialAssist!");
                 } catch (te) {
                     log("[-] Error hooking TutorialControl: " + te.message);
                 }
@@ -6087,7 +6359,7 @@ function initIl2Cpp(module) {
                     { index: 8, name: "Choerry", krName: "최리" },
                     { index: 9, name: "Yves", krName: "이브" },
                     { index: 10, name: "Go Won", krName: "고원" },
-                    { index: 11, name: "Olivia Hye", krName: "올리비아 혜" }
+                    { index: 11, name: "Hyeju", krName: "혜주" }
                 ];
 
                 var downloadPathKlass = NULL;
@@ -7027,7 +7299,7 @@ function initIl2Cpp(module) {
                             var cddArr = JSON.parse(rawCdd);
                             var pCodesArr = (typeof PLAYABLE_GROUP_CODES !== "undefined" && Array.isArray(PLAYABLE_GROUP_CODES))
                                 ? PLAYABLE_GROUP_CODES
-                                : [1001, 2001, 3001, 4001, 5001, 6001, 7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001, 18001, 19001, 20001, 21001, 22001];
+                                : [1001, 2001, 3001, 4001, 5001, 6001, 7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001, 18001, 19001, 20001, 21001, 22001, 23001];
                             var playableSet = {};
                             for (var pgi = 0; pgi < pCodesArr.length; pgi++) {
                                 playableSet[pCodesArr[pgi]] = true;
@@ -7128,7 +7400,8 @@ function initIl2Cpp(module) {
                                     analyticsData: gr.analyticsData || gName,
                                     equipableSlot: parseInt(gr.equipableSlot, 10) || aCodes.length || 11,
                                     emblemPath: resolveSharedUrlRelPath(gr.emblemImage, "asiudgasg/asodhsg/aweoijs/" + gCode + ".i.bytes"),
-                                    orderIndex: parseInt(gr.orderIndex, 10) || 0,
+                                    orderIndex: (gr.orderIndex !== undefined && gr.orderIndex !== null) ? (parseInt(gr.orderIndex, 10) || 0) : 0,
+                                    secondOrderIndex: (gr.secondOrderIndex !== undefined && gr.secondOrderIndex !== null) ? (parseInt(gr.secondOrderIndex, 10) || 0) : (parseInt(gr.orderIndex, 10) || 0),
                                     themeCodes: tCodes,
                                     artistCodes: aCodes
                                 };
@@ -7183,8 +7456,25 @@ function initIl2Cpp(module) {
                                 };
                             }
 
+                            var orderedPlayables = pCodesArr.slice().sort(function (a, b) {
+                                var ga = groupsObj[String(a)];
+                                var gb = groupsObj[String(b)];
+                                var oa = (ga && ga.orderIndex !== undefined) ? ga.orderIndex : 9999;
+                                var ob = (gb && gb.orderIndex !== undefined) ? gb.orderIndex : 9999;
+                                return (oa !== ob) ? (oa - ob) : (a - b);
+                            });
+                            var alphaSortedCodes = orderedPlayables.slice().sort(function (a, b) {
+                                var na = String((groupsObj[String(a)] && groupsObj[String(a)].name) || "").toLowerCase();
+                                var nb = String((groupsObj[String(b)] && groupsObj[String(b)].name) || "").toLowerCase();
+                                return (na < nb) ? -1 : (na > nb ? 1 : (a - b));
+                            });
+                            for (var ai = 0; ai < alphaSortedCodes.length; ai++) {
+                                var ag = groupsObj[String(alphaSortedCodes[ai])];
+                                if (ag) ag.alphaOrderIndex = ai;
+                            }
+
                             globalMetadataMap = {
-                                playableGroups: pCodesArr.slice(),
+                                playableGroups: orderedPlayables,
                                 groups: groupsObj,
                                 artists: artistsObj,
                                 themes: themesObj,
@@ -7392,7 +7682,8 @@ function initIl2Cpp(module) {
                                         code: g.code,
                                         name: getLocaleNameFromLcd(g.localeName, g.analyticsData || ("Group " + g.code)),
                                         equipableSlot: g.equipableSlot || 11,
-                                        orderIndex: g.orderIndex || 0,
+                                        orderIndex: (g.orderIndex !== undefined && g.orderIndex !== null) ? g.orderIndex : 0,
+                                        secondOrderIndex: (g.secondOrderIndex !== undefined && g.secondOrderIndex !== null) ? g.secondOrderIndex : (g.orderIndex || 0),
                                         integrateCode: g.integrateCode || null,
                                         emblemPath: resolveSharedUrlRelPath(g.emblemImage, "asiudgasg/asodhsg/aweoijs/" + g.code + ".i.bytes")
                                     };
@@ -7453,7 +7744,7 @@ function initIl2Cpp(module) {
                     1008: "Choerry",
                     1009: "Yves",
                     1010: "Go Won",
-                    1011: "Olivia Hye"
+                    1011: "Hyeju"
                 };
 
                 var themeNamesMap = {
@@ -7470,8 +7761,8 @@ function initIl2Cpp(module) {
 
                 var PLAYABLE_GROUP_CODES = [
                     1001, 2001, 3001, 4001, 5001, 6001,
-                    7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001,
-                    18001, 19001, 20001, 21001, 22001
+                    7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 22001, 16001, 17001,
+                    18001, 19001, 20001, 21001, 23001
                 ];
 
                 var loonaGroupData = NULL;
@@ -8353,11 +8644,11 @@ function initIl2Cpp(module) {
                         return gMeta ? (gMeta.equipableSlot || (gMeta.artistCodes ? gMeta.artistCodes.length : 11)) : 11;
                     }, "int16", ["pointer", "pointer"]));
 
-                    Interceptor.replace(baseAddr.add(0xCA4E10), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4E10), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
-                        return gMeta ? (gMeta.orderIndex || 1) : 1;
-                    }, "int", ["pointer", "pointer"]));
+                        return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
+                    }, "int", ["pointer", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xCA4C2C), new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
@@ -8389,15 +8680,19 @@ function initIl2Cpp(module) {
                         return gMeta ? (gMeta.majorGroupCode || gc) : gc;
                     }, "int16", ["pointer", "pointer"]));
 
-                    Interceptor.replace(baseAddr.add(0xCA4EA4), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4EA4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
-                        return gMeta ? (gMeta.isMajorGroup ? 1 : 0) : 1;
-                    }, "int", ["pointer", "pointer"]));
+                        if (gMeta && gMeta.alphaOrderIndex !== undefined && gMeta.alphaOrderIndex !== null) return gMeta.alphaOrderIndex;
+                        return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
+                    }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xC9A4E8), new NativeCallback(function (thisPtr, methodInfo) {
-                        return 1;
-                    }, "int", ["pointer", "pointer"]));
+                    Interceptor.replace(baseAddr.add(0xC9A4E8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromData(thisPtr);
+                        var gMeta = getGroupMetadata(gc);
+                        if (gMeta && gMeta.secondOrderIndex !== undefined && gMeta.secondOrderIndex !== null) return gMeta.secondOrderIndex;
+                        return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
+                    }, "int", ["pointer", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xCA5074), new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
@@ -8532,6 +8827,7 @@ function initIl2Cpp(module) {
                         "Yves": { birthday: "1997.05.24", debut: "2017.11.28", debutAlbum: "Yves" },
                         "Chuu": { birthday: "1999.10.20", debut: "2017.12.28", debutAlbum: "Chuu" },
                         "Go Won": { birthday: "2000.11.19", debut: "2018.01.30", debutAlbum: "Go Won" },
+                        "Hyeju": { birthday: "2001.11.13", debut: "2018.03.30", debutAlbum: "Olivia Hye" },
                         "Olivia Hye": { birthday: "2001.11.13", debut: "2018.03.30", debutAlbum: "Olivia Hye" }
                     };
 
@@ -8662,22 +8958,37 @@ function initIl2Cpp(module) {
 
                 // Replace GroupItem getters for name and emblem
                 try {
-                    Interceptor.replace(baseAddr.add(0xB56E7C), new NativeCallback(function (thisPtr, methodInfo) {
-                        var gc = (!thisPtr.isNull()) ? thisPtr.add(0x50).readS32() : 1001;
+                    function getGroupCodeFromGroupItem(thisPtr) {
+                        if (!thisPtr || thisPtr.isNull()) return 1001;
+                        try {
+                            var grpObj = thisPtr.add(0x10).readPointer();
+                            if (grpObj && !grpObj.isNull()) {
+                                var gdModel = grpObj.add(0x10).readPointer();
+                                if (gdModel && !gdModel.isNull()) {
+                                    var codeVal = gdModel.add(0x10).readS32();
+                                    if (codeVal > 0) return codeVal;
+                                }
+                            }
+                        } catch (eGiC) {}
+                        var fallback = thisPtr.add(0x50).readS32();
+                        return fallback > 0 ? fallback : 1001;
+                    }
+                    Interceptor.replace(baseAddr.add(0xB56E7C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromGroupItem(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB56E40), new NativeCallback(function (thisPtr, methodInfo) {
-                        var gc = (!thisPtr.isNull()) ? thisPtr.add(0x50).readS32() : 1001;
+                    }, "pointer", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB56E40), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromGroupItem(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB56EB8), new NativeCallback(function (thisPtr, methodInfo) {
-                        var gc = (!thisPtr.isNull()) ? thisPtr.add(0x50).readS32() : 1001;
+                    }, "pointer", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB56EB8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromGroupItem(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         var emb = gMeta ? gMeta.emblemPath : ("asiudgasg/asodhsg/aweoijs/" + gc + ".i.bytes");
                         return createDownloadPath(emb);
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on GroupItem getters (0xB56E7C, 0xB56E40, 0xB56EB8)!");
                 } catch (eGig) {
                     log("[-] Error replacing GroupItem getters: " + eGig.message);
@@ -8851,41 +9162,57 @@ function initIl2Cpp(module) {
                     log("[+] Byte patch on GroupItem.BonusCheck (0xB57C88): ret");
                 } catch (eBc) {}
 
-                // Direct byte patch on GoogleSignInControl.Awake (0xB9B304) -> ret
-                try {
-                    Memory.protect(baseAddr.add(0xB9B304), 4, "rwx");
-                    baseAddr.add(0xB9B304).writeByteArray([0xc0, 0x03, 0x5f, 0xd6]);
-                    log("[+] Byte patch on GoogleSignInControl.Awake (0xB9B304): ret");
-                } catch (eGsi) {}
-
-                // Direct byte patches to disable Google Mobile Ads, Tapjoy, Stan's Assets, NotifyControl, Facebook, DeepLink, and AdMob crashes
-                [
-                    0xB17894, // TapjoyUnityInit.Awake -> ret
-                    0x14E32A4, // TapjoyControl.Open -> ret
-                    0x14E38A0, // TapjoyControl.SetUserID -> ret
-                    0x14E36C4, // TapjoyControl.OnConnectSuccess -> ret
-                    0x14E37B0, // TapjoyControl.OnConnectFailure -> ret
-                    0xC108B0, // NotifyControl.Start -> ret
-                    0x1250674, // DeepLinkControl.Start -> ret
-                    0xD45408, // GoogleMobileAdsScript.Start -> ret
-                    0xD45478, // GoogleMobileAdsScript.AddAdUnit -> ret
-                    0xD45574, // GoogleMobileAdsScript.SetAdUnitId -> ret
-                    0xD45BAC, // GoogleMobileAdsScript.InitADX -> ret
-                    0x25ADC04, // MobileAdsEventExecutor.Awake -> ret
-                    0x12FE444, // SA.Android.Utilities.AN_Logger.Init -> ret
-                    0x12FE4B0, // SA.Android.Utilities.AN_Logger.InitNativeLogger -> ret
-                    0x1303434, // SA.Android.App.AN_PermissionsUtility.Init -> ret
-                    0x11E7508, // SA.CrossPlatform.App.UM_Application.Init -> ret
-                    0x11F4218, // SA.iOS.UIKit.ISN_UIApplication.Init -> ret
-                    0x1564414, // Facebook.Unity.CodelessUIInteractEvent.Awake -> ret
-                    0x1564540  // Facebook.Unity.CodelessUIInteractEvent.SetLoggerInitAndroid -> ret
-                ].forEach(function(rva) {
-                    try {
-                        Memory.protect(baseAddr.add(rva), 4, "rwx");
-                        baseAddr.add(rva).writeByteArray([0xc0, 0x03, 0x5f, 0xd6]);
-                    } catch (eGma) {}
-                });
-                log("[+] Byte patches on Tapjoy, NotifyControl, DeepLink, AdMob, Stan's Assets & Facebook applied: ret");
+                // Direct ARM64 ret byte patches (with I-Cache flush via Memory.patchCode) to disable Google Mobile Ads, Tapjoy, Tracking, Firebase, Stan's Assets, NotifyControl, Facebook, DeepLink, and AdMob
+                if (Process.arch === "arm64") {
+                    [
+                        0xB9B304,  // GoogleSignInControl.Awake -> ret
+                        0xB17894,  // TapjoyUnityInit.Awake -> ret
+                        0x14E32A4, // TrackingControl.Open -> ret
+                        0x14E38A0, // TrackingControl.SetUserID -> ret
+                        0x14E36C4, // TrackingControl.OnConnectSuccess -> ret
+                        0x14E37B0, // TrackingControl.OnConnectFailure -> ret
+                        0x14E3C1C, // TrackingControl.TrackPurchase -> ret
+                        0x14E3CB8, // TrackingControl.TrackEvent(3) -> ret
+                        0x14E3CBC, // TrackingControl.TrackEvent(5) -> ret
+                        0x14E026C, // TrackingControl.TrackEvent(8) -> ret
+                        0x14E4EC0, // TrackingControl.StartSession -> ret
+                        0x14E4E64, // TrackingControl.EndSession -> ret
+                        0x14E4F1C, // TrackingControl.SetTargetingData -> ret
+                        0x14DFFC0, // TrackingBusinessControl.SendProvideList -> ret
+                        0x14E0270, // TrackingBusinessControl.SendProvideList_EarnAds -> ret
+                        0x14E0A88, // TrackingBusinessControl.SendDiamond -> ret
+                        0x14E0C9C, // TrackingBusinessControl.SendRhythmPoint -> ret
+                        0xD328C0,  // FirebaseControl.InitializeFirebase -> ret
+                        0xD3298C,  // FirebaseControl.RequestFCMToken -> ret
+                        0xD32B18,  // FirebaseControl.CheckAppOpenByNotification -> ret
+                        0xD33A3C,  // FirebaseControl.SendAppOpenToServer -> ret
+                        0xD33E10,  // FirebaseControl.SubscribeTopic -> ret
+                        0xD33FA0,  // FirebaseControl.UnSubscribeTopic -> ret
+                        0xD340B8,  // FirebaseControl.SetUserID -> ret
+                        0xD2D7D0,  // FacebookControl.Init -> ret
+                        0xC108B0,  // NotifyControl.Start -> ret
+                        0x1250674, // DeepLinkControl.Start -> ret
+                        0xD45408,  // GoogleMobileAdsScript.Start -> ret
+                        0xD45478,  // GoogleMobileAdsScript.AddAdUnit -> ret
+                        0xD45574,  // GoogleMobileAdsScript.SetAdUnitId -> ret
+                        0xD45BAC,  // GoogleMobileAdsScript.InitADX -> ret
+                        0x25ADC04, // MobileAdsEventExecutor.Awake -> ret
+                        0x12FE444, // SA.Android.Utilities.AN_Logger.Init -> ret
+                        0x12FE4B0, // SA.Android.Utilities.AN_Logger.InitNativeLogger -> ret
+                        0x1303434, // SA.Android.App.AN_PermissionsUtility.Init -> ret
+                        0x11E7508, // SA.CrossPlatform.App.UM_Application.Init -> ret
+                        0x11F4218, // SA.iOS.UIKit.ISN_UIApplication.Init -> ret
+                        0x1564414, // Facebook.Unity.CodelessUIInteractEvent.Awake -> ret
+                        0x1564540  // Facebook.Unity.CodelessUIInteractEvent.SetLoggerInitAndroid -> ret
+                    ].forEach(function(rva) {
+                        try {
+                            Memory.patchCode(baseAddr.add(rva), 4, function(code) {
+                                code.writeU32(0xD65F03C0);
+                            });
+                        } catch (eGma) {}
+                    });
+                    log("[+] ARM64 Memory.patchCode ret applied on Tapjoy, Tracking, Firebase, NotifyControl, DeepLink, AdMob, Stan's Assets & Facebook!");
+                }
 
                 // =========================================================================
                 // INVENTORY STABILIZATION HOOKS & PROXIES
@@ -9059,39 +9386,32 @@ function initIl2Cpp(module) {
                     log("[-] Error replacing set_SelectedGroupCode: " + eSetSgc.message);
                 }
 
-                function createMockSmallCardParams(cardId, grade, level, isEquip, isPrism, isLock, isNew) {
+                var cachedCsvParamsKlass = NULL;
+                var cachedCsvParamsCtor = null;
+                function allocCardSmallViewParams() {
                     try {
-                        var baseItem = NULL;
-                        if (loonaCardItems && loonaCardItems.length > 0) {
-                            for (var i = 0; i < loonaCardItems.length; i++) {
-                                var it = loonaCardItems[i];
-                                if (it && !it.isNull()) {
-                                    var r = it.add(0x10).readPointer();
-                                    if (!r.isNull() && r.add(0x20).readS32() === cardId) {
-                                        baseItem = it;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (!baseItem || baseItem.isNull()) baseItem = loonaCardItems[0];
+                        if (!cachedCsvParamsKlass || cachedCsvParamsKlass.isNull()) {
+                            cachedCsvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardSmallView/Params");
                         }
-                        var p = NULL;
-                        if (baseItem && !baseItem.isNull()) {
-                            var getSmallFn = new NativeFunction(baseAddr.add(0xABEB30), "pointer", ["pointer", "pointer", "bool", "pointer"]);
-                            p = getSmallFn(baseItem, NULL, 0, NULL);
-                        }
-                        if (!p || p.isNull()) {
-                            try {
-                                var csvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardSmallView/Params");
-                                if (csvParamsKlass && !csvParamsKlass.isNull()) {
-                                    p = il2cpp_object_new(csvParamsKlass);
-                                    var csvCtorFn = new NativeFunction(baseAddr.add(0xE49E98), "void", ["pointer", "pointer"]);
-                                    csvCtorFn(p, NULL);
-                                }
-                            } catch (eCsvK) {}
-                        }
+                        if (!cachedCsvParamsKlass || cachedCsvParamsKlass.isNull()) return NULL;
+                        var p = il2cpp_object_new(cachedCsvParamsKlass);
                         if (!p || p.isNull()) return NULL;
+                        if (!cachedCsvParamsCtor) {
+                            cachedCsvParamsCtor = new NativeFunction(baseAddr.add(0xE49E98), "void", ["pointer", "pointer"]);
+                        }
+                        cachedCsvParamsCtor(p, NULL);
                         if (il2cpp_gchandle_new) il2cpp_gchandle_new(p, 2);
+                        return p;
+                    } catch (eAllocCsv) {
+                        log("[-] Error in allocCardSmallViewParams: " + eAllocCsv.message);
+                        return NULL;
+                    }
+                }
+
+                function createMockSmallCardParams(cardId, grade, level, isEquip, isPrism, isLock, isNew, isStencil) {
+                    try {
+                        var p = allocCardSmallViewParams();
+                        if (!p || p.isNull()) return NULL;
 
                         var isMaterial = (cardId >= 30000);
                         var cFolder = "wadceg";
@@ -9120,7 +9440,7 @@ function initIl2Cpp(module) {
                         p.add(0x52).writeU8(isNew ? 1 : 0);
                         p.add(0x53).writeU8(isLock ? 1 : 0);
                         p.add(0x54).writeU8(0); // isLeader = 0
-                        p.add(0x55).writeU8(0);
+                        p.add(0x55).writeU8(isStencil ? 1 : 0);
                         p.add(0x56).writeU8(0);
                         p.add(0x57).writeU8(0);
                         return p;
@@ -9130,30 +9450,22 @@ function initIl2Cpp(module) {
                     }
                 }
 
-                function createMockEmptySmallCardParams(cardId) {
+                function createMockEmptySmallCardParams(artistOrCardId, isStencil, explicitEmptyDp) {
                     try {
-                        var baseItem = NULL;
-                        if (loonaCardItems && loonaCardItems.length > 0) baseItem = loonaCardItems[0];
-                        var p = NULL;
-                        if (baseItem && !baseItem.isNull()) {
-                            var getSmallFn = new NativeFunction(baseAddr.add(0xABEB30), "pointer", ["pointer", "pointer", "bool", "pointer"]);
-                            p = getSmallFn(baseItem, NULL, 0, NULL);
-                        }
-                        if (!p || p.isNull()) {
-                            try {
-                                var csvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardSmallView/Params");
-                                if (csvParamsKlass && !csvParamsKlass.isNull()) {
-                                    p = il2cpp_object_new(csvParamsKlass);
-                                    var csvCtorFn = new NativeFunction(baseAddr.add(0xE49E98), "void", ["pointer", "pointer"]);
-                                    csvCtorFn(p, NULL);
-                                }
-                            } catch (eCsvK) {}
-                        }
+                        var p = allocCardSmallViewParams();
                         if (!p || p.isNull()) return NULL;
-                        if (il2cpp_gchandle_new) il2cpp_gchandle_new(p, 2);
 
-                        var emptyCode = (typeof cardIdToEmptyArtistMap !== "undefined" && cardIdToEmptyArtistMap[cardId]) || cardId;
-                        var photoDp = createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/" + emptyCode + "_s.i.bytes");
+                        var photoDp = (explicitEmptyDp && !explicitEmptyDp.isNull()) ? explicitEmptyDp : NULL;
+                        if ((!photoDp || photoDp.isNull()) && artistOrCardId > 0) {
+                            var metaAll = getGlobalMetadata();
+                            var artistMeta = (metaAll && metaAll.artists) ? metaAll.artists[artistOrCardId] : null;
+                            if (artistMeta && artistMeta.emptyImageSmall) {
+                                photoDp = createDownloadPath(artistMeta.emptyImageSmall);
+                            } else {
+                                var emptyCode = (typeof cardIdToEmptyArtistMap !== "undefined" && !artistMeta && cardIdToEmptyArtistMap[artistOrCardId]) || artistOrCardId;
+                                photoDp = createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/" + emptyCode + "_s.i.bytes");
+                            }
+                        }
 
                         p.add(0x10).writePointer(photoDp || NULL);
                         p.add(0x18).writePointer(NULL); // tierPath = null
@@ -9173,7 +9485,7 @@ function initIl2Cpp(module) {
                         p.add(0x52).writeU8(0);
                         p.add(0x53).writeU8(0);
                         p.add(0x54).writeU8(0);
-                        p.add(0x55).writeU8(0);
+                        p.add(0x55).writeU8(isStencil ? 1 : 0);
                         p.add(0x56).writeU8(0);
                         p.add(0x57).writeU8(0);
                         return p;
@@ -9183,6 +9495,7 @@ function initIl2Cpp(module) {
                     }
                 }
 
+                createMockLargeCardParamsRef = createMockLargeCardParams;
                 function createMockLargeCardParams(cardId, grade, level, isPrism) {
                     try {
                         var clvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardLargeView/Params");
@@ -9376,47 +9689,54 @@ function initIl2Cpp(module) {
 
                 // 6. ViewControl.GetSmallCardViewData (0xABEB30)
                 try {
-                    Interceptor.replace(baseAddr.add(0xABEB30), new NativeCallback(function (cardItem, artistData, isViewCard, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xABEB30), keepCb(new NativeCallback(function (cardItem, artistData, isStencil, methodInfo) {
                         ensureLoonaMocks();
                         try {
-                            var cId = 1001;
-                            var gr = 4;
-                            var lvl = 50;
-                            var isEq = false;
-                            try {
-                                if (cardItem && !cardItem.isNull()) {
-                                    var raw = cardItem.add(0x10).readPointer();
-                                    if (!raw.isNull()) {
-                                        var objIdStr = raw.add(0x10).readU64().toString();
-                                        cId = raw.add(0x20).readS32();
-                                        gr = raw.add(0x24).readS32();
-                                        lvl = raw.add(0x1C).readS16();
-                                        var isPrism = (raw.add(0x2A).readU8() === 1);
-                                        var profile = loadPlayerProfile();
-                                        if (profile && profile.inventoryCards) {
-                                            var found = profile.inventoryCards.find(function(c) {
-                                                return c.objectID && c.objectID.toString() === objIdStr;
-                                            });
-                                            if (found) {
-                                                isEq = !!found.isEquip;
-                                                gr = (found.grade !== undefined) ? found.grade : gr;
-                                                lvl = found.level || lvl;
-                                                if (found.isPrism !== undefined) isPrism = !!found.isPrism;
-                                            } else {
-                                                isEq = (raw.add(0x28).readU8() === 1);
-                                            }
-                                        } else {
-                                            isEq = (raw.add(0x28).readU8() === 1);
+                            var raw = (cardItem && !cardItem.isNull()) ? cardItem.add(0x10).readPointer() : NULL;
+                            if (!raw || raw.isNull()) {
+                                var emptyArtistCode = 0;
+                                var explicitEmptyDp = NULL;
+                                if (artistData && !artistData.isNull()) {
+                                    try {
+                                        var adModel = artistData.add(0x10).readPointer();
+                                        if (adModel && !adModel.isNull()) {
+                                            emptyArtistCode = adModel.add(0x10).readS32();
                                         }
+                                        var sDp = artistData.add(0x38).readPointer();
+                                        if (sDp && !sDp.isNull()) explicitEmptyDp = sDp;
+                                    } catch (eAdEmpty) {}
+                                }
+                                return createMockEmptySmallCardParams(emptyArtistCode, !!isStencil, explicitEmptyDp);
+                            }
+
+                            var objIdStr = raw.add(0x10).readU64().toString();
+                            var cId = raw.add(0x20).readS32();
+                            var gr = raw.add(0x24).readS32();
+                            var lvl = raw.add(0x1C).readS16();
+                            var isPrism = (raw.add(0x2A).readU8() === 1);
+                            var isEq = (raw.add(0x28).readU8() === 1);
+                            var isLock = false;
+                            try {
+                                var profile = loadPlayerProfile();
+                                if (profile && profile.inventoryCards) {
+                                    var found = profile.inventoryCards.find(function(c) {
+                                        return c.objectID && c.objectID.toString() === objIdStr;
+                                    });
+                                    if (found) {
+                                        isEq = !!found.isEquip;
+                                        isLock = !!found.isLock;
+                                        gr = (found.grade !== undefined) ? found.grade : gr;
+                                        lvl = found.level || lvl;
+                                        if (found.isPrism !== undefined) isPrism = !!found.isPrism;
                                     }
                                 }
-                            } catch (e) {}
-                            return createMockSmallCardParams(cId, gr, lvl, isEq, isPrism);
+                            } catch (eProfSm) {}
+                            return createMockSmallCardParams(cId, gr, lvl, isEq, isPrism, isLock, false, !!isStencil);
                         } catch (eGscv) {
                             log("[-] Error in GetSmallCardViewData proxy: " + eGscv.message);
                             return NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on ViewControl.GetSmallCardViewData (0xABEB30)!");
                 } catch (eGscvRep) {
                     log("[-] Error replacing GetSmallCardViewData: " + eGscvRep.message);
@@ -9424,30 +9744,44 @@ function initIl2Cpp(module) {
 
                 // 7. ViewControl.GetLargeCardViewData (0xABE5FC)
                 try {
-                    Interceptor.replace(baseAddr.add(0xABE5FC), new NativeCallback(function (cardItem, artistData, isViewCard, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xABE5FC), keepCb(new NativeCallback(function (cardItem, artistData, isViewCard, methodInfo) {
                         ensureLoonaMocks();
                         try {
-                            var cId = 1001;
-                            var gr = 4;
-                            var lvl = 50;
-                            var isPrism = false;
-                            try {
-                                if (cardItem && !cardItem.isNull()) {
-                                    var raw = cardItem.add(0x10).readPointer();
-                                    if (!raw.isNull()) {
-                                        cId = raw.add(0x20).readS32();
-                                        gr = raw.add(0x24).readS32();
-                                        lvl = raw.add(0x1C).readS16();
-                                        isPrism = (raw.add(0x2A).readU8() === 1);
-                                    }
+                            var raw = (cardItem && !cardItem.isNull()) ? cardItem.add(0x10).readPointer() : NULL;
+                            if (!raw || raw.isNull()) {
+                                var emptyArtistLg = 0;
+                                if (artistData && !artistData.isNull()) {
+                                    try {
+                                        var adModelLg = artistData.add(0x10).readPointer();
+                                        if (adModelLg && !adModelLg.isNull()) emptyArtistLg = adModelLg.add(0x10).readS32();
+                                    } catch (eAdLg) {}
                                 }
-                            } catch (e) {}
+                                var pLg = createMockLargeCardParams(emptyArtistLg || 1001, 0, 1, false);
+                                if (pLg && !pLg.isNull()) {
+                                    var emptyLgDp = (artistData && !artistData.isNull()) ? artistData.add(0x40).readPointer() : NULL;
+                                    if ((!emptyLgDp || emptyLgDp.isNull()) && emptyArtistLg > 0) {
+                                        emptyLgDp = createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/" + emptyArtistLg + "_l.i.bytes");
+                                    }
+                                    pLg.add(0x10).writePointer(emptyLgDp || NULL);
+                                    pLg.add(0x18).writePointer(NULL);
+                                    pLg.add(0x20).writeU8(0);
+                                    pLg.add(0x3C).writeS32(5); // tier = None
+                                    pLg.add(0x40).writeU8(0);
+                                    pLg.add(0x44).writeS32(0);
+                                    pLg.add(0x48).writeS32(0);
+                                }
+                                return pLg;
+                            }
+                            var cId = raw.add(0x20).readS32();
+                            var gr = raw.add(0x24).readS32();
+                            var lvl = raw.add(0x1C).readS16();
+                            var isPrism = (raw.add(0x2A).readU8() === 1);
                             return createMockLargeCardParams(cId, gr, lvl, isPrism);
                         } catch (eGlcv) {
                             log("[-] Error in GetLargeCardViewData proxy: " + eGlcv.message);
                             return NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on ViewControl.GetLargeCardViewData (0xABE5FC)!");
                 } catch (eGlcvRep) {
                     log("[-] Error replacing GetLargeCardViewData: " + eGlcvRep.message);
@@ -13297,10 +13631,10 @@ function initIl2Cpp(module) {
                 var profileUrlToLocalMap = {};
                 var lobbyBgUrlToLocalMap = {};
                 // CardBook UI & Asset Resolution Dictionaries
-                var cardbookBgMap = {"cardbook_mybg_double_plus.png": "1001", "cardbook_mybg_xx.png": "2001", "cardbook_mybg_hash.png": "3001", "cardbook_mybg_12.png": "4001", "cardbook_mybg_and.png": "5001", "cardbook_mybg_flip_that.png": "6001", "cardbook_mybg_heejin.png": "7001", "cardbook_mybg_hyunjin.png": "8001", "cardbook_mybg_haseul.png": "9001", "cardbook_mybg_yeojin.png": "10001", "cardbook_mybg_vivi.png": "11001", "cardbook_mybg_kim_lip.png": "12001", "cardbook_mybg_jin_soul.png": "13001", "cardbook_mybg_choerry.png": "14001", "cardbook_mybg_yves.png": "15001", "cardbook_mybg_go_won.png": "16001", "cardbook_mybg_olivia_hye.png": "17001", "cardbook_mybg_love_n_live.png": "18001", "cardbook_mybg_love_n_evil.png": "19001", "cardbook_mybg_mix_n_match.png": "20001", "cardbook_mybg_max_n_match.png": "21001", "cardbook_mybg_chuu.png": "22001"};
-                var cardbookEmblemMap = {"emblem_double_plus.png": "1001", "emblem_xx.png": "2001", "emblem_hash.png": "3001", "emblem_12.png": "4001", "emblem_and.png": "5001", "emblem_flip_that.png": "6001", "emblem_heejin.png": "7001", "emblem_hyunjin.png": "8001", "emblem_haseul.png": "9001", "emblem_yeojin.png": "10001", "emblem_vivi.png": "11001", "emblem_kim_lip.png": "12001", "emblem_jinsoul.png": "13001", "emblem_choerry.png": "14001", "emblem_yves.png": "15001", "emblem_gowon.png": "16001", "emblem_olivia_hye.png": "17001", "emblem_love_live.png": "18001", "emblem_love_evil.png": "19001", "emblem_mix_match.png": "20001", "emblem_max_match.png": "21001", "emblem_chuu.png": "22001"};
+                var cardbookBgMap = {"cardbook_mybg_double_plus.png": "1001", "cardbook_mybg_xx.png": "2001", "cardbook_mybg_hash.png": "3001", "cardbook_mybg_12.png": "4001", "cardbook_mybg_and.png": "5001", "cardbook_mybg_flip_that.png": "6001", "cardbook_mybg_heejin.png": "7001", "cardbook_mybg_hyunjin.png": "8001", "cardbook_mybg_haseul.png": "9001", "cardbook_mybg_yeojin.png": "10001", "cardbook_mybg_vivi.png": "11001", "cardbook_mybg_kim_lip.png": "12001", "cardbook_mybg_jin_soul.png": "13001", "cardbook_mybg_choerry.png": "14001", "cardbook_mybg_yves.png": "15001", "cardbook_mybg_go_won.png": "16001", "cardbook_mybg_olivia_hye.png": "17001", "cardbook_mybg_love_n_live.png": "18001", "cardbook_mybg_love_n_evil.png": "19001", "cardbook_mybg_mix_n_match.png": "20001", "cardbook_mybg_max_n_match.png": "21001", "cardbook_mybg_chuu.png": "22001", "cardbook_mybg_beauty_the_beat.png": "23001"};
+                var cardbookEmblemMap = {"emblem_double_plus.png": "1001", "emblem_xx.png": "2001", "emblem_hash.png": "3001", "emblem_12.png": "4001", "emblem_and.png": "5001", "emblem_flip_that.png": "6001", "emblem_heejin.png": "7001", "emblem_hyunjin.png": "8001", "emblem_haseul.png": "9001", "emblem_yeojin.png": "10001", "emblem_vivi.png": "11001", "emblem_kim_lip.png": "12001", "emblem_jinsoul.png": "13001", "emblem_choerry.png": "14001", "emblem_yves.png": "15001", "emblem_gowon.png": "16001", "emblem_olivia_hye.png": "17001", "emblem_love_live.png": "18001", "emblem_love_evil.png": "19001", "emblem_mix_match.png": "20001", "emblem_max_match.png": "21001", "emblem_chuu.png": "22001", "emblem_beauty_the_beat.png": "23001"};
                 var cardbookBadgeMap = {"icon_limited.png": "901", "icon_event.png": "902", "icon_original.png": "903"};
-                var cardbookThemeLogoMap = {"theme_l_hi_high.png": "1001_l", "theme_s_hi_high.png": "1001_s", "theme_l_heat.png": "1002_l", "theme_s_heat.png": "1002_s", "theme_l_stylish.png": "1003_l", "theme_s_stylish.png": "1003_s", "theme_l_take_me_high.png": "15003_l", "theme_s_take_me_high.png": "15003_s", "theme_l_perfect_love.png": "1005_l", "theme_s_perfect_love.png": "1005_s", "theme_l_favorite.png": "1006_l", "theme_s_favorite.png": "1006_s", "theme_l_you_know_you_know.png": "1007_l", "theme_s_you_know_you_know.png": "1007_s", "theme_l_only_you_love.png": "1008_l", "theme_s_only_you_love.png": "1008_s", "theme_l_make_you_mine.png": "1009_l", "theme_s_make_you_mine.png": "1009_s", "theme_l_butterfly.png": "2001_l", "theme_s_butterfly.png": "2001_s", "theme_l_satellite.png": "2002_l", "theme_s_satellite.png": "2002_s", "theme_l_where_you_at.png": "2003_l", "theme_s_where_you_at.png": "2003_s", "theme_l_colors.png": "2004_l", "theme_s_colors.png": "2004_s", "theme_l_curiosity.png": "2005_l", "theme_s_curiosity.png": "2005_s", "theme_l_wing_wing_wing.png": "2006_l", "theme_s_wing_wing_wing.png": "2006_s", "theme_l_wanna_go.png": "2007_l", "theme_s_wanna_go.png": "2007_s", "theme_l_number1.png": "3001_l", "theme_s_number1.png": "3001_s", "theme_l_oh_yes_i_am.png": "3002_l", "theme_s_oh_yes_i_am.png": "3002_s", "theme_l_so_what.png": "3003_l", "theme_s_so_what.png": "3003_s", "theme_l_365.png": "3004_l", "theme_s_365.png": "3004_s", "theme_l_my_number_1.png": "3005_l", "theme_s_my_number_1.png": "3005_s", "theme_l_im_so_bad.png": "3006_l", "theme_s_im_so_bad.png": "3006_s", "theme_l_who_am_i.png": "3007_l", "theme_s_who_am_i.png": "3007_s", "theme_l_four_seasons.png": "3008_l", "theme_s_four_seasons.png": "3008_s", "theme_l_fall_again.png": "4001_l", "theme_s_fall_again.png": "4001_s", "theme_l_why_not.png": "4002_l", "theme_s_why_not.png": "4002_s", "theme_l_oops.png": "4003_l", "theme_s_oops.png": "4003_s", "theme_l_voice.png": "4004_l", "theme_s_voice.png": "4004_s", "theme_l_hide_seek.png": "4005_l", "theme_s_hide_seek.png": "4005_s", "theme_l_your_voice.png": "4006_l", "theme_s_your_voice.png": "4006_s", "theme_l_universe.png": "4007_l", "theme_s_universe.png": "4007_s", "theme_l_i_love_myself.png": "4008_l", "theme_s_i_love_myself.png": "4008_s", "theme_l_dont_mind.png": "4009_l", "theme_s_dont_mind.png": "4009_s", "theme_l_dam_di_dam.png": "4010_l", "theme_s_dam_di_dam.png": "4010_s", "theme_l_i_like_it_like_that.png": "4011_l", "theme_s_i_like_it_like_that.png": "4011_s", "theme_l_starlight.png": "4012_l", "theme_s_starlight.png": "4012_s", "theme_l_ptt.png": "5001_l", "theme_s_ptt.png": "5001_s", "theme_l_be_honest.png": "5002_l", "theme_s_be_honest.png": "5002_s", "theme_l_wow.png": "5003_l", "theme_s_wow.png": "5003_s", "theme_l_dance_on_my_own.png": "5004_l", "theme_s_dance_on_my_own.png": "5004_s", "theme_l_time_to_shine.png": "5005_l", "theme_s_time_to_shine.png": "5005_s", "theme_l_a_different_night.png": "5006_l", "theme_s_a_different_night.png": "5006_s", "theme_l_paint_the_town.png": "5007_l", "theme_s_paint_the_town.png": "5007_s", "theme_l_ur.png": "5008_l", "theme_s_ur.png": "5008_s", "theme_l_hury_hury.png": "5009_l", "theme_s_hury_hury.png": "5009_s", "theme_l_every_night.png": "5010_l", "theme_s_every_night.png": "5010_s", "theme_l_need_u.png": "6001_l", "theme_s_need_u.png": "6001_s", "theme_l_pale_blue_dot.png": "6002_l", "theme_s_pale_blue_dot.png": "6002_s", "theme_l_loonatheworld.png": "6003_l", "theme_s_loonatheworld.png": "6003_s", "theme_l_flip_that.png": "6004_l", "theme_s_flip_that.png": "6004_s", "theme_l_playback.png": "6005_l", "theme_s_playback.png": "6005_s", "theme_l_pose.png": "6006_l", "theme_s_pose.png": "6006_s", "theme_l_bring_the_light.png": "6007_l", "theme_s_bring_the_light.png": "6007_s", "theme_l_go_my_way.png": "6008_l", "theme_s_go_my_way.png": "6008_s", "theme_l_that_that.png": "6009_l", "theme_s_that_that.png": "6009_s", "theme_l_under_the_sky.png": "6010_l", "theme_s_under_the_sky.png": "6010_s", "theme_l_heejin.png": "7001_l", "theme_s_heejin.png": "7001_s", "theme_l_hyunjin.png": "8003_l", "theme_s_hyunjin.png": "8003_s", "theme_l_be_there.png": "8002_l", "theme_s_be_there.png": "8002_s", "theme_l_haseul.png": "9001_l", "theme_s_haseul.png": "9001_s", "theme_l_the_carol.png": "9002_l", "theme_s_the_carol.png": "9002_s", "theme_l_yeojin.png": "10001_l", "theme_s_yeojin.png": "10001_s", "theme_l_yeojin_.png": "10002_l", "theme_s_yeojin_.png": "10002_s", "theme_l_vivi.png": "11003_l", "theme_s_vivi.png": "11003_s", "theme_l_i_need_you.png": "11002_l", "theme_s_i_need_you.png": "11002_s", "theme_l_kim_lip.png": "12001_l", "theme_s_kim_lip.png": "12001_s", "theme_l_twilight.png": "12002_l", "theme_s_twilight.png": "12002_s", "theme_l_queenlip.png": "12003_l", "theme_s_queenlip.png": "12003_s", "theme_l_jinsoul.png": "13001_l", "theme_s_jinsoul.png": "13001_s", "theme_l_love_letter.png": "13002_l", "theme_s_love_letter.png": "13002_s", "theme_l_jindori.png": "13003_l", "theme_s_jindori.png": "13003_s", "theme_l_choerry.png": "14001_l", "theme_s_choerry.png": "14001_s", "theme_l_puzzle.png": "14002_l", "theme_s_puzzle.png": "14002_s", "theme_l_cherry.png": "14003_l", "theme_s_cherry.png": "14003_s", "theme_l_yves.png": "15001_l", "theme_s_yves.png": "15001_s", "theme_l_d1.png": "15002_l", "theme_s_d1.png": "15002_s", "theme_l_go_won.png": "16001_l", "theme_s_go_won.png": "16001_s", "theme_l_my_one_only.png": "16002_l", "theme_s_my_one_only.png": "16002_s", "theme_l_gowon.png": "16003_l", "theme_s_gowon.png": "16003_s", "theme_l_olivia_hye.png": "17001_l", "theme_s_olivia_hye.png": "17001_s", "theme_l_rosy.png": "17002_l", "theme_s_rosy.png": "17002_s", "theme_l_oliviahye.png": "17003_l", "theme_s_oliviahye.png": "17003_s", "theme_l_love_live.png": "18001_l", "theme_s_love_live.png": "18001_s", "theme_l_a_valentine_girl.png": "18002_l", "theme_s_a_valentine_girl.png": "18002_s", "theme_l_you_and_me.png": "18003_l", "theme_s_you_and_me.png": "18003_s", "theme_l_rain_51db.png": "19001_l", "theme_s_rain_51db.png": "19001_s", "theme_l_sonatine.png": "19002_l", "theme_s_sonatine.png": "19002_s", "theme_l_fairy_tale.png": "19003_l", "theme_s_fairy_tale.png": "19003_s", "theme_l_loonatic.png": "20001_l", "theme_s_loonatic.png": "20001_s", "theme_l_girl_front.png": "20002_l", "theme_s_girl_front.png": "20002_s", "theme_l_sweet_crazy_love.png": "21001_l", "theme_s_sweet_crazy_love.png": "21001_s", "theme_l_uncover.png": "21002_l", "theme_s_uncover.png": "21002_s", "theme_l_chuu.png": "22001_l", "theme_s_chuu.png": "22001_s"};
+                var cardbookThemeLogoMap = {"theme_l_hi_high.png": "1001_l", "theme_s_hi_high.png": "1001_s", "theme_l_heat.png": "1002_l", "theme_s_heat.png": "1002_s", "theme_l_stylish.png": "1003_l", "theme_s_stylish.png": "1003_s", "theme_l_take_me_high.png": "15003_l", "theme_s_take_me_high.png": "15003_s", "theme_l_perfect_love.png": "1005_l", "theme_s_perfect_love.png": "1005_s", "theme_l_favorite.png": "1006_l", "theme_s_favorite.png": "1006_s", "theme_l_you_know_you_know.png": "1007_l", "theme_s_you_know_you_know.png": "1007_s", "theme_l_only_you_love.png": "1008_l", "theme_s_only_you_love.png": "1008_s", "theme_l_make_you_mine.png": "1009_l", "theme_s_make_you_mine.png": "1009_s", "theme_l_butterfly.png": "2001_l", "theme_s_butterfly.png": "2001_s", "theme_l_satellite.png": "2002_l", "theme_s_satellite.png": "2002_s", "theme_l_where_you_at.png": "2003_l", "theme_s_where_you_at.png": "2003_s", "theme_l_colors.png": "2004_l", "theme_s_colors.png": "2004_s", "theme_l_curiosity.png": "2005_l", "theme_s_curiosity.png": "2005_s", "theme_l_wing_wing_wing.png": "2006_l", "theme_s_wing_wing_wing.png": "2006_s", "theme_l_wanna_go.png": "2007_l", "theme_s_wanna_go.png": "2007_s", "theme_l_number1.png": "3001_l", "theme_s_number1.png": "3001_s", "theme_l_oh_yes_i_am.png": "3002_l", "theme_s_oh_yes_i_am.png": "3002_s", "theme_l_so_what.png": "3003_l", "theme_s_so_what.png": "3003_s", "theme_l_365.png": "3004_l", "theme_s_365.png": "3004_s", "theme_l_my_number_1.png": "3005_l", "theme_s_my_number_1.png": "3005_s", "theme_l_im_so_bad.png": "3006_l", "theme_s_im_so_bad.png": "3006_s", "theme_l_who_am_i.png": "3007_l", "theme_s_who_am_i.png": "3007_s", "theme_l_four_seasons.png": "3008_l", "theme_s_four_seasons.png": "3008_s", "theme_l_fall_again.png": "4001_l", "theme_s_fall_again.png": "4001_s", "theme_l_why_not.png": "4002_l", "theme_s_why_not.png": "4002_s", "theme_l_oops.png": "4003_l", "theme_s_oops.png": "4003_s", "theme_l_voice.png": "4004_l", "theme_s_voice.png": "4004_s", "theme_l_hide_seek.png": "4005_l", "theme_s_hide_seek.png": "4005_s", "theme_l_your_voice.png": "4006_l", "theme_s_your_voice.png": "4006_s", "theme_l_universe.png": "4007_l", "theme_s_universe.png": "4007_s", "theme_l_i_love_myself.png": "4008_l", "theme_s_i_love_myself.png": "4008_s", "theme_l_dont_mind.png": "4009_l", "theme_s_dont_mind.png": "4009_s", "theme_l_dam_di_dam.png": "4010_l", "theme_s_dam_di_dam.png": "4010_s", "theme_l_i_like_it_like_that.png": "4011_l", "theme_s_i_like_it_like_that.png": "4011_s", "theme_l_starlight.png": "4012_l", "theme_s_starlight.png": "4012_s", "theme_l_ptt.png": "5001_l", "theme_s_ptt.png": "5001_s", "theme_l_be_honest.png": "5002_l", "theme_s_be_honest.png": "5002_s", "theme_l_wow.png": "5003_l", "theme_s_wow.png": "5003_s", "theme_l_dance_on_my_own.png": "5004_l", "theme_s_dance_on_my_own.png": "5004_s", "theme_l_time_to_shine.png": "5005_l", "theme_s_time_to_shine.png": "5005_s", "theme_l_a_different_night.png": "5006_l", "theme_s_a_different_night.png": "5006_s", "theme_l_paint_the_town.png": "5007_l", "theme_s_paint_the_town.png": "5007_s", "theme_l_ur.png": "5008_l", "theme_s_ur.png": "5008_s", "theme_l_hury_hury.png": "5009_l", "theme_s_hury_hury.png": "5009_s", "theme_l_every_night.png": "5010_l", "theme_s_every_night.png": "5010_s", "theme_l_need_u.png": "6001_l", "theme_s_need_u.png": "6001_s", "theme_l_pale_blue_dot.png": "6002_l", "theme_s_pale_blue_dot.png": "6002_s", "theme_l_loonatheworld.png": "6003_l", "theme_s_loonatheworld.png": "6003_s", "theme_l_flip_that.png": "6004_l", "theme_s_flip_that.png": "6004_s", "theme_l_playback.png": "6005_l", "theme_s_playback.png": "6005_s", "theme_l_pose.png": "6006_l", "theme_s_pose.png": "6006_s", "theme_l_bring_the_light.png": "6007_l", "theme_s_bring_the_light.png": "6007_s", "theme_l_go_my_way.png": "6008_l", "theme_s_go_my_way.png": "6008_s", "theme_l_that_that.png": "6009_l", "theme_s_that_that.png": "6009_s", "theme_l_under_the_sky.png": "6010_l", "theme_s_under_the_sky.png": "6010_s", "theme_l_heejin.png": "7001_l", "theme_s_heejin.png": "7001_s", "theme_l_hyunjin.png": "8003_l", "theme_s_hyunjin.png": "8003_s", "theme_l_be_there.png": "8002_l", "theme_s_be_there.png": "8002_s", "theme_l_haseul.png": "9001_l", "theme_s_haseul.png": "9001_s", "theme_l_the_carol.png": "9002_l", "theme_s_the_carol.png": "9002_s", "theme_l_yeojin.png": "10001_l", "theme_s_yeojin.png": "10001_s", "theme_l_yeojin_.png": "10002_l", "theme_s_yeojin_.png": "10002_s", "theme_l_vivi.png": "11003_l", "theme_s_vivi.png": "11003_s", "theme_l_i_need_you.png": "11002_l", "theme_s_i_need_you.png": "11002_s", "theme_l_kim_lip.png": "12001_l", "theme_s_kim_lip.png": "12001_s", "theme_l_twilight.png": "12002_l", "theme_s_twilight.png": "12002_s", "theme_l_queenlip.png": "12003_l", "theme_s_queenlip.png": "12003_s", "theme_l_jinsoul.png": "13001_l", "theme_s_jinsoul.png": "13001_s", "theme_l_love_letter.png": "13002_l", "theme_s_love_letter.png": "13002_s", "theme_l_jindori.png": "13003_l", "theme_s_jindori.png": "13003_s", "theme_l_choerry.png": "14001_l", "theme_s_choerry.png": "14001_s", "theme_l_puzzle.png": "14002_l", "theme_s_puzzle.png": "14002_s", "theme_l_cherry.png": "14003_l", "theme_s_cherry.png": "14003_s", "theme_l_yves.png": "15001_l", "theme_s_yves.png": "15001_s", "theme_l_d1.png": "15002_l", "theme_s_d1.png": "15002_s", "theme_l_go_won.png": "16001_l", "theme_s_go_won.png": "16001_s", "theme_l_my_one_only.png": "16002_l", "theme_s_my_one_only.png": "16002_s", "theme_l_gowon.png": "16003_l", "theme_s_gowon.png": "16003_s", "theme_l_olivia_hye.png": "17001_l", "theme_s_olivia_hye.png": "17001_s", "theme_l_rosy.png": "17002_l", "theme_s_rosy.png": "17002_s", "theme_l_oliviahye.png": "17003_l", "theme_s_oliviahye.png": "17003_s", "theme_l_love_live.png": "18001_l", "theme_s_love_live.png": "18001_s", "theme_l_a_valentine_girl.png": "18002_l", "theme_s_a_valentine_girl.png": "18002_s", "theme_l_you_and_me.png": "18003_l", "theme_s_you_and_me.png": "18003_s", "theme_l_rain_51db.png": "19001_l", "theme_s_rain_51db.png": "19001_s", "theme_l_sonatine.png": "19002_l", "theme_s_sonatine.png": "19002_s", "theme_l_fairy_tale.png": "19003_l", "theme_s_fairy_tale.png": "19003_s", "theme_l_loonatic.png": "20001_l", "theme_s_loonatic.png": "20001_s", "theme_l_girl_front.png": "20002_l", "theme_s_girl_front.png": "20002_s", "theme_l_sweet_crazy_love.png": "21001_l", "theme_s_sweet_crazy_love.png": "21001_s", "theme_l_uncover.png": "21002_l", "theme_s_uncover.png": "21002_s", "theme_l_chuu.png": "22001_l", "theme_s_chuu.png": "22001_s", "theme_l_love4eva.png": "23001_l", "theme_s_love4eva.png": "23001_s"};
                 var cardbookThemeBadges = {"1001": [], "1002": [901], "1003": [902, 903], "1004": [901], "1005": [902, 903], "1007": [901], "1008": [901], "1009": [901], "2002": [901], "2003": [902, 903], "2004": [901], "2005": [902, 903], "2007": [901], "3003": [901], "3004": [901], "3005": [901], "3006": [901], "3007": [901], "3008": [901], "4002": [901], "4003": [901], "4004": [901], "4005": [901], "4006": [901], "4007": [901], "4009": [901], "4010": [901], "4011": [901], "4012": [901], "5002": [901], "5003": [902, 903], "5004": [901], "5005": [902, 903], "5006": [901], "5007": [901], "5008": [901], "5009": [901], "5010": [901], "6002": [901, 902], "6004": [901], "6005": [901], "6007": [902, 903], "6008": [901], "6010": [901], "7002": [901], "7003": [901, 902], "8002": [901], "8003": [901, 902], "9002": [901], "9003": [901, 902], "10002": [901], "10003": [901, 902], "11002": [901], "11003": [901, 902], "12002": [901], "12003": [901, 902], "13002": [901], "13003": [901, 902], "14002": [901], "14003": [901, 902], "15002": [901], "15003": [901, 902], "16002": [901], "16003": [901, 902], "17002": [901], "17003": [901, 902], "18002": [901], "19002": [901], "20002": [901]};
 
                 function getBaseGroupCode(gc) {
@@ -13320,6 +13654,7 @@ function initIl2Cpp(module) {
                     if (gc >= 20001 && gc <= 20002) return 20001;
                     if (gc >= 21001 && gc <= 21002) return 21001;
                     if (gc >= 22001 && gc <= 22003) return 22001;
+                    if (gc >= 23001 && gc <= 23004) return 23001;
                     var directEmb = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/aweoijs/" + gc + ".i.bytes";
                     if (fileExists(directEmb) || fileExists(directEmb + ".png")) return gc;
                     var gMetaBase = getGroupMetadata(gc);
@@ -13831,110 +14166,117 @@ function initIl2Cpp(module) {
                         dummyKeyVaultInstance.add(0x28).writePointer(dummyGameControlData);
                         dummyKeyVaultInstance.add(0x90).writePointer(dummyServerSetting);
 
-                        Interceptor.replace(baseAddr.add(0x1061598), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x1061598), keepCb(new NativeCallback(function() {
                             return dummyGameControlData;
-                        }, "pointer", []));
+                        }, "pointer", [])));
                         log("[+] Interceptor.replace installed on KeyVault.get_GameControlDataInfo (0x1061598)!");
 
-                        Interceptor.replace(baseAddr.add(0x10613AC), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x10613AC), keepCb(new NativeCallback(function() {
                             return dummyKeyVaultInstance;
-                        }, "pointer", []));
+                        }, "pointer", [])));
                         log("[+] Interceptor.replace installed on KeyVault.get_Instance (0x10613AC)!");
 
                         // KeyVault.ServerSetting stubs (universal offline fallback):
                         // Init (0xB5BED8) -> no-op
-                        Interceptor.replace(baseAddr.add(0xB5BED8), new NativeCallback(function(thisPtr) {}, "void", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0xB5BED8), keepCb(new NativeCallback(function(thisPtr) {}, "void", ["pointer"])));
                         // Find (0xB5C378) -> returns null
-                        Interceptor.replace(baseAddr.add(0xB5C378), new NativeCallback(function(thisPtr, code) {
+                        Interceptor.replace(baseAddr.add(0xB5C378), keepCb(new NativeCallback(function(thisPtr, code) {
                             return ptr(0);
-                        }, "pointer", ["pointer", "int"]));
+                        }, "pointer", ["pointer", "int"])));
                         // get_ServerList (0xB5C660) -> returns null
-                        Interceptor.replace(baseAddr.add(0xB5C660), new NativeCallback(function(thisPtr) {
+                        Interceptor.replace(baseAddr.add(0xB5C660), keepCb(new NativeCallback(function(thisPtr) {
                             return ptr(0);
-                        }, "pointer", ["pointer"]));
+                        }, "pointer", ["pointer"])));
                         log("[+] Interceptor.replace installed on all KeyVault.ServerSetting methods!");
 
-                        // TrackingControl stubs (Tapjoy offline bypass)
-                        Interceptor.replace(baseAddr.add(0x14E32A4), new NativeCallback(function() {}, "void", []));
-                        Interceptor.replace(baseAddr.add(0x14E36C4), new NativeCallback(function() {}, "void", []));
-                        log("[+] Interceptor.replace installed on TrackingControl.Open & OnConnectSuccess!");
+                        // FirebaseControl.Initialize (0xD325A8) -> invoke callback immediately if provided
+                        Interceptor.replace(baseAddr.add(0xD325A8), keepCb(new NativeCallback(function(cb) {
+                            try {
+                                if (cb && !cb.isNull()) invokeSystemAction(cb);
+                            } catch (eFbInit) {}
+                        }, "void", ["pointer"])));
+
+                        // TrackingControl placement callbacks -> return false immediately
+                        var invokeBoolActFn = new NativeFunction(baseAddr.add(0x18DA934), "void", ["pointer", "bool", "pointer"]);
+                        Interceptor.replace(baseAddr.add(0x14E43A4), keepCb(new NativeCallback(function(placement, cb) {
+                            try { if (cb && !cb.isNull()) invokeBoolActFn(cb, 0, NULL); } catch (eTr1) {}
+                        }, "void", ["pointer", "pointer"])));
+                        Interceptor.replace(baseAddr.add(0x14E44E4), keepCb(new NativeCallback(function(placement, cb) {
+                            try { if (cb && !cb.isNull()) invokeBoolActFn(cb, 0, NULL); } catch (eTr2) {}
+                        }, "void", ["pointer", "pointer"])));
                     } catch (eKv) {
                         log("[-] Error replacing KeyVault / TrackingControl: " + eKv.message);
                     }
 
-                    // NetworkControl offline stubs (immediate native resolution)
+                    // NetworkControl offline stubs (immediate native resolution, pinned with keepCb)
                     try {
                         // NetworkControl.<OnOpen>d__86.MoveNext (0xEEE170) -> returns false (coroutine completed)
-                        Interceptor.replace(baseAddr.add(0xEEE170), new NativeCallback(function(thisPtr) {
+                        Interceptor.replace(baseAddr.add(0xEEE170), keepCb(new NativeCallback(function(thisPtr) {
                             return 0;
-                        }, "bool", ["pointer"]));
+                        }, "bool", ["pointer"])));
 
                         // NetworkControl.get_IsOpened (0xC06354) -> true
-                        Interceptor.replace(baseAddr.add(0xC06354), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC06354), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_IsMaintenanceChecked (0xC06424) -> true
-                        Interceptor.replace(baseAddr.add(0xC06424), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC06424), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_IsDone (0xC0668C) -> true
-                        Interceptor.replace(baseAddr.add(0xC0668C), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC0668C), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_IsValid (0xC066F0) -> true
-                        Interceptor.replace(baseAddr.add(0xC066F0), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC066F0), keepCb(new NativeCallback(function() {
                             return 1;
-                        }, "bool", []));
+                        }, "bool", [])));
 
                         // NetworkControl.get_ServerState (0xC067FC) -> 0 (Normal)
-                        Interceptor.replace(baseAddr.add(0xC067FC), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0xC067FC), keepCb(new NativeCallback(function() {
                             return 0;
-                        }, "int", []));
+                        }, "int", [])));
 
                         // NetworkControl.CheckServerUrl (0xC080B8) -> no-op
-                        Interceptor.replace(baseAddr.add(0xC080B8), new NativeCallback(function() {}, "void", []));
+                        Interceptor.replace(baseAddr.add(0xC080B8), keepCb(new NativeCallback(function() {}, "void", [])));
 
                         // NetworkControl.CheckServerUrl_Step2 (0xC08384) -> no-op
-                        Interceptor.replace(baseAddr.add(0xC08384), new NativeCallback(function() {}, "void", []));
+                        Interceptor.replace(baseAddr.add(0xC08384), keepCb(new NativeCallback(function() {}, "void", [])));
 
                         // NetworkControl.SetManifest (0xC083E0) -> no-op
-                        Interceptor.replace(baseAddr.add(0xC083E0), new NativeCallback(function(str) {}, "void", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0xC083E0), keepCb(new NativeCallback(function(str) {}, "void", ["pointer"])));
 
                         // EntryScene.get_IsAllCompleted (0xE20628) -> returns true (1)
-                        Interceptor.replace(baseAddr.add(0xE20628), new NativeCallback(function(thisPtr) {
+                        Interceptor.replace(baseAddr.add(0xE20628), keepCb(new NativeCallback(function(thisPtr) {
                             return 1;
-                        }, "bool", ["pointer"]));
+                        }, "bool", ["pointer"])));
 
                         log("[+] Interceptor.replace installed on NetworkControl & EntryScene offline stubs!");
                     } catch (eNet) {
                         log("[-] Error replacing NetworkControl / EntryScene: " + eNet.message);
                     }
 
-                    // AdPopcorn & GoogleMobileAds offline stubs
+                    // AdPopcorn offline stubs (GoogleMobileAdsScript already ret-patched via Memory.patchCode)
                     try {
                         // AdPopcornControl.Initialize (0x12225EC) -> no-op
-                        Interceptor.replace(baseAddr.add(0x12225EC), new NativeCallback(function() {}, "void", []));
+                        Interceptor.replace(baseAddr.add(0x12225EC), keepCb(new NativeCallback(function() {}, "void", [])));
                         // AdPopcornControl.SetUserID (0x12233F0) -> no-op
-                        Interceptor.replace(baseAddr.add(0x12233F0), new NativeCallback(function(uid) {}, "void", ["pointer"]));
+                        Interceptor.replace(baseAddr.add(0x12233F0), keepCb(new NativeCallback(function(uid) {}, "void", ["pointer"])));
                         // AdPopcornControl.get_IsOnAdPopcorn (0x122DA10) -> false (0)
-                        Interceptor.replace(baseAddr.add(0x122DA10), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x122DA10), keepCb(new NativeCallback(function() {
                             return 0;
-                        }, "bool", []));
+                        }, "bool", [])));
                         // AdPopcornOfferwallUnityPluginAOS.getInstance (0x122DA78) -> null
-                        Interceptor.replace(baseAddr.add(0x122DA78), new NativeCallback(function() {
+                        Interceptor.replace(baseAddr.add(0x122DA78), keepCb(new NativeCallback(function() {
                             return ptr(0);
-                        }, "pointer", []));
+                        }, "pointer", [])));
 
-                        // GoogleMobileAdsScript.InitADX (0xD45BAC) -> no-op
-                        Interceptor.replace(baseAddr.add(0xD45BAC), new NativeCallback(function(cb) {}, "void", ["pointer"]));
-                        // GoogleMobileAdsScript.Start (0xD45408) -> no-op
-                        Interceptor.replace(baseAddr.add(0xD45408), new NativeCallback(function(thiz) {}, "void", ["pointer"]));
-                        log("[+] Interceptor.replace installed on AdPopcorn & AdMob offline stubs!");
+                        log("[+] Interceptor.replace installed on AdPopcorn offline stubs!");
                     } catch (eAds) {
-                        log("[-] Error replacing AdPopcorn / AdMob: " + eAds.message);
+                        log("[-] Error replacing AdPopcorn: " + eAds.message);
                     }
 
                     // get_IsRCard (0xB523E4)
@@ -17187,51 +17529,8 @@ function initIl2Cpp(module) {
                         baseAddr.add(0x18ED71C).writeU32(0xD503201F); // nop
                         log("[🛡️ ACTION_INVOKE SHIELD] Patched Action<int, object>.Invoke to safe non-null guard!");
 
-                        // Shield 6: LivenessState::TraverseObject (0x9F89A4) - validate x0 (>= 0x1000_0000 canonical) and x2 ([0x10, 0x80) Scudo-untagged) at 0xD620B8
-                        Memory.protect(baseAddr.add(0xD620B8), 72, "rwx");
-                        baseAddr.add(0xD620B8).writeU32(0xF240081F); // tst x0, #7
-                        baseAddr.add(0xD620BC).writeU32(0x54000201); // b.ne #0xD620FC
-                        baseAddr.add(0xD620C0).writeU32(0xD370FC0B); // lsr x11, x0, #48
-                        baseAddr.add(0xD620C4).writeU32(0xB50001CB); // cbnz x11, #0xD620FC
-                        baseAddr.add(0xD620C8).writeU32(0xD35CFC0B); // lsr x11, x0, #28
-                        baseAddr.add(0xD620CC).writeU32(0xB400018B); // cbz x11, #0xD620FC
-                        baseAddr.add(0xD620D0).writeU32(0xF9400008); // ldr x8, [x0]
-                        baseAddr.add(0xD620D4).writeU32(0x927FF902); // and x2, x8, #0xfffffffffffffffe
-                        baseAddr.add(0xD620D8).writeU32(0xF240085F); // tst x2, #7
-                        baseAddr.add(0xD620DC).writeU32(0x54000101); // b.ne #0xD620FC
-                        baseAddr.add(0xD620E0).writeU32(0xD360DC4B); // ubfx x11, x2, #32, #24
-                        baseAddr.add(0xD620E4).writeU32(0xD100416B); // sub x11, x11, #0x10
-                        baseAddr.add(0xD620E8).writeU32(0xF101C17F); // cmp x11, #0x70
-                        baseAddr.add(0xD620EC).writeU32(0x54000082); // b.hs #0xD620FC
-                        baseAddr.add(0xD620F0).writeU32(0xAA0103E3); // mov x3, x1
-                        baseAddr.add(0xD620F4).writeU32(0x39402048); // ldrb w8, [x2, #8]
-                        baseAddr.add(0xD620F8).writeU32(0x17F25A2F); // b #0x9F89B4
-                        baseAddr.add(0xD620FC).writeU32(0xD65F03C0); // ret
-                        Memory.protect(baseAddr.add(0xD620B8), 72, "r-x");
-                        Memory.protect(baseAddr.add(0x9F89A4), 16, "rwx");
-                        baseAddr.add(0x9F89A4).writeU32(0x140DA5C5); // b #0xD620B8
-                        baseAddr.add(0x9F89A8).writeU32(0xD503201F); // nop
-                        baseAddr.add(0x9F89AC).writeU32(0xD503201F); // nop
-                        baseAddr.add(0x9F89B0).writeU32(0xD503201F); // nop
-                        Memory.protect(baseAddr.add(0x9F89A4), 16, "r-x");
-                        log("[🛡️ LIVENESS_TRAVERSE SHIELD] Patched Liveness::TraverseObject (0x9F89A4 -> 0xD620B8) with safe x0 & Scudo-untagged x2 guards!");
-
-                        // Shield 7: Class::Init (0x9EA96C) - universal shield against Scudo tagged pointers in Graphic.Raycast / type checks
-                        Memory.protect(baseAddr.add(0xD62090), 40, "rwx");
-                        baseAddr.add(0xD62090).writeU32(0xB4000100); // cbz x0, #0xD620B0
-                        baseAddr.add(0xD62094).writeU32(0xD378DC08); // lsl x8, x0, #8
-                        baseAddr.add(0xD62098).writeU32(0xD368FD08); // lsr x8, x8, #40
-                        baseAddr.add(0xD6209C).writeU32(0xF100411F); // cmp x8, #0x10
-                        baseAddr.add(0xD620A0).writeU32(0x54000083); // b.lo #0xD620B0
-                        baseAddr.add(0xD620A4).writeU32(0xD10103FF); // sub sp, sp, #0x40
-                        baseAddr.add(0xD620A8).writeU32(0xA90157F6); // stp x22, x21, [sp, #0x10]
-                        baseAddr.add(0xD620AC).writeU32(0x17F22232); // b #0x9EA974
-                        baseAddr.add(0xD620B0).writeU32(0x2A1F03E0); // mov w0, wzr
-                        baseAddr.add(0xD620B4).writeU32(0xD65F03C0); // ret
-                        Memory.protect(baseAddr.add(0x9EA96C), 8, "rwx");
-                        baseAddr.add(0x9EA96C).writeU32(0x140DDDC9); // b #0xD62090
-                        baseAddr.add(0x9EA970).writeU32(0xD503201F); // nop
-                        log("[🛡️ CLASS_INIT SHIELD] Patched Class::Init (0x9EA96C) to safe Scudo-filtered trampoline!");
+                        // Shields 6 & 7 (Liveness::TraverseObject, TraverseGCDescriptor, Class::Init) installed early in installNativeStabilityShields
+                        installNativeStabilityShields(baseAddr);
                     } catch (eOnOpen) {
                         log("[-] Error patching LiveThemeBookScene virtual calls: " + eOnOpen.message);
                     }
@@ -18419,6 +18718,7 @@ function initIl2Cpp(module) {
                             activeOfflineLanguageCode = parseInt(bootLangProf.language, 10);
                         }
                     } catch (eBootLang) {}
+                    globalThis.__activeOfflineLanguageCode = activeOfflineLanguageCode;
 
                     var lcdLocaleTable = null;
                     var lcdLocaleLoaded = false;
@@ -18457,10 +18757,31 @@ function initIl2Cpp(module) {
                         if (!rec) return undefined;
                         var langCode = (overrideLang !== undefined && overrideLang !== null) ? parseInt(overrideLang, 10) : activeOfflineLanguageCode;
                         var col = LANGUAGE_CODE_TO_COL[langCode] || "enUS";
-                        if (rec[col] !== undefined && rec[col].length > 0) return rec[col];
-                        if (rec.enUS !== undefined && rec.enUS.length > 0) return rec.enUS;
-                        if (rec.koKR !== undefined && rec.koKR.length > 0) return rec.koKR;
-                        return undefined;
+                        var outStr;
+                        if (rec[col] !== undefined && rec[col].length > 0) outStr = rec[col];
+                        else if (rec.enUS !== undefined && rec.enUS.length > 0) outStr = rec.enUS;
+                        else if (rec.koKR !== undefined && rec.koKR.length > 0) outStr = rec.koKR;
+                        else return undefined;
+
+                        // Dynamically replace stale 2022 Oct 14 event period dates with current KST month range
+                        if (outStr.indexOf("Oct 14") !== -1 || outStr.indexOf("10. 14.") !== -1) {
+                            try {
+                                var nowKst = new Date(Date.now() + 9 * 3600000);
+                                var ky = nowKst.getUTCFullYear();
+                                var km = nowKst.getUTCMonth(); // 0..11
+                                var lastDay = new Date(Date.UTC(ky, km + 1, 0)).getUTCDate();
+                                var dow1 = new Date(Date.UTC(ky, km, 1)).getUTCDay();
+                                var dowEnd = new Date(Date.UTC(ky, km, lastDay)).getUTCDay();
+                                var enMon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][km];
+                                var enDow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                                var koDow = ["일", "월", "화", "수", "목", "금", "토"];
+                                var enRange = enMon + " 1 (" + enDow[dow1] + ") ~ " + enMon + " " + lastDay + " (" + enDow[dowEnd] + ")";
+                                var koRange = (km + 1) + ". 1. (" + koDow[dow1] + ") ~ " + (km + 1) + ". " + lastDay + ". (" + koDow[dowEnd] + ")";
+                                outStr = outStr.replace(/Oct 14 \(Fri\) ~ (?:Oct 27 \(Thu\)|Nov 11 \(Fri\)(?: 2 PM)?)/g, enRange);
+                                outStr = outStr.replace(/10\. 14\. \(금\) ~ (?:10\. 27\. \(목\)|11\. 11\. \(금\))/g, koRange);
+                            } catch (eDynDt) {}
+                        }
+                        return outStr;
                     }
 
                     // Expose localized sort button label helper for InvenSortView (0=Low, 1=High, 2=New)
@@ -18536,6 +18857,7 @@ function initIl2Cpp(module) {
                                     var bootProf = loadPlayerProfile();
                                     if (bootProf && bootProf.language !== undefined && LANGUAGE_CODE_TO_COL[bootProf.language]) {
                                         activeOfflineLanguageCode = parseInt(bootProf.language, 10);
+                                        globalThis.__activeOfflineLanguageCode = activeOfflineLanguageCode;
                                         log("[🌐 LANG BOOT] Preserved saved offline language=" + activeOfflineLanguageCode + " (" + LANGUAGE_CODE_TO_COL[activeOfflineLanguageCode] + ")");
                                         return;
                                     }
@@ -18544,6 +18866,7 @@ function initIl2Cpp(module) {
                                 return;
                             }
                             activeOfflineLanguageCode = langVal;
+                            globalThis.__activeOfflineLanguageCode = activeOfflineLanguageCode;
                             try {
                                 var profL = loadPlayerProfile() || createDefaultProfile("Orbit");
                                 profL.language = langVal;
@@ -20322,6 +20645,34 @@ function initIl2Cpp(module) {
                 var testIntensifyMode = "normal"; // "normal", "force_fail", "force_success", "step_demo"
                 var activePopupSession = null;
 
+                function isEligibleMaterialRaw(targetRaw, matRaw, isUpgradeMode) {
+                    try {
+                        if (!targetRaw || targetRaw.isNull() || !matRaw || matRaw.isNull()) return false;
+                        var tObjKey = objIdKey(targetRaw.add(0x10).readS64());
+                        var mObjKey = objIdKey(matRaw.add(0x10).readS64());
+                        if (tObjKey === mObjKey) return false;
+                        if (matRaw.add(0x28).readU8() !== 0) return false; // isEquip
+                        if (matRaw.add(0x29).readU8() !== 0) return false; // isLock
+                        if (isUpgradeMode) {
+                            var tCId = targetRaw.add(0x20).readS32();
+                            var mCId = matRaw.add(0x20).readS32();
+                            if (isPowerUpMaterialCard(mCId)) return false;
+                            var tGr = targetRaw.add(0x24).readS32();
+                            var mGr = matRaw.add(0x24).readS32();
+                            var mLvl = matRaw.add(0x1C).readS16();
+                            if (mGr !== tGr || mLvl < 5) return false;
+                            var tMeta = getCardMetadata(tCId);
+                            var mMeta = getCardMetadata(mCId);
+                            var tArt = tMeta ? tMeta.artistID : 0;
+                            var mArt = mMeta ? mMeta.artistID : 0;
+                            if (tArt !== mArt) return false;
+                        }
+                        return true;
+                    } catch (eElig) {
+                        return false;
+                    }
+                }
+
                 function capturePopupSessionFromScene(targetCardOverride, matListOverride) {
                     try {
                         var sceneThis = activeInventorySceneInstance;
@@ -20367,6 +20718,8 @@ function initIl2Cpp(module) {
                                             level: mRaw.add(0x1C).readS16(),
                                             cardId: mRaw.add(0x20).readS32(),
                                             grade: mRaw.add(0x24).readS32(),
+                                            isEquip: (mRaw.add(0x28).readU8() !== 0),
+                                            isLock: (mRaw.add(0x29).readU8() !== 0),
                                             isPrism: (mRaw.add(0x2A).readU8() !== 0)
                                         };
                                         mats.push(mInfo);
@@ -20399,7 +20752,8 @@ function initIl2Cpp(module) {
                         activePopupSession = {
                             targetInitial: tInit,
                             materials: mats,
-                            steps: steps
+                            steps: steps,
+                            resultTriggered: false
                         };
                         log("[📋 POPUP SNAPSHOT] Captured target(cId=" + tInit.cardId + ", gr=" + tInit.grade + ", lvl=" + tInit.level + ") and " + mats.length + " material cards: " + JSON.stringify(mats.map(function(m) { return { idx: m.index, cId: m.cardId, gr: m.grade, lvl: m.level }; })));
                         return activePopupSession;
@@ -20447,10 +20801,15 @@ function initIl2Cpp(module) {
 
                     var materials = [];
                     var totalCost = 0;
+                    var isUpgradeTarget = (grade < 4 && level >= 5);
                     for (var i = 0; i < matCount; i++) {
                         var itemPtr = matItemsArr.add(0x20 + i * Process.pointerSize).readPointer();
                         if (!itemPtr.isNull()) {
                             var mRaw = itemPtr.add(0x10).readPointer();
+                            if (!isEligibleMaterialRaw(rawObj, mRaw, isUpgradeTarget)) {
+                                log("[🛡️ INTENSIFY GUARD] Rejected ineligible/locked/equipped material at slot #" + i);
+                                continue;
+                            }
                             var mObjId = mRaw.add(0x10).readS64();
                             var mEnergy = mRaw.add(0x18).readS16();
                             var mScore = mRaw.add(0x1A).readS16();
@@ -20471,6 +20830,10 @@ function initIl2Cpp(module) {
                                 energy: mEnergy
                             });
                         }
+                    }
+                    if (materials.length === 0) {
+                        log("[⚠️ INTENSIFY] No eligible material cards remaining after safety validation.");
+                        return false;
                     }
                     log("[⚡ INTENSIFY] Material cards count: " + materials.length);
 
@@ -20504,8 +20867,14 @@ function initIl2Cpp(module) {
                         log("[🌟 GRADE UP] Upgraded card ID=" + cardId + " from Grade " + grade + " Lvl 5 -> Grade " + currentGrade + " Lvl 1! Cost=" + totalCost + " RP");
                         materials = [upMat]; // Consume only the 1 upgrade material card
                     } else {
+                        var executedMaterials = [];
                         for (var mIdx = 0; mIdx < materials.length; mIdx++) {
+                            if (currentLvl >= maxLevel) {
+                                log("[🛡️ MAX CAP] Reached max level (" + currentLvl + "/" + maxLevel + "); preserving " + (materials.length - mIdx) + " remaining material(s) and their RP.");
+                                break;
+                            }
                             var m = materials[mIdx];
+                            executedMaterials.push(m);
                             var stepBeforeStats = getCardBaseStats(currentGrade, currentLvl, isPrism);
                             var stepGradeBefore = currentGrade;
                             var stepLvlBefore = currentLvl;
@@ -20544,6 +20913,7 @@ function initIl2Cpp(module) {
                                 isMaxLevelReached: (currentLvl >= maxLevel)
                             });
                         }
+                        materials = executedMaterials;
                         try {
                             if (typeof globalThis.recordOfflineMissionProgress === "function") {
                                 globalThis.recordOfflineMissionProgress("card_powerup", {
@@ -20872,14 +21242,25 @@ function initIl2Cpp(module) {
                         var priceRate = sceneThis.add(0xB0).readDouble();
                         var price = sceneThis.add(0xB8).readS32();
 
-                        // Guard R50 MAX and insufficient RP cleanly before opening popup
+                        // Guard R50 MAX, ineligible/locked materials, and insufficient RP cleanly before opening popup
                         var tRawPop = (!tCardItem.isNull()) ? tCardItem.add(0x10).readPointer() : NULL;
+                        var popIsUpgrade = false;
                         if (!tRawPop.isNull()) {
                             var pGr = tRawPop.add(0x24).readS32();
                             var pLvl = tRawPop.add(0x1C).readS16();
                             if (pGr === 4 && pLvl >= getMaxCardLevel(4)) {
                                 log("[⚠️ TRY BLOCKED] Target card is already R50 MAX!");
                                 return;
+                            }
+                            popIsUpgrade = (pGr < 4 && pLvl >= 5);
+                            var mArrCheck = matList.add(0x10).readPointer();
+                            for (var mcIdx = 0; mcIdx < matCount; mcIdx++) {
+                                var mcItem = (!mArrCheck.isNull()) ? mArrCheck.add(0x20 + mcIdx * Process.pointerSize).readPointer() : NULL;
+                                var mcRaw = (!mcItem.isNull()) ? mcItem.add(0x10).readPointer() : NULL;
+                                if (!isEligibleMaterialRaw(tRawPop, mcRaw, popIsUpgrade)) {
+                                    log("[🛡️ TRY BLOCKED] Ineligible/locked/equipped material detected at slot #" + mcIdx + "!");
+                                    return;
+                                }
                             }
                         }
                         var profDirect = loadPlayerProfile();
@@ -21178,7 +21559,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         // Refresh SelectView, EquipView (if in STATE.Equip) & Carousel
-                        var curStateLk = sceneThis.add(0x64).readS32();
+                        var curStateLk = sceneThis.add(0x24).readS32();
                         var sceneView = sceneThis.add(0x48).readPointer();
                         if (!sceneView.isNull()) {
                             var selectView = sceneView.add(0x48).readPointer();
@@ -22387,10 +22768,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         var consumedCount = session.materials.length;
                         var consumedIds = {};
+                        var targetGuardKey = (session.targetInitial && session.targetInitial.objId !== undefined) ? objIdKey(session.targetInitial.objId) : "0";
                         for (var k = 0; k < session.materials.length; k++) {
                             var m = session.materials[k];
                             if (m && m.objId !== undefined) {
-                                consumedIds[objIdKey(m.objId)] = true;
+                                var mKey = objIdKey(m.objId);
+                                if (m.isLock || m.isEquip || (targetGuardKey !== "0" && mKey === targetGuardKey)) {
+                                    log("[🛡️ CONSUME GUARD] Refusing to consume protected card objId=" + mKey + " (isLock=" + !!m.isLock + ", isEquip=" + !!m.isEquip + ")");
+                                    continue;
+                                }
+                                consumedIds[mKey] = true;
                             }
                         }
                         log("[🔥 CONSUME MATERIALS] Burning " + consumedCount + " cards: " + JSON.stringify(session.materials.map(function(mat) { return { objId: objIdKey(mat.objId), cId: mat.cardId, gr: mat.grade, lvl: mat.level }; })));
@@ -22446,6 +22833,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 if (profile.inventoryCards && Array.isArray(profile.inventoryCards)) {
                                     var profBefore = profile.inventoryCards.length;
                                     profile.inventoryCards = profile.inventoryCards.filter(function(cj) {
+                                        if (cj.isLock || cj.isEquip) return true;
                                         return !consumedIds[objIdKey(cj.objectID)];
                                     });
                                     if (session.targetInitial && session.finalTargetStats) {
@@ -22494,6 +22882,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             try { ensureCardBookControlData(true); } catch (eCbkUp) {}
                         } catch (eSync) {}
 
+                        // 3c. Record offline mission progress for Power Up attempts/successes (Daily/Weekly/Event/Star Pass)
+                        try {
+                            if (!session.isUpgradeSession && typeof globalThis.recordOfflineMissionProgress === "function") {
+                                var mAttempts = (session.steps && session.steps.length) ? session.steps.length : 0;
+                                var mSuccesses = 0;
+                                for (var msIdx = 0; msIdx < mAttempts; msIdx++) {
+                                    if (session.steps[msIdx] && session.steps[msIdx].isSuccess) mSuccesses++;
+                                }
+                                var mIsRCard = !!(session.finalTargetStats && session.finalTargetStats.grade >= 4);
+                                if (mAttempts > 0) {
+                                    globalThis.recordOfflineMissionProgress("card_powerup", {
+                                        attempts: mAttempts,
+                                        successes: mSuccesses,
+                                        isRCard: mIsRCard
+                                    });
+                                }
+                            }
+                        } catch (eMpCcm) {}
+
                         // 4. Remove consumed cards from native CardMap Dictionary
                         try {
                             var getCardMapFn = new NativeFunction(baseAddr.add(0xF2751C), "pointer", ["pointer"]);
@@ -22530,6 +22937,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             log("[✨ INTENSIFY RESULT] activePopupSession empty, capturing from scene...");
                             capturePopupSessionFromScene(NULL, NULL);
                         }
+                        if (activePopupSession && activePopupSession.resultTriggered) {
+                            log("[🛡️ ON_TRY] Ignored duplicate triggerPopupIntensifyResult while result is already running.");
+                            return;
+                        }
+                        if (activePopupSession) {
+                            activePopupSession.resultTriggered = true;
+                        }
 
                         // 1. Ensure this.result (+0x40) is not null
                         var curResult = pop.add(0x40).readPointer();
@@ -22551,9 +22965,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var maxLevel = getMaxCardLevel(curGrade);
 
                             if (curGrade < 4 && curLevel >= 5) {
-                                // Grade Up / Upgrade (C5->B1, B5->A1, A5->S1, S5->R1): 100% guaranteed, consumes 1 material
+                                // Grade Up / Upgrade (C5->B1, B5->A1, A5->S1, S5->R1): 100% guaranteed, consumes 1 eligible material
                                 isUpgradeSession = true;
                                 var stUp = activePopupSession.steps[0];
+                                var upMatCheck = stUp ? stUp.material : null;
+                                var upTgtMeta = getCardMetadata(tInit.cardId);
+                                var upMatMeta = upMatCheck ? getCardMetadata(upMatCheck.cardId) : null;
+                                var upTgtArt = upTgtMeta ? upTgtMeta.artistID : 0;
+                                var upMatArt = upMatMeta ? upMatMeta.artistID : -1;
+                                if (!upMatCheck || upMatCheck.isLock || upMatCheck.isEquip || isPowerUpMaterialCard(upMatCheck.cardId) || upMatCheck.grade !== curGrade || upMatCheck.level < 5 || upMatArt !== upTgtArt) {
+                                    log("[🛡️ UPGRADE GUARD] Aborted Upgrade with ineligible/locked material!");
+                                    activePopupSession.resultTriggered = false;
+                                    return;
+                                }
                                 var upBeforeStats = getCardBaseStats(curGrade, curLevel, isPrism);
                                 var prevGr = curGrade;
                                 var prevLv = curLevel;
@@ -22588,14 +23012,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 log("[🌟 UPGRADE POPUP] " + tInit.cardId + ": Grade " + prevGr + " Lvl 5 -> Grade " + curGrade + " Lvl 1");
                             } else {
                                 activePopupSession.isUpgradeSession = false;
+                                var executedSteps = [];
+                                var executedMats = [];
                                 for (var s = 0; s < activePopupSession.steps.length; s++) {
+                                    if (curLevel >= maxLevel) {
+                                        log("[🛡️ MAX CAP] Reached max level (" + curLevel + "/" + maxLevel + "); preserving " + (activePopupSession.steps.length - s) + " unused material(s) and their RP.");
+                                        break;
+                                    }
                                     var st = activePopupSession.steps[s];
+                                    if (!st || !st.material || st.material.isLock || st.material.isEquip) {
+                                        log("[🛡️ INTENSIFY GUARD] Skipped locked/equipped material at step #" + s);
+                                        continue;
+                                    }
                                     var stepBeforeLevel = curLevel;
                                     var stepBeforeStats = getCardBaseStats(curGrade, stepBeforeLevel, isPrism);
 
-                                    if (curLevel >= maxLevel) {
-                                        st.isSuccess = false;
-                                    } else if (testIntensifyMode === "force_fail") {
+                                    if (testIntensifyMode === "force_fail") {
                                         st.isSuccess = false;
                                     } else if (testIntensifyMode === "force_success") {
                                         st.isSuccess = true;
@@ -22630,7 +23062,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         energy: stepAfterStats.energy
                                     };
                                     st.isMaxLevelReached = (curLevel >= maxLevel);
+                                    executedSteps.push(st);
+                                    executedMats.push(st.material);
                                     boolArr.push(!!st.isSuccess);
+                                }
+                                activePopupSession.steps = executedSteps;
+                                activePopupSession.materials = executedMats;
+                                if (executedSteps.length === 0) {
+                                    activePopupSession.resultTriggered = false;
+                                    return;
                                 }
                             }
 
@@ -22644,6 +23084,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             // Commit consumption of materials, persist profile and update in-memory lists
                             var committed = commitConsumedMaterials(activePopupSession);
                             if (committed === false) {
+                                activePopupSession.resultTriggered = false;
                                 return;
                             }
                         } else {
@@ -26115,8 +26556,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         musicCode: musicCode,
                                         groupCode: gCodeProg,
                                         stars: starCnt,
-                                        difficult: difficult
+                                        difficult: difficult,
+                                        good: goodCnt,
+                                        superPerfect: spCnt
                                     });
+                                    if (typeof firstClearCard !== "undefined" && firstClearCard) {
+                                        globalThis.recordOfflineMissionProgress("card_acquired", {
+                                            cards: [firstClearCard]
+                                        });
+                                    }
                                 }
                                 if (typeof globalThis.recordOfflineWeeklyLeagueScore === "function") {
                                     globalThis.recordOfflineWeeklyLeagueScore(gCodeProg, musicCode, totalScore);
@@ -26459,6 +26907,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var offlineShopCardPoolAll = null;
                     var offlineShopCardPoolLimitedByGroup = null;
                     var offlineShopCardPoolNormalByGroup = null;
+                    var offlinePrismCardByNormalId = null;
                     var offlineRecommendMetaByCode = {};
 
                     // Balanced offline RP -> Diamonds exchange rates (no arbitrage vs rps.json 10 Dia -> 5,000 RP)
@@ -26726,6 +27175,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 0xF87DDC, // RecommendStoreControl.Open
                                 0xAD32C8, // ArtistPackDataControl.Open (must precede ArtistStoreDataControl.Open!)
                                 0xAD64D8, // ArtistStoreDataControl.Open
+                                0xCCFAE4, // VoiceControl.Open (enables all 18 native Artist Pack voices across scenes!)
                                 0x1001BC0, // MyStoreControl.Open
                                 0x1002358, // MyStoreInfoControl.Open
                                 0xB3F628, // LobbyBgStoreDataControl.Open
@@ -26796,6 +27246,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         } catch (eRsp) {}
                     }
 
+                    globalThis.__createShopProvideList = createShopProvideList;
                     function createShopProvideList(entries) {
                         try {
                             var listCls = resolveMetadataSlot(0x31E3718);
@@ -26838,7 +27289,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }
 
                     function ensureOfflineShopCardPools() {
-                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll && offlineShopCardPoolLimitedByGroup && offlineShopCardPoolNormalByGroup) return;
+                        if (offlineShopCardPoolNormal && offlineShopCardPoolAll && offlineShopCardPoolLimitedByGroup && offlineShopCardPoolNormalByGroup && offlinePrismCardByNormalId) return;
                         try {
                             getCardMetadata(1001); // warm cddCache
                             var tmdMap = {};
@@ -26857,18 +27308,30 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var allPool = [];
                             var leByGrp = {};
                             var normByGrp = {};
+                            var prismByNormal = {};
                             var rawCdd = readTextFile("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/sdisgkdc/cdd.json");
                             if (rawCdd) {
                                 if (rawCdd.charCodeAt(0) === 0xFEFF) rawCdd = rawCdd.slice(1);
                                 var cArr = JSON.parse(rawCdd);
+                                var prismBySlot = {};
+                                for (var pi = 0; pi < cArr.length; pi++) {
+                                    var pm = cArr[pi];
+                                    if (!pm || pm.material === 1 || pm.type !== 1) continue;
+                                    if (pm.code >= 30001 && pm.code <= 30099) continue;
+                                    var pKey = (pm.groupID || 0) + "_" + (pm.theme || 0) + "_" + (pm.artistID || 0);
+                                    prismBySlot[pKey] = pm.code;
+                                }
                                 for (var ci = 0; ci < cArr.length; ci++) {
                                     var cm = cArr[ci];
                                     if (!cm || cm.material === 1) continue;
                                     if (cm.code >= 30001 && cm.code <= 30099) continue;
+                                    if (cm.type !== undefined && cm.type !== 0) continue;
                                     var tm = tmdMap[cm.theme];
                                     if (tm && tm.rehearsalTheme) continue;
                                     var isLe = !!(tm && (parseInt(tm.limitedType, 10) || 0) !== 0);
                                     var grpPrefix = Math.floor((parseInt(cm.groupID, 10) || 1001) / 1000);
+                                    var slotKey = (cm.groupID || 0) + "_" + (cm.theme || 0) + "_" + (cm.artistID || 0);
+                                    if (prismBySlot[slotKey]) prismByNormal[cm.code] = prismBySlot[slotKey];
                                     allPool.push(cm.code);
                                     if (isLe) {
                                         if (!leByGrp[grpPrefix]) leByGrp[grpPrefix] = [];
@@ -26886,14 +27349,24 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             offlineShopCardPoolAll = allPool;
                             offlineShopCardPoolLimitedByGroup = leByGrp;
                             offlineShopCardPoolNormalByGroup = normByGrp;
-                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length + ", leGroups=" + Object.keys(leByGrp).length + ", normGroups=" + Object.keys(normByGrp).length);
+                            offlinePrismCardByNormalId = prismByNormal;
+                            var chuuNormCnt = (normByGrp[22] && normByGrp[22].length) ? normByGrp[22].length : 0;
+                            log("[🃏 SHOP POOL] Built card pools: normal=" + normalPool.length + ", all(incl. LE)=" + allPool.length + ", prismMapped=" + Object.keys(prismByNormal).length + ", leGroups=" + Object.keys(leByGrp).length + ", normGroups=" + Object.keys(normByGrp).length + ", chuuNormal=" + chuuNormCnt);
                         } catch (ePool) {
                             log("[-] [SHOP] ensureOfflineShopCardPools error: " + ePool.message);
                             offlineShopCardPoolNormal = [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011];
                             offlineShopCardPoolAll = offlineShopCardPoolNormal;
                             offlineShopCardPoolLimitedByGroup = {};
                             offlineShopCardPoolNormalByGroup = {};
+                            offlinePrismCardByNormalId = {};
                         }
+                    }
+
+                    function resolveCardIdForPrism(baseCardId, isPrism) {
+                        if (isPrism && offlinePrismCardByNormalId && offlinePrismCardByNormalId[baseCardId]) {
+                            return offlinePrismCardByNormalId[baseCardId];
+                        }
+                        return baseCardId;
                     }
 
                     function generateOfflineRecommendCards(recCode, profile) {
@@ -26927,7 +27400,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         var isLimited = (recCode >= 1865 && recCode <= 1884);
-                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1);
+                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode === 1908) ? 23 : ((recCode === 1909) ? 22 : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1)));
                         var pool = isLimited
                             ? ((offlineShopCardPoolLimitedByGroup && offlineShopCardPoolLimitedByGroup[grpPrefix] && offlineShopCardPoolLimitedByGroup[grpPrefix].length > 0)
                                 ? offlineShopCardPoolLimitedByGroup[grpPrefix]
@@ -26950,8 +27423,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 grade = (Math.random() < 0.30) ? 4 : 3;
                             }
                             if (grade >= 3) hasHigh = true;
-                            var isPrism = Math.random() < (isLimited ? 0.50 : 0.20);
-                            var cardID = pool[Math.floor(Math.random() * pool.length)];
+                            var isPrism = Math.random() < 0.50;
+                            var cardID = resolveCardIdForPrism(pool[Math.floor(Math.random() * pool.length)], isPrism);
                             var stats = getCardBaseStats(grade, 1, isPrism);
                             cards.push({
                                 objectID: maxObjId + 1 + i,
@@ -27002,7 +27475,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                             var isPrism = Math.random() < (isPremium ? 0.10 : 0.02);
                             var pool = isPremium ? offlineShopCardPoolAll : offlineShopCardPoolNormal;
-                            var cardID = pool[Math.floor(Math.random() * pool.length)];
+                            var cardID = resolveCardIdForPrism(pool[Math.floor(Math.random() * pool.length)], isPrism);
                             var stats = getCardBaseStats(grade, 1, isPrism);
 
                             cards.push({
@@ -27340,7 +27813,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.replace(baseAddr.add(0xB828D8), iapPhase3Guard("BuyRecommendIAP"));
                         Interceptor.replace(baseAddr.add(0xB8324C), iapPhase3Guard("BuyArtistPackIAP"));
                         Interceptor.replace(baseAddr.add(0xB83E40), iapPhase3Guard("BuyMyLobbyBgIAP"));
-                        Interceptor.replace(baseAddr.add(0xB83F78), iapPhase3Guard("BuyStarPassIAP"));
+                        Interceptor.replace(baseAddr.add(0xB83F78), keepCb(new NativeCallback(function (dataPtr, cbPtr, methodInfo) {
+                            log("[⭐ STARPASS] StoreControl.BuyStarPassIAP -> unlocking Premium Pass FREE offline!");
+                            try { new NativeFunction(baseAddr.add(0xB3E230), "void", ["pointer"])(NULL); } catch (eLcSp) {} // LoadingIndicator.Complete
+                            try {
+                                if (typeof globalThis.unlockOfflineStarPassPremium === "function") {
+                                    globalThis.unlockOfflineStarPassPremium();
+                                }
+                            } catch (eUsp) {}
+                            safeInvokeActionIntList(cbPtr, 1000, NULL);
+                        }, "void", ["pointer", "pointer", "pointer"])));
                         Interceptor.replace(baseAddr.add(0xB81DD0), iapPhase3Guard("BuyPopup"));
 
                         // --- Phase 2: Working Offline Purchases (RP, Headphones, Inventory Expand, Card Packs) ---
@@ -27482,7 +27964,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         for (var gbi = 0; gbi < generated.length; gbi++) {
                                             if (generated[gbi] && generated[gbi].grade >= 3) srCntBuy++;
                                         }
-                                        globalThis.recordOfflineMissionProgress("card_buy", { count: totalCards, srCount: srCntBuy });
+                                        globalThis.recordOfflineMissionProgress("card_buy", { count: totalCards, srCount: srCntBuy, cards: generated });
                                     }
                                 } catch (eMpCb) {}
                                 try { syncAccountOwnedCards(); } catch (eSyncPack) {}
@@ -27658,9 +28140,39 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }, "void", ["pointer", "pointer", "pointer"])));
 
                         Interceptor.replace(baseAddr.add(0xB76710), keepCb(new NativeCallback(function (thisPtr, idx, methodInfo) {
-                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> playing bundled LOONA Artist Pack voice!");
+                            log("[🎤 SHOP ARTIST] OnPreviewListen(" + idx + ") -> playing bundled LOONA Artist Pack preview voice!");
                             playLoonaLobbyVoice("preview", idx);
                         }, "void", ["pointer", "int", "pointer"])));
+
+                        // Normalize local .a.bytes paths for native VoiceControl.PlayVoice -> MiniAudioCS.PlayVoice (0xD0A16C)
+                        try {
+                            Interceptor.attach(baseAddr.add(0xD0A16C), {
+                                onEnter: function (args) {
+                                    this._voicePath = "";
+                                    try {
+                                        var rawPath = readIl2CppString(args[0]) || "";
+                                        if (rawPath) {
+                                            var norm = rawPath.replace(/^file:\/\//i, "");
+                                            var filesRoot = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/";
+                                            if (norm.indexOf("/") !== 0 && norm.indexOf("asiudgasg/") === 0) {
+                                                norm = filesRoot + norm;
+                                            }
+                                            if (norm !== rawPath && fileExists(norm)) {
+                                                args[0] = createIl2CppString(norm);
+                                            }
+                                            this._voicePath = norm;
+                                        }
+                                    } catch (ePv) {
+                                        log("[-] [VOICE] MiniAudioCS.PlayVoice warn: " + ePv.message);
+                                    }
+                                },
+                                onLeave: function (retval) {
+                                    if (this._voicePath) {
+                                        log("[🎤 VOICE] MiniAudioCS.PlayVoice(" + this._voicePath + ") -> id=" + retval.toInt32());
+                                    }
+                                }
+                            });
+                        } catch (eHookPv) {}
 
                         // 3e. Store.checkDuplicateItem (0xB6E0C4) & StoreControl.BuyRecommend (0xB826F0)
                         //     -> Unblocks Recommended Limited Theme (101), Normal Theme (102), Power Up (103)
@@ -27739,15 +28251,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                                 var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
                                 var jArr = jParse(createIl2CppString(JSON.stringify(generated)), NULL);
-                                var pList = createShopProvideList([{
+                                var pList = (jArr && !jArr.isNull()) ? createShopProvideList([{
                                     tag: "recommend",
                                     item: 1, // CARD_PACK_PREMIUM -> launches native CardGetPopup reveal!
                                     quantity: generated.length,
                                     contextPtr: jArr,
                                     providableItemCode: 1
-                                }]);
+                                }]) : NULL;
                                 log("[🎁 SHOP BUY REC] code=" + code + " -" + price + " Dia -> +" + generated.length + " cards (inv=" + profile.inventoryCards.length + "/" + maxSlots + ", newDia=" + profile.diamond + ")");
-                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                                if (cbPtr && !cbPtr.isNull() && pList && !pList.isNull()) {
+                                    safeInvokeActionIntList(cbPtr, 1000, pList);
+                                }
                             } catch (eBuyRec) {
                                 log("[-] [SHOP BUY REC] Error: " + eBuyRec.message);
                                 safeInvokeActionIntList(cbPtr, -6001, NULL);
@@ -28002,7 +28516,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (!lo.missions.weekly[mk]) { lo.missions.weekly[mk] = { progress: 0, status: 0 }; changed = true; }
                         });
 
-                        // Star Pass Free Tier (starPassID = 0, 60 Tiers, 100% Free — KST month cycle)
+                        // Star Pass (starPassID = 0, 60 Tiers, Free + Free-Unlockable Premium — KST month cycle)
                         if (!lo.starPass || typeof lo.starPass !== "object") {
                             lo.starPass = {
                                 monthKey: kst.monthKey,
@@ -28011,6 +28525,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 experience: 0,
                                 premium: false,
                                 claimedFreeTiers: [],
+                                claimedPremiumTiers: [],
                                 dailyKstDate: kst.dateKey,
                                 weeklyKstKey: kstWeekKey,
                                 missions: {}
@@ -28023,12 +28538,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             lo.starPass.experience = 0;
                             lo.starPass.premium = false;
                             lo.starPass.claimedFreeTiers = [];
+                            lo.starPass.claimedPremiumTiers = [];
                             lo.starPass.dailyKstDate = kst.dateKey;
                             lo.starPass.weeklyKstKey = kstWeekKey;
                             lo.starPass.missions = {};
                             changed = true;
                         }
                         if (!Array.isArray(lo.starPass.claimedFreeTiers)) { lo.starPass.claimedFreeTiers = []; changed = true; }
+                        if (!Array.isArray(lo.starPass.claimedPremiumTiers)) { lo.starPass.claimedPremiumTiers = []; changed = true; }
                         if (!lo.starPass.missions || typeof lo.starPass.missions !== "object") { lo.starPass.missions = {}; changed = true; }
                         // Daily Star Pass missions reset at KST 00:00 (codes 0..34 are wType=0 daily by dayOfWeek)
                         if (lo.starPass.dailyKstDate !== kst.dateKey) {
@@ -28100,6 +28617,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         return msg;
                     }
 
+                    globalThis.__generateOfflineRewardCards = generateOfflineRewardCards;
                     function generateOfflineRewardCards(count, minGrade, maxGrade, profile) {
                         var cards = [];
                         try {
@@ -28118,18 +28636,24 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var loG = Math.max(0, Math.min(4, minGrade || 0));
                             var hiG = Math.max(loG, Math.min(4, maxGrade !== undefined ? maxGrade : loG));
                             for (var i = 0; i < count; i++) {
-                                var meta = pool[Math.floor(Math.random() * pool.length)];
+                                var rawEntry = pool[Math.floor(Math.random() * pool.length)];
+                                var cardID = (typeof rawEntry === "number" && rawEntry > 0)
+                                    ? rawEntry
+                                    : (rawEntry && (parseInt(rawEntry.cardID || rawEntry.code, 10) || 1001)) || 1001;
                                 var grade = loG + Math.floor(Math.random() * (hiG - loG + 1));
-                                var isPrism = (grade >= 2 && Math.random() < 0.15) ? 1 : 0;
+                                var isPrism = (grade >= 2 && Math.random() < 0.15);
+                                cardID = resolveCardIdForPrism(cardID, isPrism);
+                                var stats = getCardBaseStats(grade, 1, isPrism);
                                 cards.push({
                                     objectID: nextId++,
-                                    code: meta.code,
-                                    grade: grade,
+                                    energy: stats.energy,
+                                    score: stats.score,
                                     level: 1,
-                                    locked: false,
-                                    prism: isPrism,
-                                    equipped: false,
-                                    createdAt: Date.now()
+                                    cardID: cardID,
+                                    grade: grade,
+                                    isEquip: false,
+                                    isLock: false,
+                                    isPrism: isPrism
                                 });
                             }
                         } catch (eGrc) {
@@ -28171,6 +28695,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             provideEntry.item = 1; // CARD_PACK_PREMIUM -> native CardGetPopup reveal
                             provideEntry.quantity = cards.length;
                             provideEntry.providableItemCode = 1;
+                            provideEntry.cards = cards;
                         } else {
                             // Default fallback: grant RP
                             profile.rhythmPoint = (parseInt(profile.rhythmPoint, 10) || 0) + qty;
@@ -28183,18 +28708,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     function mapIconCodeToReward(iconCode, quantity) {
                         var ic = parseInt(iconCode, 10) || 201;
                         var qty = Math.max(1, parseInt(quantity, 10) || 1);
-                        // Official erd.json / add.json / eat.json / pta.json icon codes:
-                        if (ic === 201 || ic === 1501) return { paymentCat: 10, quantity: qty, label: formatCommaInt(qty) + " Rhythm Points" };
-                        if (ic === 202 || ic === 1500) return { paymentCat: 9, quantity: qty, label: formatCommaInt(qty) + " Diamonds" };
+                        // Official erd.json / add.json / eat.json / pta.json / emd.json icon codes:
+                        if (ic === 201 || ic === 227 || ic === 1501) return { paymentCat: 10, quantity: qty, label: formatCommaInt(qty) + " Rhythm Points" };
+                        if (ic === 202 || ic === 226 || ic === 1500) return { paymentCat: 9, quantity: qty, label: formatCommaInt(qty) + " Diamonds" };
                         if (ic === 1502) return { paymentCat: 11, quantity: qty, label: qty + " Headphones" };
                         if (ic === 203 || ic === 1509) return { paymentCat: 0, quantity: qty, minG: 0, maxG: 0, label: qty + "x C Card" };
                         if (ic === 204 || ic === 1508) return { paymentCat: 0, quantity: qty, minG: 1, maxG: 1, label: qty + "x B Card" };
-                        if (ic === 205 || ic === 1507) return { paymentCat: 1, quantity: qty, minG: 2, maxG: 2, label: qty + "x A Card" };
-                        if (ic === 206 || ic === 1506) return { paymentCat: 1, quantity: qty, minG: 3, maxG: 3, label: qty + "x S Card" };
+                        if (ic === 205 || ic === 232 || ic === 1507) return { paymentCat: 1, quantity: qty, minG: 2, maxG: 2, label: qty + "x A Card" };
+                        if (ic === 206 || ic === 233 || ic === 1506) return { paymentCat: 1, quantity: qty, minG: 3, maxG: 3, label: qty + "x S Card" };
                         if (ic === 207 || ic === 1505 || ic === 1510) return { paymentCat: 1, quantity: qty, minG: 4, maxG: 4, label: qty + "x R Card" };
                         if (ic === 208) return { paymentCat: 0, quantity: 1, label: "Normal Card Pack 1" };
-                        if (ic === 209 || ic === 213 || ic === 1516) return { paymentCat: 29, quantity: 5, label: "Card Pack 5" };
-                        if (ic === 210 || ic === 214) return { paymentCat: 30, quantity: 10, label: "Card Pack 10" };
+                        if (ic === 209 || ic === 213 || ic === 251 || ic === 1516) return { paymentCat: 29, quantity: 5, label: "Card Pack 5" };
+                        if (ic === 210 || ic === 214 || ic === 252) return { paymentCat: 30, quantity: 10, label: "Card Pack 10" };
+                        if (ic === 215 || ic === 297) return { paymentCat: 30, quantity: 30, minG: 1, maxG: 4, label: "Premium Card Pack 30" };
+                        if (ic === 298) return { paymentCat: 30, quantity: 10, minG: 1, maxG: 4, label: "Premium Card Pack 10" };
+                        if (ic === 299 || ic === 300) return { paymentCat: 29, quantity: 5, minG: 1, maxG: 4, label: "Premium Card Pack 5" };
+                        if (ic === 296) return { paymentCat: 1, quantity: 1, minG: 4, maxG: 4, label: "R Card" };
                         if (ic === 217 || ic === 1504) return { paymentCat: 29, quantity: 5, label: "LOONA Special Gift Pack" };
                         return { paymentCat: 10, quantity: Math.max(1000, qty), label: formatCommaInt(Math.max(1000, qty)) + " Rhythm Points" };
                     }
@@ -28561,9 +29090,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         }
                                         ptObjH.add(0x18).writeS64(int64(String(Date.now())));
                                         try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(loPtH.playtime.cumulativeSec || 0, NULL); } catch (eCsH) {}
-                                        var dcPt = Memory.alloc(0x40);
-                                        dcPt.writeByteArray(new Array(0x40).fill(0));
-                                        dcPt.add(0x20).writeS16(1); // playtimeCode = 1
+                                        var dcPt = getSafeDisplayClassDummy(1); // playtimeCode = 1
                                         var nhPt = createOfflineSuccessNetworkHandler();
                                         new NativeFunction(baseAddr.add(0xB914FC), "void", ["pointer", "pointer", "pointer", "pointer"])(dcPt, nhPt, ptObjH, NULL);
                                         log("[📅 ATTENDANCE] PlaytimeAttendanceControl.IsPlaytimeRewardInfo hydrated directly!");
@@ -28636,11 +29163,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (lo && lo.starPass) {
                                 var spTier = parseInt(lo.starPass.tier, 10) || 1;
                                 var spClaimed = lo.starPass.claimedFreeTiers || [];
+                                var spPremClaimed = lo.starPass.claimedPremiumTiers || [];
                                 for (var ti = 1; ti <= spTier; ti++) {
                                     // Tiers 5,10,15,20... in SP0 have no free reward (freePassItemIcon=null); others are claimable!
                                     var fprRow = (typeof offlineFreePassRewardsByTier !== "undefined") ? offlineFreePassRewardsByTier[ti] : null;
                                     var hasFreeRew = fprRow ? (fprRow.freePassItemIcon !== null && fprRow.freePassItemIcon !== undefined) : ((ti % 5) !== 0);
                                     if (hasFreeRew && spClaimed.indexOf(ti) === -1) { hasEventOrPassClaim = true; break; }
+                                    if (lo.starPass.premium && spPremClaimed.indexOf(ti) === -1) { hasEventOrPassClaim = true; break; }
                                 }
                                 if (!hasEventOrPassClaim && lo.starPass.missions) {
                                     var spM = lo.starPass.missions;
@@ -28707,32 +29236,43 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                     }
 
-                    function tickOfflineLobbyMainThread(nowMs) {
-                        if (globalSceneId !== 3) return;
-                        // 1. KST Playtime cumulative ticker (1s per heartbeat)
+                    var lastPlaytimeClockMs = 0;
+                    function tickOfflinePlaytime(nowMs) {
+                        if (globalSceneId < 3) return;
+                        if (lastPlaytimeClockMs <= 0) {
+                            lastPlaytimeClockMs = nowMs;
+                            return;
+                        }
+                        var elapsedMs = nowMs - lastPlaytimeClockMs;
+                        if (elapsedMs < 1000) return;
+                        var dtSec = Math.min(5, Math.floor(elapsedMs / 1000)); // clamp suspend/pause gaps
+                        lastPlaytimeClockMs = nowMs;
+                        if (dtSec <= 0) return;
                         try {
                             var p = loadPlayerProfile();
-                            if (p) {
-                                var lo = ensureLobbyOfflineState(p);
-                                if (lo && lo.playtime) {
-                                    var prevClaimable = hasClaimablePlaytimeStep(p);
-                                    if (lo.playtime.cumulativeSec < 86400) {
-                                        lo.playtime.cumulativeSec += 1;
-                                    }
-                                    if (offlineAttendanceTablesLoaded) {
-                                        try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
-                                    }
-                                    offlinePlaytimeUnsavedTicks++;
-                                    if (offlinePlaytimeUnsavedTicks >= 15) {
-                                        offlinePlaytimeUnsavedTicks = 0;
-                                        savePlayerProfile(p);
-                                    }
-                                    if (!prevClaimable && hasClaimablePlaytimeStep(p)) {
-                                        pendingLobbyBadgeRefresh = true;
-                                    }
-                                }
+                            if (!p) return;
+                            var lo = ensureLobbyOfflineState(p);
+                            if (!lo || !lo.playtime) return;
+                            var prevClaimable = hasClaimablePlaytimeStep(p);
+                            lo.playtime.cumulativeSec = Math.min(86400, (parseInt(lo.playtime.cumulativeSec, 10) || 0) + dtSec);
+                            if (offlineAttendanceTablesLoaded) {
+                                try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
+                            }
+                            offlinePlaytimeUnsavedTicks += dtSec;
+                            if (offlinePlaytimeUnsavedTicks >= 15) {
+                                offlinePlaytimeUnsavedTicks = 0;
+                                savePlayerProfile(p);
+                            }
+                            if (!prevClaimable && hasClaimablePlaytimeStep(p)) {
+                                pendingLobbyBadgeRefresh = true;
                             }
                         } catch (ePtTick) {}
+                    }
+                    globalThis.tickOfflinePlaytime = tickOfflinePlaytime;
+
+                    function tickOfflineLobbyMainThread(nowMs) {
+                        tickOfflinePlaytime(nowMs);
+                        if (globalSceneId !== 3) return;
 
                         // 2. Multi-Wallpaper Slideshow rotation (when 2-5 wallpapers equipped)
                         try {
@@ -29030,6 +29570,24 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }, "void", ["pointer", "pointer", "pointer"]))); // AttendanceSystemControl.CheckAttendance
 
                         // 4d. Playtime Attendance (🕒, KST UTC+9)
+                        // Single source of truth: lo.playtime.cumulativeSec (prevent stale PlayerPrefs / double-counting)
+                        Interceptor.replace(baseAddr.add(0x113FC10), keepCb(new NativeCallback(function (methodInfo) {
+                            try {
+                                var pPref = loadPlayerProfile();
+                                if (pPref) {
+                                    var loPref = ensureLobbyOfflineState(pPref);
+                                    if (loPref && loPref.playtime) return parseInt(loPref.playtime.cumulativeSec, 10) || 0;
+                                }
+                            } catch (eCtp) {}
+                            return 0;
+                        }, "int", ["pointer"]))); // PlaytimeAttendanceControl.get_CumulTimePref
+                        Interceptor.replace(baseAddr.add(0x113FD90), keepCb(new NativeCallback(function (val, methodInfo) {
+                            // No-op: persisted via player_profile.json
+                        }, "void", ["int", "pointer"]))); // PlaytimeAttendanceControl.set_CumulTimePref
+                        Interceptor.replace(baseAddr.add(0x113FE94), keepCb(new NativeCallback(function (a, b, methodInfo) {
+                            // No-op: persisted via player_profile.json
+                        }, "void", ["int", "int", "pointer"]))); // PlaytimeAttendanceControl.SavePlayTime
+
                         // Guarantee AttendanceManagementControl.FindPlaytimeTodayData (0xE8D5AC) returns code=2
                         var origFindPlaytimeTodayFn = new NativeFunction(baseAddr.add(0xE8D5AC), "pointer", ["pointer"]);
                         var findAmtByCodeFn = new NativeFunction(baseAddr.add(0xE8D3AC), "pointer", ["int16", "pointer"]);
@@ -29331,8 +29889,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     var offlineMssRowsByCode = {};          // code -> mss.json row
                     var offlineEmdRowsByCode = {};          // code -> emd.json row (eventCode 1 & 2)
                     var offlineEmdList = [];                // array of emd.json rows (eventCode 1 & 2)
-                    var offlineFreePassRewardsByTier = {};  // passTier -> fpr.json row (starPassID 0)
-                    var offlinePassMissionsByCode = {};     // code -> pms.json row (starPassID 0)
+                    var offlineFreePassRewardsByTier = {};     // passTier -> fpr.json row (starPassID 0)
+                    var offlinePremiumPassRewardsByTier = {};  // passTier -> ppr.json row (starPassID 0)
+                    var offlinePassMissionsByCode = {};        // code -> pms.json row (starPassID 0)
 
                     try {
                         function getKstMonthWindowUtcMs() {
@@ -29427,6 +29986,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             return grantOfflinePaymentCategory(profile, mapped.paymentCat, mapped.quantity, "starpass_t" + tierNum);
                         }
 
+                        globalThis.__toNativeRecentProvideList = toNativeRecentProvideList;
                         function toNativeRecentProvideList(entries) {
                             try {
                                 var wire = [];
@@ -29473,6 +30033,139 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }
 
+                        function buildSpecificCardRewardEntry(profile, cardCode, targetGrade, isPrismFlag, tagStr) {
+                            var maxObjId = 900000;
+                            if (Array.isArray(profile.inventoryCards)) {
+                                for (var i = 0; i < profile.inventoryCards.length; i++) {
+                                    var oid = parseInt(profile.inventoryCards[i] && profile.inventoryCards[i].objectID, 10) || 0;
+                                    if (oid > maxObjId) maxObjId = oid;
+                                }
+                            }
+                            var stats = getCardBaseStats(targetGrade, 1, !!isPrismFlag);
+                            var newCard = {
+                                objectID: maxObjId + 1,
+                                energy: stats.energy,
+                                score: stats.score,
+                                level: 1,
+                                cardID: cardCode,
+                                grade: targetGrade,
+                                isEquip: false,
+                                isLock: false,
+                                isPrism: !!isPrismFlag
+                            };
+                            profile.inventoryCards.push(newCard);
+                            try { syncAccountOwnedCards(); } catch (eScSpec) {}
+                            try { isCardBookDataEnsured = false; } catch (eCbSpec) {}
+                            if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                globalThis.recordOfflineMissionProgress("card_acquired", { cards: [newCard] });
+                            }
+                            var entry = { tag: tagStr || "starpass_prem", item: 1, quantity: 1, providableItemCode: 1, cards: [newCard] };
+                            try {
+                                var jParseSpec = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                entry.contextPtr = jParseSpec(createIl2CppString(JSON.stringify([newCard])), NULL);
+                            } catch (eJpSpec) {}
+                            return entry;
+                        }
+
+                        function grantStarPassPremiumTierReward(profile, tierNum) {
+                            var row = offlinePremiumPassRewardsByTier[tierNum];
+                            if (!row || row.premiumPassItemIcon === null || row.premiumPassItemIcon === undefined) return null;
+                            var ic = parseInt(row.premiumPassItemIcon, 10) || 201;
+                            var qty = Math.max(1, parseInt(row.premiumPassQuantity, 10) || 1);
+                            // 1630..1640 = LOONA 'Pale Blue Dot' Normal Limited Cards (cdd 6023..6033, Grade A)
+                            if (ic >= 1630 && ic <= 1640) {
+                                return buildSpecificCardRewardEntry(profile, 6023 + (ic - 1630), 2, false, "starpass_p_" + tierNum);
+                            }
+                            // 1641..1651 = LOONA 'Pale Blue Dot' Prism Limited Cards (cdd 6034..6044, Grade S)
+                            if (ic >= 1641 && ic <= 1651) {
+                                return buildSpecificCardRewardEntry(profile, 6034 + (ic - 1641), 3, true, "starpass_p_" + tierNum);
+                            }
+                            // 1652 (Tier 60) = LOONA Limited Profile Set (all 756 avatars unlocked + celebratory 100 Diamonds)
+                            if (ic === 1652) {
+                                showOfflineToast("LOONA Limited Profile Set unlocked in Profile Select!", 3.0);
+                                return grantOfflinePaymentCategory(profile, 9, 100, "starpass_p_60");
+                            }
+                            var mapped = mapIconCodeToReward(ic, qty);
+                            if (mapped.minG !== undefined && mapped.maxG !== undefined) {
+                                var cards = generateOfflineRewardCards(Math.min(30, mapped.quantity), mapped.minG, mapped.maxG, profile);
+                                for (var ci = 0; ci < cards.length; ci++) profile.inventoryCards.push(cards[ci]);
+                                try { syncAccountOwnedCards(); } catch (eScPr) {}
+                                try { isCardBookDataEnsured = false; } catch (eCbPr) {}
+                                if (typeof globalThis.recordOfflineMissionProgress === "function") {
+                                    globalThis.recordOfflineMissionProgress("card_acquired", { cards: cards });
+                                }
+                                var entry = { tag: "starpass_p_" + tierNum, item: 1, quantity: cards.length, providableItemCode: 1, cards: cards };
+                                try {
+                                    var jParsePr = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
+                                    entry.contextPtr = jParsePr(createIl2CppString(JSON.stringify(cards)), NULL);
+                                } catch (eJpPr) {}
+                                return entry;
+                            }
+                            return grantOfflinePaymentCategory(profile, mapped.paymentCat, mapped.quantity, "starpass_p_" + tierNum);
+                        }
+
+                        function syncActiveEventMissionAssistList() {
+                            try {
+                                var emaCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.scene", "EventMissionAssist") ||
+                                             getClass("Assembly-CSharp", "", "EventMissionAssist");
+                                if (!emaCls || emaCls.isNull()) return false;
+                                var sf = emaCls.add(0xB8).readPointer();
+                                if (!sf || sf.isNull()) return false;
+                                var inst = sf.readPointer();
+                                if (!inst || inst.isNull()) return false;
+                                var evData = inst.add(0x28).readPointer();
+                                if (!evData || evData.isNull()) return false;
+                                var evCode = new NativeFunction(baseAddr.add(0xC95DA8), "int16", ["pointer", "pointer"])(evData, NULL); // EventManagementControl.Data.get_EventCode
+                                var freshList = new NativeFunction(baseAddr.add(0xE2EBE8), "pointer", ["int16", "pointer"])(evCode, NULL); // EventMissionControl.GetDisplayList
+                                if (freshList && !freshList.isNull()) {
+                                    inst.add(0x20).writePointer(freshList); // EventMissionAssist.missionListAll
+                                    return true;
+                                }
+                            } catch (eSyncEma) {}
+                            return false;
+                        }
+
+                        function refreshActiveStarPassPopup() {
+                            try {
+                                var spaCls = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "StarPassAssist") ||
+                                             getClass("Assembly-CSharp", "com.dalcomsoft.project.app.ui.assist", "StarPassAssist") ||
+                                             getClass("Assembly-CSharp", "", "StarPassAssist");
+                                if (!spaCls || spaCls.isNull()) return false;
+                                var sf = spaCls.add(0xB8).readPointer();
+                                if (!sf || sf.isNull()) return false;
+                                var inst = sf.readPointer();
+                                if (!inst || inst.isNull()) return false;
+                                var pop = inst.add(0x18).readPointer();
+                                if (!pop || pop.isNull()) return false;
+                                new NativeFunction(baseAddr.add(0xD13BC8), "bool", ["pointer", "pointer", "pointer"])(inst, pop, NULL); // StarPassAssist.OnRefresh
+                                log("[⭐ STARPASS] Live-refreshed active StarPassPopup (Tier Point bar + Premium state)!");
+                                return true;
+                            } catch (eRefPop) {
+                                log("[-] [STARPASS] refreshActiveStarPassPopup warn: " + eRefPop.message);
+                                return false;
+                            }
+                        }
+
+                        function unlockOfflineStarPassPremium() {
+                            var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            var lo = ensureLobbyOfflineState(p);
+                            var sp = lo.starPass;
+                            sp.premium = true;
+                            savePlayerProfile(p);
+                            pendingLobbyBadgeRefresh = true;
+                            try {
+                                var nhU = createOfflineSuccessNetworkHandler();
+                                var spListU = toNativeStarPassStatusList(p);
+                                var dcSpU = getSafeDisplayClassDummy();
+                                new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpU, nhU, spListU, NULL);
+                            } catch (eRefU) {}
+                            refreshActiveStarPassPopup();
+                            showOfflineToast("Premium Star Pass unlocked for free!", 2.5);
+                            log("[⭐ STARPASS] Premium Pass unlocked FREE offline (tier=" + sp.tier + ", exp=" + sp.experience + ")!");
+                            return p;
+                        }
+                        globalThis.unlockOfflineStarPassPremium = unlockOfflineStarPassPremium;
+
                         function buildStarPassStateWire(profile) {
                             var lo = ensureLobbyOfflineState(profile);
                             var sp = lo.starPass;
@@ -29480,18 +30173,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var win = getKstMonthWindowUtcMs();
                             var trArr = [];
                             var claimed = sp.claimedFreeTiers || [];
+                            var claimedPrem = sp.claimedPremiumTiers || [];
                             for (var t = 1; t <= 60; t++) {
                                 trArr.push({
                                     tier: t,
                                     freePassReward: (claimed.indexOf(t) !== -1),
-                                    premiumPassReward: false
+                                    premiumPassReward: (claimedPrem.indexOf(t) !== -1)
                                 });
                             }
                             return {
                                 starPassID: 0,
                                 tier: parseInt(sp.tier, 10) || 1,
                                 experience: parseInt(sp.experience, 10) || 0,
-                                premium: false,
+                                premium: !!sp.premium,
                                 createdAt: win.startMs,
                                 tierRewards: trArr
                             };
@@ -29517,13 +30211,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         function toNativeStarPassStatusSingle(profile) {
                             try {
-                                var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
-                                var toObjMI = readGotMetadata(0x30F2420); // JToken.ToObject<StarPassStateInfo>
-                                if (!toObjMI || toObjMI.isNull()) return NULL;
-                                var wire = buildStarPassStateWire(profile);
-                                var jt = jParse(createIl2CppString(JSON.stringify(wire)), NULL);
-                                if (!jt || jt.isNull()) return NULL;
-                                return new NativeFunction(baseAddr.add(0x10B7A9C), "pointer", ["pointer", "pointer"])(jt, toObjMI);
+                                var listPtr = toNativeStarPassStatusList(profile);
+                                if (!listPtr || listPtr.isNull()) return NULL;
+                                var size = listPtr.add(0x18).readS32();
+                                var items = listPtr.add(0x10).readPointer();
+                                if (size <= 0 || !items || items.isNull()) return NULL;
+                                return items.add(0x20).readPointer();
                             } catch (eSpS) {
                                 log("[-] [STARPASS] toNativeStarPassStatusSingle error: " + eSpS.message);
                                 return NULL;
@@ -29665,7 +30358,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         function ensureOfflineEtapa2TablesOpened() {
-                            if (offlineEtapa2TablesLoaded) return;
+                            if (offlineEtapa2TablesLoaded) {
+                                try {
+                                    if (typeof globalThis._hydrateEtapa2NativeControlsDirect === "function") {
+                                        globalThis._hydrateEtapa2NativeControlsDirect(loadPlayerProfile() || createDefaultProfile("Orbit"));
+                                    }
+                                } catch (eReh2) {}
+                                return;
+                            }
                             try {
                                 ensureOfflineAttendanceTablesOpened();
                                 try { ensureOfflineGroupControlOpened(); } catch (eEg2) {}
@@ -29802,8 +30502,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                         } else if (x.k === "PremiumPassRewardData") {
                                             var pprArr = JSON.parse(raw);
                                             var sp0Ppr = [];
+                                            offlinePremiumPassRewardsByTier = {};
                                             for (var ppi = 0; ppi < pprArr.length; ppi++) {
-                                                if (pprArr[ppi] && pprArr[ppi].starPassID === 0) sp0Ppr.push(pprArr[ppi]);
+                                                var pr = pprArr[ppi];
+                                                if (pr && pr.starPassID === 0) {
+                                                    sp0Ppr.push(pr);
+                                                    offlinePremiumPassRewardsByTier[pr.passTier] = pr;
+                                                }
                                             }
                                             raw = JSON.stringify(sp0Ppr);
                                         } else if (x.k === "PassMissionData") {
@@ -29879,31 +30584,28 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     // 1. Daily & Weekly Missions -> MissionControl.<GetMissionList>b__0 (0xF01B80)
                                     try {
                                         var mListPtr = toNativeMissionInfoList(buildDailyWeeklyMissionWire(pH));
-                                        var dcM = Memory.alloc(0x40);
-                                        dcM.writeByteArray(new Array(0x40).fill(0));
+                                        var dcM = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xF01B80), "void", ["pointer", "pointer", "pointer", "pointer"])(dcM, nhH, mListPtr, NULL);
                                     } catch (eHm) { log("[-] [ETAPA2] Direct Mission hydrate err: " + eHm.message); }
                                     // 2. Event Missions -> EventMissionControl.<GetEventMissionList>b__0 (0xC98DE8)
                                     try {
                                         var eListPtr = toNativeMissionInfoList(buildEventMissionWire(pH));
-                                        var dcE = Memory.alloc(0x40);
-                                        dcE.writeByteArray(new Array(0x40).fill(0));
+                                        var dcE = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcE, nhH, eListPtr, NULL);
+                                        syncActiveEventMissionAssistList();
                                     } catch (eHe) { log("[-] [ETAPA2] Direct EventMission hydrate err: " + eHe.message); }
                                     // 3. Star Pass Free Tier Status -> StarPassControl.IsOpenCheck + <GetStarPassState>b__0 (0xEA6590)
                                     try {
                                         var spOpenOk = new NativeFunction(baseAddr.add(0xD188CC), "bool", ["pointer"])(NULL); // StarPassControl.IsOpenCheck
                                         log("[⭐ STARPASS] IsOpenCheck=" + spOpenOk);
                                         var spListPtr = toNativeStarPassStatusList(pH);
-                                        var dcS = Memory.alloc(0x40);
-                                        dcS.writeByteArray(new Array(0x40).fill(0));
+                                        var dcS = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcS, nhH, spListPtr, NULL);
                                     } catch (eHs) { log("[-] [ETAPA2] Direct StarPassStatus hydrate err: " + eHs.message); }
                                     // 4. Star Pass Missions -> StarPassControl.<GetMissionList>b__0 (0xEA68A0)
                                     try {
                                         var spMListPtr = toNativeMissionInfoList(buildStarPassMissionWire(pH));
-                                        var dcSm = Memory.alloc(0x40);
-                                        dcSm.writeByteArray(new Array(0x40).fill(0));
+                                        var dcSm = getSafeDisplayClassDummy();
                                         new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSm, nhH, spMListPtr, NULL);
                                     } catch (eHsm) { log("[-] [ETAPA2] Direct StarPassMission hydrate err: " + eHsm.message); }
                                 }
@@ -29937,7 +30639,50 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                         globalThis._ensureOfflineEtapa2TablesOpened = ensureOfflineEtapa2TablesOpened;
 
-                        // Real gameplay progress recorder (called from Song Clear, Card PowerUp, Shop Card Purchase)
+                        function recomputeEventMetaMissions(evProg) {
+                            if (!evProg) return false;
+                            var metaTouched = false;
+                            var setMeta = function (metaCode, subCodes, target) {
+                                var mk = String(metaCode);
+                                if (!evProg[mk]) evProg[mk] = { progress: 0, status: 0 };
+                                if (evProg[mk].status === 2) return;
+                                var done = 0;
+                                for (var i = 0; i < subCodes.length; i++) {
+                                    var s = evProg[String(subCodes[i])];
+                                    if (s && (s.status === 1 || s.status === 2)) done++;
+                                }
+                                var clamped = Math.min(target, done);
+                                var newSt = (clamped >= target) ? 1 : 0;
+                                if (evProg[mk].progress !== clamped || evProg[mk].status !== newSt) {
+                                    evProg[mk].progress = clamped;
+                                    evProg[mk].status = newSt;
+                                    metaTouched = true;
+                                }
+                            };
+                            var rangeArr = function (a, b) { var r = []; for (var x = a; x <= b; x++) r.push(x); return r; };
+                            // Event 1 (Music Play Challenge) meta-missions
+                            setMeta(11, rangeArr(1, 10), 10);
+                            setMeta(23, rangeArr(12, 22), 11);
+                            setMeta(34, rangeArr(24, 33), 10);
+                            setMeta(46, rangeArr(35, 45), 11);
+                            setMeta(55, rangeArr(47, 54), 6);
+                            setMeta(56, rangeArr(1, 55), 55);
+                            // Event 2 (Card Collection Challenge) meta-missions
+                            setMeta(69, rangeArr(58, 68), 11);
+                            setMeta(80, rangeArr(70, 79), 10);
+                            setMeta(91, rangeArr(81, 90), 10);
+                            setMeta(102, rangeArr(92, 101), 10);
+                            setMeta(103, rangeArr(58, 102), 45);
+                            return metaTouched;
+                        }
+
+                        function parseUriIntParam(uri, key) {
+                            if (!uri) return 0;
+                            var m = String(uri).match(new RegExp("[?&]" + key + "=(\\d+)"));
+                            return m ? (parseInt(m[1], 10) || 0) : 0;
+                        }
+
+                        // Real gameplay progress recorder (called from Song Clear, Card PowerUp, Shop Card Purchase, Card Acquired)
                         globalThis.recordOfflineMissionProgress = function (kind, payload) {
                             try {
                                 var p = loadPlayerProfile();
@@ -29951,12 +30696,85 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var touched = false;
 
                                 var bump = function (obj, key, delta, target) {
-                                    if (!obj || !key) return;
+                                    if (!obj || !key || delta <= 0) return;
                                     if (!obj[key]) obj[key] = { progress: 0, status: 0 };
                                     if (obj[key].status === 2) return; // already claimed
-                                    obj[key].progress = Math.min(target, (obj[key].progress || 0) + delta);
-                                    if (obj[key].progress >= target) obj[key].status = 1;
-                                    touched = true;
+                                    var nextP = Math.min(target, (obj[key].progress || 0) + delta);
+                                    if (nextP !== obj[key].progress || (nextP >= target && obj[key].status !== 1)) {
+                                        obj[key].progress = nextP;
+                                        if (obj[key].progress >= target) obj[key].status = 1;
+                                        touched = true;
+                                    }
+                                };
+                                var setAbs = function (obj, key, val, target) {
+                                    if (!obj || !key) return;
+                                    if (!obj[key]) obj[key] = { progress: 0, status: 0 };
+                                    if (obj[key].status === 2) return;
+                                    var nextP = Math.min(target, Math.max(obj[key].progress || 0, val));
+                                    if (nextP !== obj[key].progress || (nextP >= target && obj[key].status !== 1)) {
+                                        obj[key].progress = nextP;
+                                        if (obj[key].progress >= target) obj[key].status = 1;
+                                        touched = true;
+                                    }
+                                };
+
+                                var applyEvent2Cards = function (cardsArr) {
+                                    if (!Array.isArray(cardsArr) || cardsArr.length === 0) return;
+                                    var cddMap = (typeof getCddCardCatalog === "function") ? getCddCardCatalog() : null;
+                                    var ev2GroupOrder = [6001, 5001, 4001, 3001, 2001, 1001, 18001, 19001, 20001, 21001];
+                                    var cardGroupOf = function (c) {
+                                        if (!c) return 0;
+                                        var cid = parseInt(c.cardID || c.code, 10) || 0;
+                                        if (cddMap && cddMap[cid] && cddMap[cid].groupID) return parseInt(cddMap[cid].groupID, 10) || 0;
+                                        if (c.groupID) return parseInt(c.groupID, 10) || 0;
+                                        return 0;
+                                    };
+                                    var totalCnt = cardsArr.length;
+                                    bump(evProg, "58", totalCnt, 300);
+                                    for (var ci = 0; ci < cardsArr.length; ci++) {
+                                        var c = cardsArr[ci];
+                                        if (!c) continue;
+                                        var cg = cardGroupOf(c);
+                                        var cGrade = parseInt(c.grade, 10) || 0;
+                                        var isPr = !!c.isPrism;
+                                        var gIdx = ev2GroupOrder.indexOf(cg);
+                                        if (gIdx !== -1) {
+                                            bump(evProg, String(59 + gIdx), 1, 60);
+                                            if (cGrade >= 3) {
+                                                var sRow = offlineEmdRowsByCode[81 + gIdx];
+                                                bump(evProg, String(81 + gIdx), 1, sRow ? (sRow.value || 3) : 3);
+                                            }
+                                        }
+                                        if (isPr) {
+                                            bump(evProg, "92", 1, 5);
+                                            bump(evProg, "93", 1, 10);
+                                            bump(evProg, "94", 1, 20);
+                                            if (cGrade >= 1) { bump(evProg, "95", 1, 5); bump(evProg, "96", 1, 10); }
+                                            if (cGrade >= 2) { bump(evProg, "97", 1, 3); bump(evProg, "98", 1, 5); }
+                                            if (cGrade >= 3) { bump(evProg, "99", 1, 1); bump(evProg, "100", 1, 3); }
+                                            if (cGrade >= 4) { bump(evProg, "101", 1, 1); }
+                                        }
+                                    }
+                                    // Event 2 Group 2 (codes 70..79): unique cards per group in inventory
+                                    if (Array.isArray(p.inventoryCards) && cddMap) {
+                                        var uniqByGrp = {};
+                                        for (var ii = 0; ii < p.inventoryCards.length; ii++) {
+                                            var ic = p.inventoryCards[ii];
+                                            if (!ic) continue;
+                                            var icid = parseInt(ic.cardID, 10) || 0;
+                                            var ig = (cddMap[icid] && cddMap[icid].groupID) ? parseInt(cddMap[icid].groupID, 10) : 0;
+                                            if (ig > 0) {
+                                                if (!uniqByGrp[ig]) uniqByGrp[ig] = {};
+                                                uniqByGrp[ig][icid] = true;
+                                            }
+                                        }
+                                        for (var ui = 0; ui < ev2GroupOrder.length; ui++) {
+                                            var uGrp = ev2GroupOrder[ui];
+                                            var uCnt = uniqByGrp[uGrp] ? Object.keys(uniqByGrp[uGrp]).length : 0;
+                                            var uRow = offlineEmdRowsByCode[70 + ui];
+                                            if (uCnt > 0) setAbs(evProg, String(70 + ui), uCnt, uRow ? (uRow.value || 10) : 10);
+                                        }
+                                    }
                                 };
 
                                 if (kind === "song_clear") {
@@ -29964,9 +30782,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     var mCode = (payload && payload.musicCode) ? parseInt(payload.musicCode, 10) : 0;
                                     var stars = (payload && payload.stars) ? parseInt(payload.stars, 10) : 0;
                                     var diff = (payload && payload.difficult !== undefined) ? parseInt(payload.difficult, 10) : 0;
-                                    // Daily: code 1 (Song Play I), code 2 (Song Play II)
-                                    if (!ms.dailyGroupCode || gCode === ms.dailyGroupCode || gCode === 0) bump(ms.daily, "1", 1, 1);
-                                    if (!ms.dailyMusicCode || mCode === ms.dailyMusicCode || gCode === ms.dailyGroupCode) bump(ms.daily, "2", 1, 1);
+                                    var goodC = (payload && payload.good !== undefined) ? parseInt(payload.good, 10) : 0;
+                                    var spC = (payload && payload.superPerfect !== undefined) ? parseInt(payload.superPerfect, 10) : 0;
+                                    // Daily: code 1 (Song Play I = daily group), code 2 (Song Play II = exact daily song)
+                                    if (!ms.dailyGroupCode || gCode === ms.dailyGroupCode) bump(ms.daily, "1", 1, 1);
+                                    if (!ms.dailyMusicCode || mCode === ms.dailyMusicCode) bump(ms.daily, "2", 1, 1);
                                     // Weekly: code 11 (20 songs)
                                     bump(ms.weekly, "11", 1, 20);
                                     // Star Pass Daily: +1 (3-star 3x), +2 (clear 5x)
@@ -29978,11 +30798,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (stars >= 3 && diff >= 2) {
                                         [37, 44, 51, 58].forEach(function (c) { bump(sp.missions, String(c), 1, 15); });
                                     }
-                                    // Event 1 (Music Play Challenge): bump matching group missions
+                                    // Event 1 (Music Play Challenge): evaluate exact per-mission condition from emd.json
                                     for (var ei = 0; ei < offlineEmdList.length; ei++) {
                                         var er = offlineEmdList[ei];
-                                        if (er && er.eventCode === 1 && er.value > 0) {
-                                            bump(evProg, String(er.code), 1, er.value);
+                                        if (!er || er.eventCode !== 1 || !er.value || !er.uri) continue;
+                                        var reqGrp = parseUriIntParam(er.uri, "group");
+                                        var reqMus = parseUriIntParam(er.uri, "music");
+                                        var reqDiff = parseUriIntParam(er.uri, "difficult");
+                                        if (er.groupCode === 1 || er.groupCode === 2) {
+                                            if (reqGrp > 0 && gCode === reqGrp && stars >= 3) {
+                                                bump(evProg, String(er.code), 1, er.value);
+                                            }
+                                        } else if (er.groupCode === 3 || er.groupCode === 4) {
+                                            if (reqGrp > 0 && gCode === reqGrp && goodC === 0 && spC >= 200) {
+                                                bump(evProg, String(er.code), 1, er.value);
+                                            }
+                                        } else if (er.groupCode === 5) {
+                                            if (reqMus > 0 && mCode === reqMus && diff === reqDiff) {
+                                                bump(evProg, String(er.code), 1, er.value);
+                                            }
                                         }
                                     }
                                 } else if (kind === "card_powerup") {
@@ -30008,13 +30842,18 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (srCount > 0) {
                                         [39, 46, 53, 60].forEach(function (c) { bump(sp.missions, String(c), srCount, 10); });
                                     }
-                                    for (var ci2 = 0; ci2 < offlineEmdList.length; ci2++) {
-                                        var cr = offlineEmdList[ci2];
-                                        if (cr && cr.eventCode === 2 && cr.value > 0) {
-                                            bump(evProg, String(cr.code), count, cr.value);
-                                        }
+                                    if (payload && Array.isArray(payload.cards) && payload.cards.length > 0) {
+                                        applyEvent2Cards(payload.cards);
+                                    } else {
+                                        bump(evProg, "58", count, 300);
+                                    }
+                                } else if (kind === "card_acquired") {
+                                    if (payload && Array.isArray(payload.cards) && payload.cards.length > 0) {
+                                        applyEvent2Cards(payload.cards);
                                     }
                                 }
+
+                                if (recomputeEventMetaMissions(evProg)) touched = true;
 
                                 if (touched) {
                                     savePlayerProfile(p);
@@ -30192,11 +31031,25 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     }
                                 }
 
+                                recomputeEventMetaMissions(lo.eventMissions.progress);
                                 savePlayerProfile(p);
                                 try { refreshTopViewAll(); } catch (eRtM) {}
                                 pendingLobbyBadgeRefresh = true;
                                 var pList = toNativeRecentProvideList(entries);
                                 var nh = createOfflineSuccessNetworkHandler();
+                                // Re-hydrate native MissionControl / EventMissionControl so meta-missions update live in UI!
+                                try {
+                                    if (pid >= 1000 && pid < 3000) {
+                                        var mListUpd = toNativeMissionInfoList(buildDailyWeeklyMissionWire(p));
+                                        var dcMu = getSafeDisplayClassDummy();
+                                        new NativeFunction(baseAddr.add(0xF01B80), "void", ["pointer", "pointer", "pointer", "pointer"])(dcMu, nh, mListUpd, NULL);
+                                    } else if (pid >= 3000 && pid < 4000) {
+                                        var eListUpd = toNativeMissionInfoList(buildEventMissionWire(p));
+                                        var dcEu = getSafeDisplayClassDummy();
+                                        new NativeFunction(baseAddr.add(0xC98DE8), "void", ["pointer", "pointer", "pointer", "pointer"])(dcEu, nh, eListUpd, NULL);
+                                        syncActiveEventMissionAssistList();
+                                    }
+                                } catch (eRehM) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
                                 return nh;
                             } catch (eGmr) {
@@ -30266,15 +31119,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 // Refresh native StarPassControl status & missions BEFORE invoking callback so popup UI updates XP/Tier/Checkmark!
                                 try {
                                     var spListNow = toNativeStarPassStatusList(p);
-                                    var dcSpRef = Memory.alloc(0x40);
-                                    dcSpRef.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpRef = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpRef, nh, spListNow, NULL);
                                     var spMListNow = toNativeMissionInfoList(buildStarPassMissionWire(p));
-                                    var dcSpmRef = Memory.alloc(0x40);
-                                    dcSpmRef.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpmRef = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA68A0), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpmRef, nh, spMListNow, NULL);
                                 } catch (eRefSp) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eSpMr) {
                                 log("[-] [STARPASS] getMissionReward error: " + eSpMr.message);
@@ -30282,7 +31134,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int64", "pointer"])));
 
-                        // 2h. Command.StarPass.getTierReward (0xD11D94) -> Free Tier single reward claim (0 cost!)
+                        // 2h. Command.StarPass.getTierReward (0xD11D94) -> Free & Premium Tier single reward claim!
                         Interceptor.replace(baseAddr.add(0xD11D94), keepCb(new NativeCallback(function (cbPtr, starpassId, tier, isPremium, methodInfo) {
                             try {
                                 var tNum = parseInt(tier, 10) || 1;
@@ -30293,12 +31145,21 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var entries = [];
 
                                 if (prem) {
-                                    showOfflineToast("Free Tier Star Pass is active offline!", 2.0);
-                                    var nhPrem = createOfflineSuccessNetworkHandler();
-                                    safeInvokeDelegate2(cbPtr, "pointer", nhPrem, "pointer", NULL);
-                                    return nhPrem;
-                                }
-                                if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedFreeTiers.indexOf(tNum) === -1) {
+                                    if (!sp.premium) {
+                                        showOfflineToast("Tap Premium Pass Purchase to unlock Premium rewards for free!", 2.5);
+                                        var nhLock = createOfflineSuccessNetworkHandler();
+                                        safeInvokeDelegate2(cbPtr, "pointer", nhLock, "pointer", NULL);
+                                        return nhLock;
+                                    }
+                                    if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedPremiumTiers.indexOf(tNum) === -1) {
+                                        var pRew = grantStarPassPremiumTierReward(p, tNum);
+                                        if (pRew) entries.push(pRew);
+                                        sp.claimedPremiumTiers.push(tNum);
+                                        savePlayerProfile(p);
+                                        try { refreshTopViewAll(); } catch (eRtSpP) {}
+                                        log("[⭐ STARPASS] Claimed Premium Tier #" + tNum + " reward! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
+                                    }
+                                } else if (tNum <= (parseInt(sp.tier, 10) || 1) && sp.claimedFreeTiers.indexOf(tNum) === -1) {
                                     var rew = grantStarPassFreeTierReward(p, tNum);
                                     if (rew) entries.push(rew);
                                     sp.claimedFreeTiers.push(tNum);
@@ -30311,11 +31172,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var nh = createOfflineSuccessNetworkHandler();
                                 try {
                                     var spListT = toNativeStarPassStatusList(p);
-                                    var dcSpT = Memory.alloc(0x40);
-                                    dcSpT.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpT = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpT, nh, spListT, NULL);
                                 } catch (eRefSpT) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eSpTr) {
                                 log("[-] [STARPASS] getTierReward error: " + eSpTr.message);
@@ -30323,7 +31184,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int32", "int32", "bool", "pointer"])));
 
-                        // 2i. Command.StarPass.getTierRewardAll (0xD120DC) -> Claim ALL unlocked Free Tier rewards!
+                        // 2i. Command.StarPass.getTierRewardAll (0xD120DC) -> Claim ALL unlocked Free (+ Premium if unlocked) rewards!
                         Interceptor.replace(baseAddr.add(0xD120DC), keepCb(new NativeCallback(function (cbPtr, starpassId, methodInfo) {
                             try {
                                 var p = loadPlayerProfile() || createDefaultProfile("Orbit");
@@ -30332,26 +31193,34 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var maxT = parseInt(sp.tier, 10) || 1;
                                 var entries = [];
                                 for (var t = 1; t <= maxT; t++) {
-                                    if (sp.claimedFreeTiers.indexOf(t) !== -1) continue;
-                                    var rew = grantStarPassFreeTierReward(p, t);
-                                    if (rew) {
-                                        entries.push(rew);
-                                        sp.claimedFreeTiers.push(t);
+                                    if (sp.claimedFreeTiers.indexOf(t) === -1) {
+                                        var rew = grantStarPassFreeTierReward(p, t);
+                                        if (rew) {
+                                            entries.push(rew);
+                                            sp.claimedFreeTiers.push(t);
+                                        }
+                                    }
+                                    if (sp.premium && sp.claimedPremiumTiers.indexOf(t) === -1) {
+                                        var pRewAll = grantStarPassPremiumTierReward(p, t);
+                                        if (pRewAll) {
+                                            entries.push(pRewAll);
+                                            sp.claimedPremiumTiers.push(t);
+                                        }
                                     }
                                 }
                                 savePlayerProfile(p);
                                 try { refreshTopViewAll(); } catch (eRtSpAll) {}
                                 pendingLobbyBadgeRefresh = true;
-                                log("[⭐ STARPASS] Claimed ALL " + entries.length + " unlocked Free Tier rewards! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
+                                log("[⭐ STARPASS] Claimed ALL " + entries.length + " unlocked Star Pass rewards (premium=" + !!sp.premium + ")! (Dia=" + p.diamond + ", RP=" + p.rhythmPoint + ")");
                                 var pList = toNativeRecentProvideList(entries);
                                 var nh = createOfflineSuccessNetworkHandler();
                                 try {
                                     var spListA = toNativeStarPassStatusList(p);
-                                    var dcSpA = Memory.alloc(0x40);
-                                    dcSpA.writeByteArray(new Array(0x40).fill(0));
+                                    var dcSpA = getSafeDisplayClassDummy();
                                     new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpA, nh, spListA, NULL);
                                 } catch (eRefSpA) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", pList);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eSpTra) {
                                 log("[-] [STARPASS] getTierRewardAll error: " + eSpTra.message);
@@ -30359,7 +31228,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int32", "pointer"])));
 
-                        // 2j. Command.StarPass.buyTier (0xD1135C) -> Optional offline Diamond Tier skip
+                        // 2j. Command.StarPass.buyTier (0xD1135C) -> Offline Diamond Tier skip with instant UI refresh
                         Interceptor.replace(baseAddr.add(0xD1135C), keepCb(new NativeCallback(function (cbPtr, spCode, targetTier, methodInfo) {
                             try {
                                 var p = loadPlayerProfile() || createDefaultProfile("Orbit");
@@ -30385,7 +31254,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 pendingLobbyBadgeRefresh = true;
                                 var stPtr = toNativeStarPassStatusSingle(p);
                                 var nh = createOfflineSuccessNetworkHandler();
+                                try {
+                                    var spListB = toNativeStarPassStatusList(p);
+                                    var dcSpB = getSafeDisplayClassDummy();
+                                    new NativeFunction(baseAddr.add(0xEA6590), "void", ["pointer", "pointer", "pointer", "pointer"])(dcSpB, nh, spListB, NULL);
+                                } catch (eRefSpB) {}
                                 safeInvokeDelegate2(cbPtr, "pointer", nh, "pointer", stPtr);
+                                refreshActiveStarPassPopup();
                                 return nh;
                             } catch (eBt) {
                                 log("[-] [STARPASS] buyTier error: " + eBt.message);
@@ -30393,11 +31268,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "pointer", ["pointer", "int32", "int16", "pointer"])));
 
-                        // 2k. StarPassControl.buyStarPass_IAP (0xD194AC) -> Free Tier offline guard (no Google Play Billing hang!)
+                        // 2k. StarPassControl.buyStarPass_IAP (0xD194AC) -> FREE offline Premium Pass unlock!
                         Interceptor.replace(baseAddr.add(0xD194AC), keepCb(new NativeCallback(function (cbPtr, storeData, methodInfo) {
-                            log("[⭐ STARPASS] buyStarPass_IAP intercepted -> Free Tier is active offline (no real-money IAP)!");
-                            showOfflineToast("Star Pass Free Tier is active in offline mode — earn Pass XP for free!", 2.5);
-                            safeInvokeActionInt(cbPtr, -1);
+                            log("[⭐ STARPASS] buyStarPass_IAP -> unlocking Premium Star Pass for FREE offline!");
+                            try { unlockOfflineStarPassPremium(); } catch (eBuyPrem) { log("[-] [STARPASS] unlock err: " + eBuyPrem.message); }
+                            safeInvokeActionInt(cbPtr, 1000);
+                            refreshActiveStarPassPopup();
                         }, "void", ["pointer", "pointer", "pointer"])));
 
                         // 2l. LobbyScene entry hooks for Mission, EVENT, and StarPass reset
@@ -30456,10 +31332,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 ensureOfflineEtapa2TablesOpened();
                             }
                         });
-                        // Pre-hydrate Etapa 2 cleanly when LobbyScene.OnOpen finishes
+                        // Pre-hydrate Shop/ArtistPack/VoiceControl & Etapa 2 cleanly when LobbyScene.OnOpen finishes
                         Interceptor.attach(baseAddr.add(0xB45508), { // LobbyScene.OnOpen
                             onLeave: function () {
+                                try { ensureOfflineShopTablesOpened(); } catch (eLoSh) {}
                                 try { ensureOfflineEtapa2TablesOpened(); } catch (eLoE2) {}
+                                try { refreshLobbyReadyButton(); } catch (eLoRb) {}
                             }
                         });
 
@@ -31677,18 +32555,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         });
 
-                        Interceptor.attach(baseAddr.add(0x125C3F4), { // EnhancedScroller.GetCellView
+                        Interceptor.attach(baseAddr.add(0x125C3F4), { // EnhancedScroller.GetCellView (silent fast path)
                             onEnter: function (args) {
                                 try {
-                                    var scr = args[0];
                                     var cPref = args[1];
-                                    var mCached = (!cPref.isNull()) ? cPref.add(0x10).readPointer() : NULL;
-                                    log("[🎵 SCROLLER GetCellView] scroller=" + scr + " cellPrefab=" + cPref + " m_CachedPtr=" + mCached);
+                                    var validPref = cPref && !cPref.isNull() && cPref.compare(ptr(0x10000000)) >= 0 && cPref.compare(ptr("0x0001000000000000")) < 0;
+                                    var mCached = validPref ? cPref.add(0x10).readPointer() : NULL;
                                     if (mCached.isNull()) {
-                                        if (savedCloneCell && !savedCloneCell.isNull() && !savedCloneCell.add(0x10).readPointer().isNull()) {
+                                        if (savedCloneCell && !savedCloneCell.isNull() && savedCloneCell.compare(ptr(0x10000000)) >= 0 && !savedCloneCell.add(0x10).readPointer().isNull()) {
                                             args[1] = savedCloneCell;
                                             log("[🛡️ PREFAB RESCUE] Replaced dead cellPrefab with saved cloneCell: " + savedCloneCell);
-                                        } else if (savedValidPrefab && !savedValidPrefab.isNull() && !savedValidPrefab.add(0x10).readPointer().isNull()) {
+                                        } else if (savedValidPrefab && !savedValidPrefab.isNull() && savedValidPrefab.compare(ptr(0x10000000)) >= 0 && !savedValidPrefab.add(0x10).readPointer().isNull()) {
                                             args[1] = savedValidPrefab;
                                             log("[🛡️ PREFAB RESCUE] Replaced dead cellPrefab with savedValidPrefab: " + savedValidPrefab);
                                         }
@@ -31696,20 +32573,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 } catch (eScGcv) {
                                     log("[-] Error in SCROLLER GetCellView onEnter: " + eScGcv.message);
                                 }
-                            },
-                            onLeave: function (retval) {
-                                log("[🎵 SCROLLER GetCellView] LEAVE retval=" + retval);
-                            }
-                        });
-
-                        Interceptor.attach(baseAddr.add(0x10BE470), { // Object.Instantiate<GameObject>
-                            onEnter: function (args) {
-                                var orig = args[0];
-                                var mCached = (!orig.isNull()) ? orig.add(0x10).readPointer() : NULL;
-                                log("[🌱 INSTANTIATE] original=" + orig + " m_CachedPtr=" + mCached);
-                            },
-                            onLeave: function (retval) {
-                                log("[🌱 INSTANTIATE] LEAVE retval=" + retval);
                             }
                         });
 
@@ -32256,6 +33119,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 activateLobbyUIAndVideo(curLobbyInstance);
                             }
 
+                            // New-user Revival Welcome Popup (+300,000 RP & +2,000 Diamonds) -> Native 5-Card Welcome Pack
+                            try {
+                                var welProf = loadPlayerProfile();
+                                if (welProf && !welProf.welcomeBonusClaimed) {
+                                    log("[🎁 REVIVAL WELCOME] New user detected in Lobby -> scheduling Revival Welcome Popup before Welcome Card Pack!");
+                                    setTimeout(function () {
+                                        try {
+                                            pendingSceneCommand = "eval:grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); });";
+                                        } catch (eWelQ) {}
+                                    }, 1200);
+                                }
+                            } catch (eWelChk) {}
+
                             // Refresh and verify user profile in TopBar
                             try {
                                 if (typeof ensureOfflineProfileAndBgControl === "function") ensureOfflineProfileAndBgControl();
@@ -32292,6 +33168,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 // Periodic SceneControl State Monitor & LobbyScene Auto-Enlace
                 var sceneUpdateCounter = 0;
+                var lastLoggedSceneId = -1;
                 var cachedLobbyStr = NULL;
                 var globalSceneInstance = NULL;
                 var isLobbyIntegrated = false;
@@ -32752,10 +33629,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             if (!clickedCard.isNull()) {
                                                 var curState = curScene.add(0x24).readS32();
                                                 if (curState === 8) {
+                                                    var tCardTap = curScene.add(0x88).readPointer();
+                                                    if (tCardTap.isNull()) tCardTap = curScene.add(0x98).readPointer();
+                                                    var tRawTap = (!tCardTap.isNull()) ? tCardTap.add(0x10).readPointer() : NULL;
+                                                    var tapIsUpgrade = (!tRawTap.isNull() && tRawTap.add(0x24).readS32() < 4 && tRawTap.add(0x1C).readS16() >= 5);
+                                                    var maxSlotsTap = tapIsUpgrade ? 1 : 5;
                                                     var matList = curScene.add(0xA0).readPointer();
                                                     var curCount = (!matList.isNull()) ? matList.add(0x18).readS32() : 0;
-                                                    if (curCount < 5) {
-                                                        var clickedRaw = clickedCard.add(0x10).readPointer();
+                                                    var clickedRaw = clickedCard.add(0x10).readPointer();
+                                                    if (!isEligibleMaterialRaw(tRawTap, clickedRaw, tapIsUpgrade)) {
+                                                        log("[🛡️ TAP_CELL GUARD] Rejected locked/equipped/ineligible material at cell[" + cellArg + "]!");
+                                                    } else if (curCount < maxSlotsTap) {
                                                         if (!clickedRaw.isNull()) {
                                                             var cId = clickedRaw.add(0x20).readS32();
                                                             var ccd = getOrCreateCardControlData(cId);
@@ -32775,7 +33659,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                                         populateMaterialDisplayCardList(curScene);
                                                         log("[📱 TAP_CELL SUCCESS] Registered cell[" + cellArg + "] into pedestal!");
                                                     } else {
-                                                        log("[⚠️ TAP_CELL] Pedestal slots full (5/5)!");
+                                                        log("[⚠️ TAP_CELL] Pedestal slots full (" + curCount + "/" + maxSlotsTap + ")!");
                                                     }
                                                 }
                                             }
@@ -33943,13 +34827,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }
                     } catch (eW) {}
-                }, 100);
+                }, 300);
 
                 // Scene.Update (0xD5330C) -> runs every frame, safe guarded against null vtable during scene transitions
                 try {
                     var invokeStateTaskFn = new NativeFunction(baseAddr.add(0x1DEBE44), "void", ["pointer", "pointer"]);
                     var cachedOnUpdateFns = {};
-                    Interceptor.replace(baseAddr.add(0xD5330C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xD5330C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         if (!thisPtr || thisPtr.isNull()) return;
                         if (pendingSceneCommand) {
                             var cmd = pendingSceneCommand;
@@ -33957,11 +34841,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             log("[🚀 MAIN THREAD DISPATCH] Executing '" + cmd + "' on active Scene: " + thisPtr);
                             executeSceneCommand(cmd, thisPtr);
                         }
-                        if (globalSceneId === 3 && globalThis.tickOfflineLobbyMainThread) {
+                        if (globalSceneId >= 3) {
                             var nowTickMs = Date.now();
                             if (nowTickMs - lastLobbyHeartbeatMs >= 1000) {
                                 lastLobbyHeartbeatMs = nowTickMs;
-                                try { globalThis.tickOfflineLobbyMainThread(nowTickMs); } catch (eLt) {}
+                                if (globalSceneId === 3 && globalThis.tickOfflineLobbyMainThread) {
+                                    try { globalThis.tickOfflineLobbyMainThread(nowTickMs); } catch (eLt) {}
+                                } else if (globalThis.tickOfflinePlaytime) {
+                                    try { globalThis.tickOfflinePlaytime(nowTickMs); } catch (ePtS) {}
+                                }
                             }
                         }
                         try {
@@ -33988,7 +34876,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 invokeStateTaskFn(multipleTasks, NULL);
                             }
                         } catch (eScUpRun) {}
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on Scene.Update (0xD5330C) [Zero-Crash Transition Guard]!");
                 } catch (eScUp) {
                     log("[-] Error replacing Scene.Update: " + eScUp.message);
@@ -34157,23 +35045,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 } catch (de) {}
                             }
 
-                            if (sceneUpdateCounter % 60 === 0) {
+                            if (sceneId !== lastLoggedSceneId) {
+                                lastLoggedSceneId = sceneId;
                                 log("[🔍 SCENE MONITOR] SceneId: " + sceneId +
                                     " | SceneObj: " + sceneObj +
                                     " | SceneInstance: " + sceneInstance +
-                                    " | Async: " + asyncOp + " (done: " + isDone + ", mDone: " + doneVal + ", prog: " + progressVal.toFixed(4) + ")" +
+                                    " | Async: " + asyncOp + " (done: " + isDone + ", prog: " + progressVal.toFixed(4) + ")" +
                                     " | Changing: " + isChanging);
-
-                                if (sceneId === 3 && sceneUpdateCounter % 180 === 0) {
-                                    try {
-                                        var futexVal = baseAddr.add(0x3392580).readU32();
-                                        var owner = baseAddr.add(0x33925c0).readPointer();
-                                        var recurCount = baseAddr.add(0x33925c8).readU32();
-                                        log("[🔒 IL2CPP LOCK] futex: " + futexVal + " | owner: " + owner + " | recur: " + recurCount);
-                                    } catch (te) {
-                                        log("[-] Error inspecting lock: " + te.message);
-                                    }
-                                }
                             }
 
                             // CardBook UI activation monitor
@@ -34185,35 +35063,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             } else if (sceneId !== 5) {
                                 isCardBookActivated = false;
                                 activeCardBookSceneInstance = NULL;
-                            }
-
-                            // Check scene navigation command file every 30 frames (fallback)
-                            if (sceneUpdateCounter % 30 === 0) {
-                                try {
-                                    if (!cachedCmdPathStr || cachedCmdPathStr.isNull()) {
-                                        cachedCmdPathStr = createIl2CppString("/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/scene_cmd.txt");
-                                        if (il2cpp_gchandle_new) il2cpp_gchandle_new(cachedCmdPathStr, 0);
-                                        cachedExistsMethod = findMethod("mscorlib", "System.IO", "File", "Exists", 1);
-                                        cachedReadAllTextMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllText", 1);
-                                        cachedDeleteMethod = findMethod("mscorlib", "System.IO", "File", "Delete", 1);
-                                    }
-                                    if (cachedExistsMethod) {
-                                        cmdReusableBuf.writePointer(cachedCmdPathStr);
-                                        excReusableBuf.writePointer(NULL);
-                                        var cmdExists = il2cpp_runtime_invoke(cachedExistsMethod, NULL, cmdReusableBuf, excReusableBuf);
-                                        if (cmdExists && cmdExists.toInt32() !== 0) {
-                                            var txtObj = il2cpp_runtime_invoke(cachedReadAllTextMethod, NULL, cmdReusableBuf, excReusableBuf);
-                                            il2cpp_runtime_invoke(cachedDeleteMethod, NULL, cmdReusableBuf, excReusableBuf);
-                                            if (!txtObj.isNull()) {
-                                                var cmdRaw = readIl2CppString(txtObj).trim();
-                                                if (cmdRaw.indexOf("eval:") !== 0) {
-                                                    cmdRaw = cmdRaw.replace(/['"]/g, '').trim();
-                                                }
-                                                executeSceneCommand(cmdRaw);
-                                            }
-                                        }
-                                    }
-                                } catch (eCmd) {}
                             }
 
                             // Native SceneControl handles scene integration cleanly.
@@ -34254,8 +35103,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                         if (futexVal !== 0) {
                             fastMutexHoldCount++;
-                            // Only intervene if stuck for > 5 seconds (50 ticks) AND actual recursive deadlock (recurCount >= 2)
-                            if (fastMutexHoldCount >= 50) {
+                            // Only intervene if stuck for > 5 seconds (20 ticks @ 250ms) AND actual recursive deadlock (recurCount >= 2)
+                            if (fastMutexHoldCount >= 20) {
                                 var owner = pOwner.readPointer();
                                 var recurCount = pRecur.readU32();
 
@@ -34285,7 +35134,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     } catch (e) {
                         log("[-] Error in independent watchdog: " + e.message);
                     }
-                }, 100);
+                }, 250);
 
                 // Universal UnityTLS Certificate Verify Bypass in libunity.so (Curl error 60)
                 try {
@@ -34516,9 +35365,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
     }
 
     var hooksInstalled = false;
+    var hooksInstalling = false;
     var csPollCount = 0;
     function installCSharpHooks() {
         if (hooksInstalled) return true;
+        if (hooksInstalling) return false;
+        hooksInstalling = true;
         try {
             csPollCount++;
             var domain = il2cpp_domain_get ? il2cpp_domain_get() : NULL;
@@ -34526,6 +35378,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 log("[🔍 CS POLL #" + csPollCount + "] il2cpp_domain_get() = " + domain);
             }
             if (!domain || domain.isNull()) {
+                hooksInstalling = false;
                 return false;
             }
 
@@ -34537,10 +35390,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 if (csPollCount <= 5 || csPollCount % 30 === 0) {
                     log("[🔍 CS POLL #" + csPollCount + "] appClass is NULL! Will retry...");
                 }
+                hooksInstalling = false;
                 return false;
             }
 
         hooksInstalled = true;
+        hooksInstalling = false;
         log("[🎉 INSTALLING C# IL2CPP HOOKS - DOMAIN FULLY READY] Domain: " + domain);
         try {
             var iter = Memory.alloc(Process.pointerSize);
@@ -34574,45 +35429,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
             log("[-] Error hooking Application: " + e.message);
         }
 
-    // --- UNIVERSAL URL REDIRECT HELPER ---
-    function hookStringMethods(targetClass, className) {
-        if (!targetClass || targetClass.isNull()) return;
-        var iter = Memory.alloc(Process.pointerSize);
-        iter.writePointer(NULL);
-        var method;
-        while (!(method = il2cpp_class_get_methods(targetClass, iter)).isNull()) {
-            var mName = il2cpp_method_get_name(method).readCString();
-            var fnPtr = method.readPointer();
-            if (fnPtr.isNull()) continue;
-
-            (function (name, ptr) {
-                Interceptor.attach(ptr, {
-                    onEnter: function (args) {
-                        for (var i = 0; i < 4; i++) {
-                            try {
-                                var str = readIl2CppString(args[i]);
-                                if (str && (str.startsWith("http://") || str.startsWith("https://"))) {
-                                    var newUrl = str.replace(/^https?:\/\/[^\/]+/, "http://10.0.2.2:8000");
-                                    args[i] = createIl2CppString(newUrl);
-                                    log("[🌐 URL REDIRECT] " + className + "." + name + " (arg " + i + "): " + str + " -> " + newUrl);
-                                }
-                            } catch (e) {}
-                        }
-                    }
-                });
-            })(mName, fnPtr);
-        }
-    }
-
-    // --- 2. UNITYWEBREQUEST URL REDIRECT ---
-    var uwrClass = getClass("UnityEngine.UnityWebRequestModule", "UnityEngine.Networking", "UnityWebRequest");
-    if (!uwrClass || uwrClass.isNull()) {
-        uwrClass = getClass("UnityEngine", "UnityEngine.Networking", "UnityWebRequest");
-    }
-    log("[+] UnityWebRequest Class: " + uwrClass);
-    if (uwrClass && !uwrClass.isNull()) {
-        hookStringMethods(uwrClass, "UnityWebRequest");
-    }
 
     // --- 3. BYPASS NETWORKCONTROL & MAINTENANCE CHECKS ---
     var netClass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "NetworkControl");
@@ -34664,15 +35480,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
             else if (mName === "GetManifestURL") {
                 Interceptor.attach(fnPtr, {
                     onLeave: function (retval) {
-                        var url = "http://10.0.2.2:8000/manifest.json";
-                        var strPtr = createIl2CppString(url);
+                        var strPtr = createIl2CppString("");
                         if (!strPtr.isNull()) {
                             retval.replace(strPtr);
-                            log("[🌐 REDIRECT] NetworkControl.GetManifestURL -> " + url);
                         }
                     }
                 });
-                log("[+] Hooked NetworkControl.GetManifestURL -> Local Revival Server");
+                log("[+] Hooked NetworkControl.GetManifestURL -> offline empty");
             }
             else if (mName === "OpenServerMaintenanceView" || mName === "CheckServerMaintenance") {
                 Interceptor.attach(fnPtr, {
@@ -35231,9 +36045,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
         }
     }
 
-    // Desencriptación nativa y extracción de msd.bin a JSON ejecutada inmediatamente
+    // Desencriptación nativa y extracción de msd.bin a JSON solo si /sdcard/msd.bin existe en disco
     if (baseAddr) {
         try {
+            var accessPtrMsd = Module.findExportByName("libc.so", "access");
+            var msdExists = false;
+            if (accessPtrMsd) {
+                var accessFnMsd = new NativeFunction(accessPtrMsd, "int", ["pointer", "int"]);
+                msdExists = (accessFnMsd(Memory.allocUtf8String("/sdcard/msd.bin"), 0) === 0);
+            }
+            if (msdExists) {
             var il2cpp_thread_attach = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_thread_attach"), "pointer", ["pointer"]);
             var il2cpp_domain_get = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_domain_get"), "pointer", []);
             var il2cpp_string_new = new NativeFunction(Module.findExportByName("libil2cpp.so", "il2cpp_string_new"), "pointer", ["pointer"]);
@@ -35311,6 +36132,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                     }
                 }
+            }
             }
         } catch (e) {
             log("[-] Error in native msd.bin decryption pipeline: " + e.message);
@@ -35632,9 +36454,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
     }
 
         hooksInstalled = true;
+        hooksInstalling = false;
         log("[✅] All SSLO Dynamic Revival & Logging Hooks Successfully Installed!");
         return true;
     } catch (eCs) {
+        hooksInstalling = false;
         log("[-] installCSharpHooks error: " + eCs.message);
         return false;
     }
@@ -35651,8 +36475,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
     log("[DEBUG] initIl2Cpp complete, starting installCSharpHooks polling...");
     installCSharpHooks();
+    var pollTicks = 0;
     var pollInterval = setInterval(function () {
-        if (hooksInstalled) {
+        pollTicks++;
+        if (hooksInstalled || pollTicks >= 150) {
             clearInterval(pollInterval);
         } else {
             installCSharpHooks();
