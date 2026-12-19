@@ -54,7 +54,7 @@ ACTIVE_ASODHSG_DIRS = [
         "yhgr56.i.bytes", "yhgr58.i.bytes", "yhgr70.i.bytes", "yhgr81.i.bytes", "yhgr92.i.bytes", "yhgr103.i.bytes",
     )),
     # Offline Shop active directories (excludes ~193 MB defunct historical promos in wehgswoi/tyhjnvftyg & trfvgytrf)
-    ("wehgswoi/tyhjnvftyg", tuple(f"{c}_" for c in range(1865, 1908))),  # 43 active final-wave Recommended packages (92 files, ~3.6 MB)
+    ("wehgswoi/tyhjnvftyg", tuple(f"{c}_" for c in range(1865, 1910))),  # 45 active final-wave Recommended packages (incl. 1908 yyxy & 1909 Chuu)
     ("wehgswoi/wadceg", None),        # Card Packs (Normal/Premium 5/10/30)
     ("wehgswoi/ewsxvccewfd", None),   # Rhythm Points packs & tab backdrop
     ("wehgswoi/hnu", None),           # Headphones packs & tab backdrop
@@ -172,10 +172,9 @@ def collect_entries():
             if os.path.isfile(src_path):
                 add_entry(src_path, f"data/{fname}")
 
-    # Include default player_profile.json (extractor will preserve any existing user save)
-    profile_path = os.path.join(MAIN_ASSETS_ROOT, "player_profile.json")
-    if os.path.isfile(profile_path):
-        add_entry(profile_path, "player_profile.json")
+    # Do not bundle a pre-populated player_profile.json so clean installs trigger
+    # the native new-user onboarding flow (tutorial -> profile -> Welcome Pack).
+    # Existing user saves are preserved automatically by StandaloneSetupActivity.
 
     return dict(sorted(entries.items()))
 

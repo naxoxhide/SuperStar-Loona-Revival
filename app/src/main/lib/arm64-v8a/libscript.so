@@ -1206,7 +1206,7 @@ function initIl2Cpp(module) {
 
         // Safeguard OnLoadEmblems MoveNext
         try {
-            Interceptor.replace(baseAddr.add(0xE74090), new NativeCallback(function (d46) {
+            Interceptor.replace(baseAddr.add(0xE74090), keepCb(new NativeCallback(function (d46) {
                 try {
                     var inst = getLoadingIndicatorInstance();
                     if (inst && !inst.isNull()) {
@@ -1217,7 +1217,7 @@ function initIl2Cpp(module) {
                     log("[-] Error in OnLoadEmblems MoveNext: " + eCor.message);
                 }
                 return 0; // return false (coroutine cleanly finished)
-            }, "int", ["pointer"]));
+            }, "int", ["pointer"])));
             log("[+] Interceptor.replace installed on LoadingIndicator.<OnLoadEmblems>d__46.MoveNext (0xE74090)!");
         } catch (eOle) {
             log("[-] Error hooking OnLoadEmblems: " + eOle.message);
@@ -1431,7 +1431,7 @@ function initIl2Cpp(module) {
             var cachedGetRectFn = new NativeFunction(baseAddr.add(0x1EDB1FC), "pointer", ["pointer", "pointer"]);
             var cachedMarkFn = new NativeFunction(baseAddr.add(0x1EDACD8), "void", ["pointer", "pointer"]);
             var cachedIsActiveFns = {};
-            Interceptor.replace(baseAddr.add(0x1EDB7DC), new NativeCallback(function (thisPtr, methodInfo) {
+            Interceptor.replace(baseAddr.add(0x1EDB7DC), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                 if (!thisPtr || thisPtr.isNull()) return;
                 try {
                     var nativePtr = thisPtr.add(0x10).readPointer();
@@ -1452,7 +1452,7 @@ function initIl2Cpp(module) {
                         cachedMarkFn(rect, NULL);
                     }
                 } catch (eLg) {}
-            }, "void", ["pointer", "pointer"]));
+            }, "void", ["pointer", "pointer"])));
             log("[🛡️ UI SHIELD] Installed zero-crash protection on LayoutGroup.SetDirty (0x1EDB7DC) with genuine MarkLayoutForRebuild (0x1EDACD8)!");
         } catch (eLgHook) {
             log("[-] Error protecting LayoutGroup.SetDirty: " + eLgHook.message);
@@ -1463,7 +1463,7 @@ function initIl2Cpp(module) {
         try {
             // 1. Platform.<getRegion>b__0 (0xEF87D0) - Evitar ArgumentNullException de Newtonsoft
             var getRegionCallbackHandlerPtr = baseAddr.add(0xEF87D0);
-            Interceptor.replace(getRegionCallbackHandlerPtr, new NativeCallback(function (thiz, handle) {
+            Interceptor.replace(getRegionCallbackHandlerPtr, keepCb(new NativeCallback(function (thiz, handle) {
                 log("[🌍 PLATFORM] Platform.<getRegion>b__0 intercepted -> safely invoking callback('KR', false)");
                 try {
                     var cb = thiz.add(0x10).readPointer();
@@ -1477,13 +1477,13 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in getRegion callback bypass: " + e.message);
                 }
-            }, "void", ["pointer", "pointer"]));
+            }, "void", ["pointer", "pointer"])));
             log("[+] Hooked Platform.<getRegion>b__0 at: " + getRegionCallbackHandlerPtr);
 
             // 1a2. PlatformControl.GetRegionInfo (0xC07628) - Direct TitleScene transition for seamless EntryScene completion
             try {
                 var setStateOpenSceneFn = new NativeFunction(baseAddr.add(0xD5338C), "void", ["pointer", "int", "pointer", "pointer", "pointer"]);
-                Interceptor.replace(baseAddr.add(0xC07628), new NativeCallback(function (cb) {
+                Interceptor.replace(baseAddr.add(0xC07628), keepCb(new NativeCallback(function (cb) {
                     log("[🌍 PLATFORM] PlatformControl.GetRegionInfo intercepted! cb: " + cb);
                     try {
                         if (!cb.isNull()) {
@@ -1500,7 +1500,7 @@ function initIl2Cpp(module) {
                     } catch (eCb) {
                         log("[-] Error invoking GetRegionInfo callback: " + eCb.message);
                     }
-                }, "void", ["pointer"]));
+                }, "void", ["pointer"])));
                 log("[+] Hooked PlatformControl.GetRegionInfo at: " + baseAddr.add(0xC07628));
             } catch (eGri) {
                 log("[-] Error hooking PlatformControl.GetRegionInfo: " + eGri.message);
@@ -1508,7 +1508,7 @@ function initIl2Cpp(module) {
 
             // 1b. Platform.<getTimestamp>b__0 (0xEF8130) - Evitar InvalidCastException de JObject a Int64
             var getTimestampCallbackHandlerPtr = baseAddr.add(0xEF8130);
-            Interceptor.replace(getTimestampCallbackHandlerPtr, new NativeCallback(function (thiz, handle) {
+            Interceptor.replace(getTimestampCallbackHandlerPtr, keepCb(new NativeCallback(function (thiz, handle) {
                 log("[🌍 PLATFORM] Platform.<getTimestamp>b__0 intercepted -> invoking callback with timestamp");
                 try {
                     var cb = thiz.add(0x10).readPointer();
@@ -1523,10 +1523,10 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in getTimestamp callback bypass: " + e.message);
                 }
-            }, "void", ["pointer", "pointer"]));
+            }, "void", ["pointer", "pointer"])));
             // 1c. Platform.<checkAssetBundle>b__0 (0xEF820C) - Evitar NullReferenceException al deserializar AssetContext
             var checkAssetBundleCallbackHandlerPtr = baseAddr.add(0xEF820C);
-            Interceptor.replace(checkAssetBundleCallbackHandlerPtr, new NativeCallback(function (thiz, handle) {
+            Interceptor.replace(checkAssetBundleCallbackHandlerPtr, keepCb(new NativeCallback(function (thiz, handle) {
                 log("[📦 PLATFORM] Platform.<checkAssetBundle>b__0 intercepted -> safely invoking callback with local AssetContext");
                 try {
                     var cb = thiz.add(0x10).readPointer();
@@ -1547,7 +1547,7 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in checkAssetBundle callback bypass: " + e.message);
                 }
-            }, "void", ["pointer", "pointer"]));
+            }, "void", ["pointer", "pointer"])));
             log("[+] Hooked Platform.<checkAssetBundle>b__0 at: " + checkAssetBundleCallbackHandlerPtr);
 
             // 1d. ApiExceptControl & ViewControl network/download error popup suppression (active boot path, pinned with keepCb)
@@ -1612,26 +1612,26 @@ function initIl2Cpp(module) {
 
             var isAssetOpenCalled = false;
 
-            Interceptor.replace(assetControlReqTryDownloadPtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlReqTryDownloadPtr, keepCb(new NativeCallback(function () {
                 log("[📦 ASSET] get_IsRequireTryDownload -> false (bypass download popup)");
                 return 0;
-            }, "int", []));
+            }, "int", [])));
 
-            Interceptor.replace(assetControlResCompletePtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlResCompletePtr, keepCb(new NativeCallback(function () {
                 return 1;
-            }, "int", []));
+            }, "int", [])));
 
-            Interceptor.replace(assetControlDownloadedSizePtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlDownloadedSizePtr, keepCb(new NativeCallback(function () {
                 return ptr(0);
-            }, "pointer", []));
+            }, "pointer", [])));
 
-            Interceptor.replace(assetControlConfirmedDownloadPtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlConfirmedDownloadPtr, keepCb(new NativeCallback(function () {
                 return 1;
-            }, "int", []));
+            }, "int", [])));
 
-            Interceptor.replace(assetControlGetIsDownloadingPtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlGetIsDownloadingPtr, keepCb(new NativeCallback(function () {
                 return 0;
-            }, "int", []));
+            }, "int", [])));
 
             Interceptor.attach(assetControlOpenPtr, {
                 onEnter: function (args) {
@@ -1660,7 +1660,7 @@ function initIl2Cpp(module) {
                 actionInvokeFn = new NativeFunction(actionInvokePtr, "void", ["pointer", "pointer"]);
             } catch (e) {}
 
-            Interceptor.replace(updateNoticeOpenPtr, new NativeCallback(function (cb) {
+            Interceptor.replace(updateNoticeOpenPtr, keepCb(new NativeCallback(function (cb) {
                 log("[📢 NOTICE] UpdateNoticeControl.Open invoked -> hydrating offline Revival notices");
                 try {
                     if (typeof globalThis._hydrateOfflineUpdateNoticeDirect === "function") {
@@ -1680,20 +1680,20 @@ function initIl2Cpp(module) {
                         log("[-] Error invoking updateNotice callback: " + e.message);
                     }
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
 
             // 2.2 MusicControl.SortAlphabetCache protection (RVA 0xAFC500)
             var sortAlphabetCachePtr = baseAddr.add(0xAFC500);
-            Interceptor.replace(sortAlphabetCachePtr, new NativeCallback(function () {
+            Interceptor.replace(sortAlphabetCachePtr, keepCb(new NativeCallback(function () {
                 log("[🎵 MUSIC] MusicControl.SortAlphabetCache protected bypass");
-            }, "void", []));
+            }, "void", [])));
 
             // 2.2b AssetControl.<OpenAssetContents>b__108_76 bypass (RVA 0xECA7E8) -> Avoid NRE
             try {
-                Interceptor.replace(baseAddr.add(0xECA7E8), new NativeCallback(function (thiz) {
+                Interceptor.replace(baseAddr.add(0xECA7E8), keepCb(new NativeCallback(function (thiz) {
                     log("[📦 ASSET] OpenAssetContents b__108_76 safely bypassed!");
                     return 1;
-                }, "bool", ["pointer"]));
+                }, "bool", ["pointer"])));
             } catch (eB76) {
                 log("[-] Error bypassing b__108_76: " + eB76.message);
             }
@@ -1706,7 +1706,7 @@ function initIl2Cpp(module) {
             } catch (e) {}
 
             var setSDKInitializePtr = baseAddr.add(0xB2341C);
-            Interceptor.replace(setSDKInitializePtr, new NativeCallback(function (thiz) {
+            Interceptor.replace(setSDKInitializePtr, keepCb(new NativeCallback(function (thiz) {
                 log("[🚀 SDK BYPASS] TitleScene.SetSDKInitialize called -> immediately calling SetStateLoadingDone!");
                 if (setStateLoadingDoneFn && !thiz.isNull()) {
                     try {
@@ -1715,7 +1715,7 @@ function initIl2Cpp(module) {
                         log("[-] Error calling SetStateLoadingDone: " + e.message);
                     }
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
 
             // 2.4 Standalone Offline Authentication & Profile Persistence System
             var fopenPtr = Module.findExportByName("libc.so", "fopen");
@@ -1829,7 +1829,7 @@ function initIl2Cpp(module) {
                     uiColorTop: "",
                     uiColorBottom: "",
                     repThemeCode: 1001,
-                    repLobbyBgCode: 1007,
+                    repLobbyBgCode: -1,
                     ownedProfiles: [],
                     ownedLobbyBgs: [],
                     ownedArtistPacks: [],
@@ -1844,7 +1844,7 @@ function initIl2Cpp(module) {
                     inGameTutorialDone: false,
                     welcomeBonusClaimed: false,
                     welcomePackClaimed: false,
-                    equipedLobbyBgList: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011],
+                    equipedLobbyBgList: [],
                     favoriteGroups: [1001, 2001, 3001, 4001, 5001],
                     collectionRewardsClaimed: { card: 0, theme: 0 },
                     stats: {
@@ -2197,10 +2197,17 @@ function initIl2Cpp(module) {
                 } catch (eTick) {}
             }
 
+            var PROFILE_BAK_PATH = PROFILE_PATH + ".bak";
             function savePlayerProfile(profile) {
                 ensureProfileUserFields(profile);
                 cachedProfile = profile;
                 var jsonStr = JSON.stringify(profile, null, 2);
+                if (!jsonStr || jsonStr.length < 20) {
+                    log("[-] Refusing to save invalid/empty profile JSON!");
+                    return false;
+                }
+                // Crash-safe write: persist backup copy first so mid-write crashes never corrupt the save
+                try { writeTextFile(PROFILE_BAK_PATH, jsonStr); } catch (eBak) {}
                 var ok = writeTextFile(PROFILE_PATH, jsonStr);
                 if (ok) {
                     log("[💾 PROFILE] Player profile saved successfully to " + PROFILE_PATH + " (" + profile.nickname + ")");
@@ -2214,25 +2221,22 @@ function initIl2Cpp(module) {
             function loadPlayerProfile() {
                 if (cachedProfile) return cachedProfile;
                 checkProfileResetTrigger();
-                if (fileExists(PROFILE_PATH)) {
-                    var content = readTextFile(PROFILE_PATH);
-                    if (content) {
-                        try {
-                            cachedProfile = ensureProfileUserFields(JSON.parse(content));
-                            return cachedProfile;
-                        } catch (e) {
-                            log("[-] Error parsing player profile JSON from PROFILE_PATH: " + e.message);
-                        }
-                    }
-                }
-                if (fileExists(FALLBACK_PATH)) {
-                    var content = readTextFile(FALLBACK_PATH);
-                    if (content) {
-                        try {
-                            cachedProfile = ensureProfileUserFields(JSON.parse(content));
-                            return cachedProfile;
-                        } catch (e) {
-                            log("[-] Error parsing player profile JSON from FALLBACK_PATH: " + e.message);
+                var candidates = [PROFILE_PATH, PROFILE_BAK_PATH, FALLBACK_PATH];
+                for (var ci = 0; ci < candidates.length; ci++) {
+                    var cand = candidates[ci];
+                    if (fileExists(cand)) {
+                        var content = readTextFile(cand);
+                        if (content && content.length >= 20) {
+                            try {
+                                cachedProfile = ensureProfileUserFields(JSON.parse(content));
+                                if (cand !== PROFILE_PATH) {
+                                    log("[🛡️ PROFILE RECOVERY] Recovered valid player_profile.json from " + cand + "!");
+                                    try { writeTextFile(PROFILE_PATH, JSON.stringify(cachedProfile, null, 2)); } catch (eRec) {}
+                                }
+                                return cachedProfile;
+                            } catch (e) {
+                                log("[-] Error parsing player profile JSON from " + cand + ": " + e.message);
+                            }
                         }
                     }
                 }
@@ -2483,6 +2487,7 @@ function initIl2Cpp(module) {
             }
 
             var pendingPopupConfirmFn = null;
+            var pendingPopupCancelFn = null;
             var pendingConfirmPopupPtr = NULL;
             function triggerShopOfflinePopup(tag) {
                 log("[🛒 SHOP] " + tag + " -> opening Shop offline notice popup");
@@ -2630,11 +2635,39 @@ function initIl2Cpp(module) {
                             cgp.add(0x78).writePointer(createIl2CppString(wpEquip));
                             cgp.add(0x80).writePointer(createIl2CppString(wpNext));
                             cgp.add(0x88).writePointer(createIl2CppString(wpTouch));
-                            cgp.add(0x90).writePointer(createIl2CppString("card_pack_open"));
-                            cgp.add(0x98).writePointer(createIl2CppString("card_pack_open"));
-                            cgp.add(0xA0).writePointer(createIl2CppString("card_wind"));
-                            cgp.add(0xA8).writePointer(createIl2CppString("card_get"));
-                            cgp.add(0xB0).writePointer(createIl2CppString("card_equip"));
+                            // Use exact native SoundFx paths (matching ProvideControl.OpenCardGetPopup 0xDFF5D0)
+                            var sndOpenNormal = createIl2CppString("soundfx/opennormal.a.bytes");
+                            var sndOpenPremium = createIl2CppString("soundfx/openpremium.a.bytes");
+                            var sndReciveWind = createIl2CppString("soundfx/recivewind.a.bytes");
+                            var sndCardReceive = createIl2CppString("soundfx/cardreceive.a.bytes");
+                            var sndEquip = createIl2CppString("soundfx/equip.a.bytes");
+                            try {
+                                var sndTiHolder = baseAddr.add(0x3107C08).readPointer();
+                                if (sndTiHolder && !sndTiHolder.isNull()) {
+                                    var sndCls = sndTiHolder.readPointer();
+                                    if (sndCls && !sndCls.isNull()) {
+                                        try { new NativeFunction(baseAddr.add(0xA43C9C), "void", ["pointer"])(sndCls); } catch (eCctor) {}
+                                        var sndSf = sndCls.add(0xB8).readPointer();
+                                        if (sndSf && !sndSf.isNull()) {
+                                            var p90 = sndSf.add(0x290).readPointer();
+                                            var p98 = sndSf.add(0x298).readPointer();
+                                            var pA0 = sndSf.add(0x2A0).readPointer();
+                                            var pA8 = sndSf.add(0x2A8).readPointer();
+                                            var pB0 = sndSf.add(0x270).readPointer();
+                                            if (p90 && !p90.isNull()) sndOpenNormal = p90;
+                                            if (p98 && !p98.isNull()) sndOpenPremium = p98;
+                                            if (pA0 && !pA0.isNull()) sndReciveWind = pA0;
+                                            if (pA8 && !pA8.isNull()) sndCardReceive = pA8;
+                                            if (pB0 && !pB0.isNull()) sndEquip = pB0;
+                                        }
+                                    }
+                                }
+                            } catch (eWpSnd) {}
+                            cgp.add(0x90).writePointer(sndOpenNormal);
+                            cgp.add(0x98).writePointer(sndOpenPremium);
+                            cgp.add(0xA0).writePointer(sndReciveWind);
+                            cgp.add(0xA8).writePointer(sndCardReceive);
+                            cgp.add(0xB0).writePointer(sndEquip);
                             cgp.add(0xB8).writeU8(0); // isMaterialCard = false
                             cgp.add(0xC8).writePointer(lObj);
                             cgp.add(0xD8).writeS32(2); // CardGetPopup.TYPE.Premium
@@ -2654,7 +2687,7 @@ function initIl2Cpp(module) {
             function openOfflineNoticePopup(title, message, okText) {
                 return openOfflineConfirmPopup(title, message, okText || "OK", null, null);
             }
-            function openOfflineConfirmPopup(title, message, okText, cancelText, onConfirmFn) {
+            function openOfflineConfirmPopup(title, message, okText, cancelText, onConfirmFn, onCancelFn) {
                 try {
                     var paramsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.popup", "Popup/Params");
                     if (!paramsKlass || paramsKlass.isNull()) {
@@ -2677,12 +2710,14 @@ function initIl2Cpp(module) {
                     p.add(0x64).writeU8(1); // foremost
 
                     pendingPopupConfirmFn = null;
+                    pendingPopupCancelFn = null;
                     pendingConfirmPopupPtr = NULL;
                     var openNoticeFn = new NativeFunction(baseAddr.add(0xAC0C10), "pointer", ["pointer", "pointer", "pointer"]);
                     var popPtr = openNoticeFn(p, NULL, NULL);
-                    if (onConfirmFn && popPtr && !popPtr.isNull()) {
+                    if ((onConfirmFn || onCancelFn) && popPtr && !popPtr.isNull()) {
                         pendingConfirmPopupPtr = popPtr;
-                        pendingPopupConfirmFn = onConfirmFn;
+                        pendingPopupConfirmFn = onConfirmFn || null;
+                        pendingPopupCancelFn = onCancelFn || null;
                     }
                     return popPtr;
                 } catch (ePop) {
@@ -2917,19 +2952,19 @@ function initIl2Cpp(module) {
 
             // Hook UserControl.get_Me (0xAAC818) & set_Me (0xAAC7B0) to ensure persistent valid Player
             try {
-                Interceptor.replace(baseAddr.add(0xAAC818), new NativeCallback(function (methodInfo) {
+                Interceptor.replace(baseAddr.add(0xAAC818), keepCb(new NativeCallback(function (methodInfo) {
                     if (!globalPlayerObj || globalPlayerObj.isNull()) {
                         var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                         setupUserControl(p);
                     }
                     return (globalPlayerObj && !globalPlayerObj.isNull()) ? globalPlayerObj : NULL;
-                }, "pointer", ["pointer"]));
+                }, "pointer", ["pointer"])));
 
-                Interceptor.replace(baseAddr.add(0xAAC7B0), new NativeCallback(function (playerPtr, methodInfo) {
+                Interceptor.replace(baseAddr.add(0xAAC7B0), keepCb(new NativeCallback(function (playerPtr, methodInfo) {
                     if (playerPtr && !playerPtr.isNull()) {
                         globalPlayerObj = playerPtr;
                     }
-                }, "void", ["pointer", "pointer"]));
+                }, "void", ["pointer", "pointer"])));
                 log("[🛡️ USER GUARD] UserControl.get_Me & set_Me safely replaced!");
             } catch (eMeHook) {
                 log("[-] Error replacing UserControl.get_Me: " + eMeHook.message);
@@ -2937,34 +2972,34 @@ function initIl2Cpp(module) {
 
             // UserControl.Prefs.ConvertKey (0xD723E0) - Return key directly to prevent startup NullReferenceException
             try {
-                Interceptor.replace(baseAddr.add(0xD723E0), new NativeCallback(function (keyPtr) {
+                Interceptor.replace(baseAddr.add(0xD723E0), keepCb(new NativeCallback(function (keyPtr) {
                     return keyPtr;
-                }, "pointer", ["pointer"]));
+                }, "pointer", ["pointer"])));
                 log("[🛡️ PREFS GUARD] UserControl.Prefs.ConvertKey safely protected!");
             } catch (eKey) {}
 
             // Comprehensive UserControl null guards to prevent NullReferenceException when UserControl.Me is null or during background refresh
             try {
-                Interceptor.replace(baseAddr.add(0xAAE33C), new NativeCallback(function () {
+                Interceptor.replace(baseAddr.add(0xAAE33C), keepCb(new NativeCallback(function () {
                     return ptr(10001);
-                }, "pointer", []));
-                Interceptor.replace(baseAddr.add(0xAAE40C), new NativeCallback(function () {
+                }, "pointer", [])));
+                Interceptor.replace(baseAddr.add(0xAAE40C), keepCb(new NativeCallback(function () {
                     return ptr(0);
-                }, "pointer", []));
+                }, "pointer", [])));
                 Interceptor.replace(baseAddr.add(0xAAC034), keepCb(new NativeCallback(function (forced) {
                     updateOfflineHeadphoneTimer(!!forced);
                 }, "void", ["bool"])));
 
                 // Nickname & Special User Type null guards
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAE734), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAE734), keepCb(new NativeCallback(function (methodInfo) {
                         var p = loadPlayerProfile();
                         var nick = (p && p.nickname) ? p.nickname : "Orbit";
                         return createIl2CppString(nick);
-                    }, "pointer", ["pointer"]));
+                    }, "pointer", ["pointer"])));
                 } catch (eNe) {}
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAE61C), new NativeCallback(function (nickPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAE61C), keepCb(new NativeCallback(function (nickPtr, methodInfo) {
                         try {
                             var nick = readIl2CppString(nickPtr);
                             log("[👤 USER] set_Nickname safely intercepted: " + nick);
@@ -2972,38 +3007,38 @@ function initIl2Cpp(module) {
                             p.nickname = nick;
                             savePlayerProfile(p);
                         } catch (eNick) {}
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                 } catch (eNs) {}
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAE54C), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAE54C), keepCb(new NativeCallback(function (methodInfo) {
                         return 0; // SPECIAL_USER_TYPE
-                    }, "int", ["pointer"]));
+                    }, "int", ["pointer"])));
                 } catch (eSut) {}
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAE818), new NativeCallback(function (val, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAE818), keepCb(new NativeCallback(function (val, methodInfo) {
                         log("[👤 USER] set_NicknameChanger safely intercepted: " + val);
-                    }, "void", ["int", "pointer"]));
+                    }, "void", ["int", "pointer"])));
                 } catch (eNc) {}
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAE930), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAE930), keepCb(new NativeCallback(function (methodInfo) {
                         return 0;
-                    }, "int", ["pointer"]));
+                    }, "int", ["pointer"])));
                 } catch (eNcr) {}
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAF414), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAF414), keepCb(new NativeCallback(function (methodInfo) {
                         var p = loadPlayerProfile();
                         return (p && p.profileCode) ? p.profileCode : 1001;
-                    }, "int", ["pointer"]));
+                    }, "int", ["pointer"])));
                 } catch (ePcg) {}
                 try {
-                    Interceptor.replace(baseAddr.add(0xAAF588), new NativeCallback(function (profileCode, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAAF588), keepCb(new NativeCallback(function (profileCode, methodInfo) {
                         try {
                             log("[👤 USER] set_ProfileCode safely intercepted: " + profileCode);
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                             p.profileCode = profileCode;
                             savePlayerProfile(p);
                         } catch (ePrf) {}
-                    }, "void", ["int", "pointer"]));
+                    }, "void", ["int", "pointer"])));
                 } catch (ePcs) {}
                 try {
                     // Diamonds - Dynamic standalone offline balance
@@ -3354,34 +3389,34 @@ function initIl2Cpp(module) {
 
             // TitleLoginAssist.Close (0xB2030C) null guard
             try {
-                Interceptor.replace(baseAddr.add(0xB2030C), new NativeCallback(function (methodInfo) {
+                Interceptor.replace(baseAddr.add(0xB2030C), keepCb(new NativeCallback(function (methodInfo) {
                     log("[🛡️ LOGIN ASSIST] TitleLoginAssist.Close safely called");
-                }, "void", ["pointer"]));
+                }, "void", ["pointer"])));
                 log("[🛡️ LOGIN ASSIST] TitleLoginAssist.Close null guard installed!");
             } catch (eTla) {}
 
             try {
                 var cachedServerName = null;
                 var cachedServerCode = null;
-                Interceptor.replace(baseAddr.add(0xB5C468), new NativeCallback(function (thiz, code, methodInfo) {
+                Interceptor.replace(baseAddr.add(0xB5C468), keepCb(new NativeCallback(function (thiz, code, methodInfo) {
                     if (!cachedServerName) cachedServerName = createIl2CppString("SSLO_LOCAL");
                     return cachedServerName;
-                }, "pointer", ["pointer", "int", "pointer"]));
-                Interceptor.replace(baseAddr.add(0xB5C564), new NativeCallback(function (thiz, code, methodInfo) {
+                }, "pointer", ["pointer", "int", "pointer"])));
+                Interceptor.replace(baseAddr.add(0xB5C564), keepCb(new NativeCallback(function (thiz, code, methodInfo) {
                     if (!cachedServerCode) cachedServerCode = createIl2CppString("LOCAL");
                     return cachedServerCode;
-                }, "pointer", ["pointer", "int", "pointer"]));
-                Interceptor.replace(baseAddr.add(0xB5C668), new NativeCallback(function (thiz, methodInfo) {
+                }, "pointer", ["pointer", "int", "pointer"])));
+                Interceptor.replace(baseAddr.add(0xB5C668), keepCb(new NativeCallback(function (thiz, methodInfo) {
                     return 1;
-                }, "int", ["pointer", "pointer"]));
-                Interceptor.replace(baseAddr.add(0xB5B968), new NativeCallback(function (thiz, code, methodInfo) {
+                }, "int", ["pointer", "pointer"])));
+                Interceptor.replace(baseAddr.add(0xB5B968), keepCb(new NativeCallback(function (thiz, code, methodInfo) {
                     return 1;
-                }, "int", ["pointer", "int", "pointer"]));
+                }, "int", ["pointer", "int", "pointer"])));
                 log("[+] Interceptor.replace installed on KeyVault.ServerSetting methods (GetName, GetServerCode, GetRealServerCode, IsRealServer)!");
             } catch (eGsn) {}
 
             try {
-                Interceptor.replace(requestSequentialLoginPtr, new NativeCallback(function (thiz, cb, methodInfo) {
+                Interceptor.replace(requestSequentialLoginPtr, keepCb(new NativeCallback(function (thiz, cb, methodInfo) {
                     log("[🔐 LOGIN] TitleScene.RequestSequentialLogin replaced cleanly offline!");
                     if (!cb.isNull() && actionInvokeFn) {
                         try {
@@ -3391,7 +3426,7 @@ function initIl2Cpp(module) {
                             log("[-] Error invoking sequential callback: " + e.message);
                         }
                     }
-                }, "void", ["pointer", "pointer", "pointer"]));
+                }, "void", ["pointer", "pointer", "pointer"])));
                 log("[+] Interceptor.replace installed on TitleScene.RequestSequentialLogin (0xB23630)!");
             } catch (eRsl) {
                 log("[-] Error replacing RequestSequentialLogin: " + eRsl.message);
@@ -3426,7 +3461,7 @@ function initIl2Cpp(module) {
                     }
                 });
                 // Replace CreateUserAssist.Start to bypass warning notice and open InputPopup directly
-                Interceptor.replace(baseAddr.add(0xDAD69C), new NativeCallback(function (assistThiz, cbPtr, provider, snsPlatform, idTokenPtr) {
+                Interceptor.replace(baseAddr.add(0xDAD69C), keepCb(new NativeCallback(function (assistThiz, cbPtr, provider, snsPlatform, idTokenPtr) {
                     log("[🔍 AUTH FLOW] CreateUserAssist.Start intercepted! Setting fields and opening Nickname InputPopup directly...");
                     assistThiz.add(0x10).writePointer(cbPtr);
                     assistThiz.add(0x18).writeInt(provider);
@@ -3444,7 +3479,7 @@ function initIl2Cpp(module) {
                             log("[-] Error calling OpenNicknameInputPopup: " + e.message);
                         }
                     }
-                }, "void", ["pointer", "pointer", "int", "int", "pointer"]));
+                }, "void", ["pointer", "pointer", "int", "int", "pointer"])));
 
                 Interceptor.attach(baseAddr.add(0xDAD928), {
                     onEnter: function (args) {
@@ -3462,7 +3497,7 @@ function initIl2Cpp(module) {
                 } catch (e) {}
 
                 // Replace OpenNicknameConfirmPopup to directly accept the entered nickname without extra redundant dialogs
-                Interceptor.replace(baseAddr.add(0xDADD20), new NativeCallback(function (assistThiz, inputPopup) {
+                Interceptor.replace(baseAddr.add(0xDADD20), keepCb(new NativeCallback(function (assistThiz, inputPopup) {
                     log("[🔍 CONFIRM] OpenNicknameConfirmPopup intercepted on inputPopup: " + inputPopup);
                     var nickStr = "Orbit";
                     if (!inputPopup.isNull()) {
@@ -3511,7 +3546,7 @@ function initIl2Cpp(module) {
                     } else {
                         log("[-] globalTitleScene is null during confirm!");
                     }
-                }, "void", ["pointer", "pointer"]));
+                }, "void", ["pointer", "pointer"])));
 
                 // Hook InputPopup.OnCheckEmpty (RVA 0xF16C70) - called on main thread whenever text is checked or updated
                 var hasPrefilled = false;
@@ -3698,7 +3733,7 @@ function initIl2Cpp(module) {
                 log("[-] Error attaching auth hooks: " + e.message);
             }
 
-            Interceptor.replace(titleSceneExcuteLoginPtr, new NativeCallback(function (thiz) {
+            Interceptor.replace(titleSceneExcuteLoginPtr, keepCb(new NativeCallback(function (thiz) {
                 globalTitleScene = thiz;
                 log("[🎉 TITLE SCENE] TitleScene.ExcuteLogin intercepted on thread: " + Process.getCurrentThreadId());
                 dismissFade();
@@ -3735,12 +3770,12 @@ function initIl2Cpp(module) {
                         if (setStateMainFn) setStateMainFn(thiz);
                     }
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
 
             // Hook CreateUserAssist.CreateAuthentication (RVA 0xDADFE8)
             // Interceptor.replace to completely block network RPC calls to Dalcom servers
             var createAuthPtr = baseAddr.add(0xDADFE8);
-            Interceptor.replace(createAuthPtr, new NativeCallback(function (assistThiz, nickPtr, cbPtr) {
+            Interceptor.replace(createAuthPtr, keepCb(new NativeCallback(function (assistThiz, nickPtr, cbPtr) {
                 var enteredNick = readIl2CppString(nickPtr);
                 if (!enteredNick || enteredNick.trim() === "") {
                     enteredNick = "Orbit";
@@ -3759,7 +3794,7 @@ function initIl2Cpp(module) {
                         log("[-] Error invoking callback: " + e.message);
                     }
                 }
-            }, "void", ["pointer", "pointer", "pointer"]));
+            }, "void", ["pointer", "pointer", "pointer"])));
 
             // Hook TitleScene.SetStateLoginAuto (RVA 0xB241C8)
             Interceptor.attach(titleSceneSetStateLoginAutoPtr, {
@@ -3824,12 +3859,12 @@ function initIl2Cpp(module) {
 
                 // NetworkStatusCheck.CheckStatus (0xC09598) & GetNetworkType (0xC096E8)
                 // Use Interceptor.replace to completely bypass the crashing JNI NewRef call in Android
-                Interceptor.replace(baseAddr.add(0xC09598), new NativeCallback(function () {
+                Interceptor.replace(baseAddr.add(0xC09598), keepCb(new NativeCallback(function () {
                     return 1; // Always online (true)
-                }, "bool", []));
-                Interceptor.replace(baseAddr.add(0xC096E8), new NativeCallback(function () {
+                }, "bool", [])));
+                Interceptor.replace(baseAddr.add(0xC096E8), keepCb(new NativeCallback(function () {
                     return 1; // 1 = WIFI
-                }, "int", []));
+                }, "int", [])));
 
                 // In-game Nickname change: UserControl.ChangeNickname (0xAAEB4C) -> clean offline replacement (prevents HTTP RPC)
                 Interceptor.replace(baseAddr.add(0xAAEB4C), keepCb(new NativeCallback(function (nickPtr, cbPtr, methodInfo) {
@@ -3868,9 +3903,9 @@ function initIl2Cpp(module) {
             var apiExceptOpenPtr = baseAddr.add(0x11162C4);
             var apiExceptHandlerPtr = baseAddr.add(0x1116314);
             var apiExceptCodePtr = baseAddr.add(0x1116364);
-            Interceptor.replace(apiExceptOpenPtr, new NativeCallback(function () {}, "void", []));
-            Interceptor.replace(apiExceptHandlerPtr, new NativeCallback(function (h) {}, "void", ["pointer"]));
-            Interceptor.replace(apiExceptCodePtr, new NativeCallback(function (c, cb) {
+            Interceptor.replace(apiExceptOpenPtr, keepCb(new NativeCallback(function () {}, "void", [])));
+            Interceptor.replace(apiExceptHandlerPtr, keepCb(new NativeCallback(function (h) {}, "void", ["pointer"])));
+            Interceptor.replace(apiExceptCodePtr, keepCb(new NativeCallback(function (c, cb) {
                 try {
                     if (!cb.isNull()) {
                         var invokePtr = cb.add(Process.pointerSize * 2).readPointer();
@@ -3880,7 +3915,7 @@ function initIl2Cpp(module) {
                         }
                     }
                 } catch (e) {}
-            }, "void", ["int", "pointer"]));
+            }, "void", ["int", "pointer"])));
             log("[+] ApiExcept bypassed");
 
             // 4. dalcomsoft JObject.get_Item bypass
@@ -3971,7 +4006,7 @@ function initIl2Cpp(module) {
 
             // 2.7 Account.<createAuthentication>b__0 bypass (RVA 0xCE7FC8)
             var createAuthCbPtr = baseAddr.add(0xCE7FC8);
-            Interceptor.replace(createAuthCbPtr, new NativeCallback(function (displayClass, handle) {
+            Interceptor.replace(createAuthCbPtr, keepCb(new NativeCallback(function (displayClass, handle) {
                 log("[🚀 AUTH] Account.<createAuthentication>b__0 invoked!");
                 try {
                     var authClass = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.model.account", "Authentication");
@@ -3996,7 +4031,7 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in createAuthentication callback bypass: " + e.message);
                 }
-            }, "void", ["pointer", "pointer"]));
+            }, "void", ["pointer", "pointer"])));
 
             // 2.8 NetworkHandler.onComplete status protection
             var networkHandlerOnCompletePtr = baseAddr.add(0x1025648);
@@ -4027,7 +4062,7 @@ function initIl2Cpp(module) {
 
             // 2.8 NetworkHandler.isSuccess safe check (RVA 0x1024FC8)
             var networkHandlerIsSuccessPtr = baseAddr.add(0x1024FC8);
-            Interceptor.replace(networkHandlerIsSuccessPtr, new NativeCallback(function (handle) {
+            Interceptor.replace(networkHandlerIsSuccessPtr, keepCb(new NativeCallback(function (handle) {
                 if (handle.isNull()) return 0;
                 var resp = handle.add(0x20).readPointer();
                 if (resp.isNull()) {
@@ -4035,7 +4070,7 @@ function initIl2Cpp(module) {
                 }
                 var status = handle.add(0x18).readU32();
                 return (status === 1) ? 1 : 0;
-            }, "int", ["pointer"]));
+            }, "int", ["pointer"])));
             log("[+] NetworkHandler.isSuccess null-safe check active");
 
             // Guard non-essential lobby RPC commands that expect online-only admin/ad responses
@@ -4051,23 +4086,23 @@ function initIl2Cpp(module) {
                 try {
                     var p = baseAddr.add(rpc.rva);
                     if (rpc.retNull) {
-                        Interceptor.replace(p, new NativeCallback(function () {
+                        Interceptor.replace(p, keepCb(new NativeCallback(function () {
                             var cnt = (rpcLogCounts[rpc.name] || 0) + 1;
                             rpcLogCounts[rpc.name] = cnt;
                             if (cnt <= 2) {
                                 log("[🛡️ RPC BYPASS] " + rpc.name + " cleanly bypassed (returned NULL)!");
                             }
                             return NULL;
-                        }, "pointer", ["pointer", "pointer"]));
+                        }, "pointer", ["pointer", "pointer"])));
                     } else {
-                        Interceptor.replace(p, new NativeCallback(function () {
+                        Interceptor.replace(p, keepCb(new NativeCallback(function () {
                             var cnt = (rpcLogCounts[rpc.name] || 0) + 1;
                             rpcLogCounts[rpc.name] = cnt;
                             if (cnt <= 2) {
                                 log("[🛡️ RPC BYPASS] " + rpc.name + " cleanly bypassed (void)!");
                             }
                             return;
-                        }, "void", ["pointer", "pointer"]));
+                        }, "void", ["pointer", "pointer"])));
                     }
                 } catch (e) {
                     log("[-] Error bypassing " + rpc.name + ": " + e.message);
@@ -4129,7 +4164,7 @@ function initIl2Cpp(module) {
 
             // 2.10b AssetDownloader.<DownLoadAssetContext>d__62.MoveNext universal completion (RVA 0xB8827C)
             var downloadAssetContextMoveNextPtr = baseAddr.add(0xB8827C);
-            Interceptor.replace(downloadAssetContextMoveNextPtr, new NativeCallback(function (sm) {
+            Interceptor.replace(downloadAssetContextMoveNextPtr, keepCb(new NativeCallback(function (sm) {
                 log("[📦 ASSET] <DownLoadAssetContext>d__62.MoveNext intercepted -> completing immediately with true");
                 try {
                     var assetDownloader = sm.add(0x20).readPointer();
@@ -4156,17 +4191,17 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in DownLoadAssetContext MoveNext: " + e.message);
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
             // 2.10c AssetDownloader.CreateDownloadList bypass (RVA 0xAE90C8)
             var createDownloadListPtr = baseAddr.add(0xAE90C8);
-            Interceptor.replace(createDownloadListPtr, new NativeCallback(function (thiz) {
+            Interceptor.replace(createDownloadListPtr, keepCb(new NativeCallback(function (thiz) {
                 log("[📦 ASSET] CreateDownloadList intercepted -> skipping download list creation (all files exist locally)");
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
             log("[+] Patched CreateDownloadList bypass active");
 
             // 2.10d AssetDownloader.<DownloadAndParsingAssets>d__63.MoveNext universal completion (RVA 0xB88ACC)
             var downloadAndParsingAssetsMoveNextPtr = baseAddr.add(0xB88ACC);
-            Interceptor.replace(downloadAndParsingAssetsMoveNextPtr, new NativeCallback(function (sm) {
+            Interceptor.replace(downloadAndParsingAssetsMoveNextPtr, keepCb(new NativeCallback(function (sm) {
                 log("[📦 ASSET] <DownloadAndParsingAssets>d__63.MoveNext intercepted -> completing immediately with true");
                 try {
                     var initMetadata = new NativeFunction(baseAddr.add(0xA43BE8), 'void', ['pointer']);
@@ -4180,10 +4215,10 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in DownloadAndParsingAssets MoveNext: " + e.message);
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
             // 2.10e AssetDownloader.<FilterDownloadFirstPackingFile>d__68.MoveNext (RVA 0xB8AB1C)
             var filterDownloadFirstPackingFilePtr = baseAddr.add(0xB8AB1C);
-            Interceptor.replace(filterDownloadFirstPackingFilePtr, new NativeCallback(function (sm) {
+            Interceptor.replace(filterDownloadFirstPackingFilePtr, keepCb(new NativeCallback(function (sm) {
                 log("[📦 ASSET] <FilterDownloadFirstPackingFile>d__68.MoveNext intercepted -> completing with true");
                 try {
                     var initMetadata = new NativeFunction(baseAddr.add(0xA43BE8), 'void', ['pointer']);
@@ -4197,20 +4232,20 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in FilterDownloadFirstPackingFile MoveNext: " + e.message);
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
             log("[+] Patched <FilterDownloadFirstPackingFile>d__68.MoveNext active");
 
             // 2.10f AssetDownloader.<FilterDownloadPathList>d__64.MoveNext (RVA 0xB8AF9C)
             var filterDownloadPathListPtr = baseAddr.add(0xB8AF9C);
-            Interceptor.replace(filterDownloadPathListPtr, new NativeCallback(function (sm) {
+            Interceptor.replace(filterDownloadPathListPtr, keepCb(new NativeCallback(function (sm) {
                 log("[📦 ASSET] <FilterDownloadPathList>d__64.MoveNext intercepted -> completing immediately");
                 sm.writeS32(-2);
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
             log("[+] Patched <FilterDownloadPathList>d__64.MoveNext active");
 
             // 2.10g AssetControl.<StartResourceDownload>d__77.MoveNext (RVA 0xB86134)
             var startResourceDownloadMoveNextPtr = baseAddr.add(0xB86134);
-            Interceptor.replace(startResourceDownloadMoveNextPtr, new NativeCallback(function (sm) {
+            Interceptor.replace(startResourceDownloadMoveNextPtr, keepCb(new NativeCallback(function (sm) {
                 log("[📦 ASSET] <StartResourceDownload>d__77.MoveNext intercepted -> invoking DownloadDone");
                 try {
                     var downloadDoneFn = new NativeFunction(baseAddr.add(0xADA150), 'void', []);
@@ -4222,14 +4257,14 @@ function initIl2Cpp(module) {
                 } catch (e) {
                     log("[-] Error in StartResourceDownload MoveNext: " + e.message);
                 }
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
             log("[+] Patched <StartResourceDownload>d__77.MoveNext active");
 
             // 2.10h LoginControl.get_IsLogin (RVA 0xCF6EF4)
             var isLoginPtr = baseAddr.add(0xCF6EF4);
-            Interceptor.replace(isLoginPtr, new NativeCallback(function (thiz) {
+            Interceptor.replace(isLoginPtr, keepCb(new NativeCallback(function (thiz) {
                 return 1;
-            }, 'bool', ['pointer']));
+            }, 'bool', ['pointer'])));
             log("[+] Patched LoginControl.get_IsLogin active -> returns true");
 
             // 2.11 Diagnostic Hooks for AssetDownloader Flow & Global Exception Logger
@@ -4257,9 +4292,9 @@ function initIl2Cpp(module) {
 
             // Safe replacement for AssetControl.OnOpenContents (0xAD948C) to prevent crashes on missing online asset configs
             try {
-                Interceptor.replace(baseAddr.add(0xAD948C), new NativeCallback(function (methodInfo) {
+                Interceptor.replace(baseAddr.add(0xAD948C), keepCb(new NativeCallback(function (methodInfo) {
                     log("[📦 ASSET] Safe AssetControl.OnOpenContents: bypassed cleanly for offline mode!");
-                }, "void", ["pointer"]));
+                }, "void", ["pointer"])));
                 log("[+] Safe replacement installed for AssetControl.OnOpenContents (0xAD948C)!");
             } catch (eOocH) {
                 log("[-] Error replacing AssetControl.OnOpenContents: " + eOocH.message);
@@ -5259,6 +5294,78 @@ function initIl2Cpp(module) {
                         if (!loginCtrl.isNull()) {
                             loginCtrl.add(0x79).writeU8(0); // IsGuest = 0
                         }
+                        // Check if brand-new user needs the official playable In-Game Tutorial (oiuio/tutorial.a.bytes + tutorial.seq)
+                        var profTut = null;
+                        try { profTut = loadPlayerProfile(); } catch (ePt) {}
+                        if (profTut && !profTut.inGameTutorialDone && (profTut.tutorialStep === 0 || profTut.tutorialStep === undefined)) {
+                            log("[🎓 TUTORIAL] Brand-new user at TOUCH TO START -> hydrating Etapa2/Etapa3 & showing official 'Go through the tutorial' popup!");
+                            try {
+                                if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                    globalThis._ensureOfflineEtapa3TablesOpened();
+                                }
+                                if (typeof globalThis._hydrateEtapa2NativeControlsDirect === "function") {
+                                    globalThis._hydrateEtapa2NativeControlsDirect(profTut);
+                                }
+                                var _goToLobbyAfterTut = function () {
+                                    try {
+                                        var pSkip = loadPlayerProfile() || profTut;
+                                        pSkip.inGameTutorialDone = true;
+                                        if (pSkip.tutorialStep === undefined) pSkip.tutorialStep = 0;
+                                        savePlayerProfile(pSkip);
+                                        if (globalTitleScene && !globalTitleScene.isNull()) {
+                                            new NativeFunction(baseAddr.add(0xB23F38), "void", ["pointer"])(globalTitleScene);
+                                        } else {
+                                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"])(3, NULL, NULL);
+                                        }
+                                    } catch (eSkL) { log("[-] [TUTORIAL] Skip -> Lobby error: " + eSkL.message); }
+                                };
+                                var _startOfficialTut = function () {
+                                    try {
+                                        log("[🎓 TUTORIAL] User selected 'Start tutorial' -> launching TutorialControl.PlayInGameTutorial (oiuio/tutorial.a.bytes + tutorial.seq)!");
+                                        if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                            globalThis._ensureOfflineEtapa3TablesOpened();
+                                        }
+                                        var tutMusicCode = 1001;
+                                        try {
+                                            var kvInfo = new NativeFunction(baseAddr.add(0x10616D8), "pointer", ["pointer"])(NULL);
+                                            if (kvInfo && !kvInfo.isNull()) {
+                                                var mc = kvInfo.add(0x10).readS16();
+                                                if (mc > 0) tutMusicCode = mc;
+                                            }
+                                        } catch (eKvM) {}
+                                        try {
+                                            new NativeFunction(baseAddr.add(0xD41204), "void", ["int", "pointer"])(3, NULL); // GameControl.set_PlayMode(TUTORIAL=3)
+                                            new NativeFunction(baseAddr.add(0xD3DB98), "void", ["int", "pointer"])(0, NULL); // GameControl.set_SelectedDifficult(EASY=0)
+                                            new NativeFunction(baseAddr.add(0xD3EBD8), "void", ["int16", "pointer"])(tutMusicCode, NULL); // GameControl.set_SelectedMusicCode
+                                            new NativeFunction(baseAddr.add(0xD3EDB0), "void", ["int16", "pointer"])(tutMusicCode, NULL); // GameControl.set_SelectedTutorialMusicCode
+                                            var _tmPtr = new NativeFunction(baseAddr.add(0xD3EE50), "pointer", ["pointer"])(NULL);
+                                            var _smPtr = new NativeFunction(baseAddr.add(0xD3E4B8), "pointer", ["pointer"])(NULL);
+                                            var _pmVal = new NativeFunction(baseAddr.add(0xD4126C), "int", ["pointer"])(NULL);
+                                            var _cliPtr = new NativeFunction(baseAddr.add(0xC4B488), "pointer", ["pointer"])(NULL);
+                                            log("[🎓 TUTORIAL] Pre-launch state: code=" + tutMusicCode + " playMode=" + _pmVal + " selTutMusic=" + _tmPtr + " selMusic=" + _smPtr + " client=" + _cliPtr);
+                                        } catch (eSmc) { log("[-] [TUTORIAL] pre-launch state warn: " + eSmc.message); }
+                                        new NativeFunction(baseAddr.add(0x14E5F84), "void", ["pointer"])(NULL); // TutorialControl.Open()
+                                        var tutStarted = new NativeFunction(baseAddr.add(0x14E63AC), "bool", ["pointer"])(NULL); // TutorialControl.PlayInGameTutorial()
+                                        log("[🎓 TUTORIAL] TutorialControl.PlayInGameTutorial() returned: " + tutStarted);
+                                        if (!tutStarted) _goToLobbyAfterTut();
+                                    } catch (eStT) {
+                                        log("[-] [TUTORIAL] Start tutorial error: " + eStT.message + " -> Lobby");
+                                        _goToLobbyAfterTut();
+                                    }
+                                };
+                                openOfflineConfirmPopup(
+                                    "Go through the tutorial",
+                                    "Would you like to play the tutorial?\nYou can learn the basic controls of the game from the tutorial.",
+                                    "Start tutorial",
+                                    "Skip",
+                                    _startOfficialTut,
+                                    _goToLobbyAfterTut
+                                );
+                                return;
+                            } catch (ePlayTut) {
+                                log("[-] [TUTORIAL] Tutorial popup failed, falling back to LobbyScene: " + ePlayTut.message);
+                            }
+                        }
                         if (globalTitleScene && !globalTitleScene.isNull()) {
                             log("[🚀 TITLE SCENE] Calling TitleScene.SetStateNextScene on globalTitleScene: " + globalTitleScene);
                             var setNextSceneFn = new NativeFunction(baseAddr.add(0xB23F38), 'void', ['pointer']);
@@ -5277,19 +5384,19 @@ function initIl2Cpp(module) {
 
                 // Click handler en <SetStateMain>b__25_0 (0xB273C4) - Replace instead of attach to prevent double dispatch
                 try {
-                    Interceptor.replace(baseAddr.add(0xB273C4), new NativeCallback(function (thiz, evt, go) {
+                    Interceptor.replace(baseAddr.add(0xB273C4), keepCb(new NativeCallback(function (thiz, evt, go) {
                         log("[🎉 TOUCH TO START] Click event on <SetStateMain>b__25_0! Cleanly dispatching Lobby transition...");
                         triggerLobbyTransition("<SetStateMain>b__25_0");
-                    }, "void", ["pointer", "int", "pointer"]));
+                    }, "void", ["pointer", "int", "pointer"])));
                     log("[+] Hooked <SetStateMain>b__25_0 (0xB273C4) with Interceptor.replace!");
                 } catch (eSsm) {}
 
                 // TitleView.OnLogin (0xB2A4B4)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB2A4B4), new NativeCallback(function (thiz) {
+                    Interceptor.replace(baseAddr.add(0xB2A4B4), keepCb(new NativeCallback(function (thiz) {
                         log("[🎉 TITLEVIEW ONLOGIN] TitleView.OnLogin called!");
                         triggerLobbyTransition("TitleView.OnLogin");
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                 } catch (eTvOl) {}
 
                 // TitleScene.OnOpen (0xB21290) - Early background loading so intro logos appear over background
@@ -5328,19 +5435,19 @@ function initIl2Cpp(module) {
 
                 // TitleScene.SetStateTermsAndPolicy (0xB22514) -> directly advance to ExcuteLogin (0xB23774)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB22514), new NativeCallback(function (thiz) {
+                    Interceptor.replace(baseAddr.add(0xB22514), keepCb(new NativeCallback(function (thiz) {
                         log("[📜 TERMS] SetStateTermsAndPolicy intercepted -> directly advancing to ExcuteLogin!");
                         globalTitleScene = thiz;
                         globalSceneId = 2;
                         var excuteLoginFn = new NativeFunction(baseAddr.add(0xB23774), "void", ["pointer"]);
                         excuteLoginFn(thiz);
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Hooked TitleScene.SetStateTermsAndPolicy (0xB22514) to auto-advance to ExcuteLogin!");
                 } catch (eTerms) {}
 
                 // TitleScene.SetStateLoading (0xB22D64) -> auto bypass loading screen to ExcuteLogin (0xB23774)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB22D64), new NativeCallback(function (thiz) {
+                    Interceptor.replace(baseAddr.add(0xB22D64), keepCb(new NativeCallback(function (thiz) {
                         log("[🚀 TITLE SCENE] SetStateLoading intercepted -> hiding loadingBase and advancing to ExcuteLogin!");
                         globalTitleScene = thiz;
                         globalSceneId = 2;
@@ -5353,28 +5460,28 @@ function initIl2Cpp(module) {
                         } catch (eHl) {}
                         var excuteLoginFn = new NativeFunction(baseAddr.add(0xB23774), "void", ["pointer"]);
                         excuteLoginFn(thiz);
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Hooked TitleScene.SetStateLoading (0xB22D64) to auto-advance to ExcuteLogin!");
                 } catch (eLoading) {}
 
                 // Safety shields against loading screen overlay (9.9%)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB230EC), new NativeCallback(function (thiz, loadingType, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB230EC), keepCb(new NativeCallback(function (thiz, loadingType, methodInfo) {
                         log("[🛡️ LOADING SHIELD] TitleView.ShowLoading blocked for standalone offline mode!");
-                    }, "void", ["pointer", "int", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB231A4), new NativeCallback(function (thiz, methodInfo) {
+                    }, "void", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB231A4), keepCb(new NativeCallback(function (thiz, methodInfo) {
                         log("[🛡️ LOADING SHIELD] TitleView.StartLoadingGauge blocked!");
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Hooked TitleView.ShowLoading (0xB230EC) & StartLoadingGauge (0xB231A4)!");
                 } catch (eLs) {}
 
                 // TitleScene.SetStateSelectLogin (0xB245AC)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB245AC), new NativeCallback(function (thiz, toggleIndex, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB245AC), keepCb(new NativeCallback(function (thiz, toggleIndex, methodInfo) {
                         log("[🚀 TITLE SCENE] TitleScene.SetStateSelectLogin intercepted!");
                         globalTitleScene = thiz;
                         triggerLobbyTransition("SetStateSelectLogin");
-                    }, "void", ["pointer", "int", "pointer"]));
+                    }, "void", ["pointer", "int", "pointer"])));
                     log("[+] Hooked TitleScene.SetStateSelectLogin (0xB245AC)!");
                 } catch (eSsl) {}
 
@@ -5694,34 +5801,44 @@ function initIl2Cpp(module) {
                         } catch (eStStep) {}
                     }, "void", ["int"])));
 
-                    // KeyVault.get_InGameTutorialInfo (0x10616D8) -> provide valid local tutorial song data (Hi High 1001)
-                    var cachedInGameTutInfo = NULL;
-                    Interceptor.replace(baseAddr.add(0x10616D8), keepCb(new NativeCallback(function () {
+                    // KeyVault.get_InGameTutorialInfo (0x10616D8) -> exact official SuperStar LOONA KeyVault.asset values (musicCode=5001 PTT, 11 members 5001..5011, exact measure-beat tutorial steps)
+                    var cachedOfficialInGameTutInfo = NULL;
+                    Interceptor.replace(baseAddr.add(0x10616D8), keepCb(new NativeCallback(function (methodInfo) {
                         try {
-                            if (!cachedInGameTutInfo || cachedInGameTutInfo.isNull()) {
-                                var tutDataKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "KeyVault/InGameTutorialData");
+                            if (!cachedOfficialInGameTutInfo || cachedOfficialInGameTutInfo.isNull()) {
+                                var tutDataKlass = getClass("Assembly-CSharp", "Dalcomsoft", "KeyVault/InGameTutorialData");
+                                if (!tutDataKlass || tutDataKlass.isNull()) tutDataKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "KeyVault/InGameTutorialData");
                                 if (tutDataKlass && !tutDataKlass.isNull()) {
-                                    cachedInGameTutInfo = il2cpp_object_new(tutDataKlass);
-                                    if (il2cpp_gchandle_new) il2cpp_gchandle_new(cachedInGameTutInfo, 2);
+                                    cachedOfficialInGameTutInfo = il2cpp_object_new(tutDataKlass);
+                                    if (il2cpp_gchandle_new) il2cpp_gchandle_new(cachedOfficialInGameTutInfo, 2);
                                 } else {
-                                    cachedInGameTutInfo = Memory.alloc(0x80);
+                                    cachedOfficialInGameTutInfo = Memory.alloc(0x80);
                                 }
-                                cachedInGameTutInfo.add(0x10).writeS16(1001); // musicCode = 1001 (Hi High)
-                                cachedInGameTutInfo.add(0x18).writePointer(NULL);
-                                cachedInGameTutInfo.add(0x20).writePointer(createIl2CppString("0"));
-                                cachedInGameTutInfo.add(0x28).writePointer(createIl2CppString("10"));
-                                cachedInGameTutInfo.add(0x30).writePointer(createIl2CppString("10"));
-                                cachedInGameTutInfo.add(0x38).writePointer(createIl2CppString("20"));
-                                cachedInGameTutInfo.add(0x40).writePointer(createIl2CppString("20"));
-                                cachedInGameTutInfo.add(0x48).writePointer(createIl2CppString("30"));
-                                cachedInGameTutInfo.add(0x50).writePointer(createIl2CppString("30"));
-                                cachedInGameTutInfo.add(0x58).writePointer(createIl2CppString("40"));
+                                var int32Cls = getClass("mscorlib", "System", "Int32");
+                                var mArr = il2cpp_array_new(int32Cls, 11);
+                                if (il2cpp_gchandle_new && !mArr.isNull()) il2cpp_gchandle_new(mArr, 2);
+                                for (var mi = 0; mi < 11; mi++) mArr.add(0x20 + mi * 4).writeS32(5001 + mi);
+                                var _pinStr = function (s) {
+                                    var sp = createIl2CppString(s);
+                                    if (il2cpp_gchandle_new && sp && !sp.isNull()) il2cpp_gchandle_new(sp, 2);
+                                    return sp;
+                                };
+                                cachedOfficialInGameTutInfo.add(0x10).writeS16(5001);
+                                cachedOfficialInGameTutInfo.add(0x18).writePointer(mArr);
+                                cachedOfficialInGameTutInfo.add(0x20).writePointer(_pinStr("4-1"));
+                                cachedOfficialInGameTutInfo.add(0x28).writePointer(_pinStr("7-3"));
+                                cachedOfficialInGameTutInfo.add(0x30).writePointer(_pinStr("12-1"));
+                                cachedOfficialInGameTutInfo.add(0x38).writePointer(_pinStr("15-3"));
+                                cachedOfficialInGameTutInfo.add(0x40).writePointer(_pinStr("20-1"));
+                                cachedOfficialInGameTutInfo.add(0x48).writePointer(_pinStr("23-3"));
+                                cachedOfficialInGameTutInfo.add(0x50).writePointer(_pinStr("28-1"));
+                                cachedOfficialInGameTutInfo.add(0x58).writePointer(_pinStr("30-3"));
                             }
-                            return cachedInGameTutInfo;
-                        } catch (eTutInfo) {
+                            return cachedOfficialInGameTutInfo;
+                        } catch (eKvO) {
                             return NULL;
                         }
-                    }, "pointer", [])));
+                    }, "pointer", ["pointer"])));
 
                     // TutorialAssist.OpenAccountConfirmPopup (0x14E54F0) -> skip online Google/Dalcom account binding & complete cleanly
                     var tutAssistCompleteFn = new NativeFunction(baseAddr.add(0x14E533C), "void", ["pointer", "bool", "pointer"]);
@@ -5744,27 +5861,36 @@ function initIl2Cpp(module) {
                         log("[🎓 TUTORIAL RPC] Command.User.tutorialStepComplete(step=" + stepVal + ") intercepted offline!");
                         try {
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
+                            var _mkNh = function () {
+                                return (typeof globalThis.__createOfflineSuccessNetworkHandler === "function")
+                                    ? globalThis.__createOfflineSuccessNetworkHandler()
+                                    : NULL;
+                            };
+                            var _mkEmptyProv = function () {
+                                return (typeof globalThis.__toNativeRecentProvideList === "function")
+                                    ? globalThis.__toNativeRecentProvideList([])
+                                    : NULL;
+                            };
                             if (stepVal === 0) {
-                                // Step 0 (AUTOSYNC_PLAY) complete -> advance to PROFILE_SETTING (1)
+                                // Step 0 (AUTOSYNC_PLAY) complete -> invoke <Start>b__5_0 which opens ChangeGroupAssist (Profile Picture selection)
                                 p.inGameTutorialDone = true;
-                                if (p.tutorialStep === 0) p.tutorialStep = 1;
+                                p.tutorialStep = 1;
                                 savePlayerProfile(p);
-                                var emptyProvide = (typeof toNativeRecentProvideList === "function") ? toNativeRecentProvideList([]) : NULL;
                                 if (cbPtr && !cbPtr.isNull()) {
-                                    tutStepInvokeFn(cbPtr, NULL, emptyProvide, NULL);
+                                    tutStepInvokeFn(cbPtr, _mkNh(), _mkEmptyProv(), NULL);
                                 }
                                 return NULL;
                             }
                             if (stepVal === 1) {
-                                // Step 1 (PROFILE_SETTING) -> FIRST show Revival Welcome Popup (+300,000 RP & +2,000 Diamonds), THEN deliver Welcome Card Pack on OK!
+                                // Step 1 (PROFILE_SETTING) -> mark tutorial done, FIRST show Revival Welcome Popup (+300,000 RP & +2,000 Diamonds), THEN deliver Welcome Card Pack on OK!
+                                p.tutorialStep = -1;
+                                p.inGameTutorialDone = true;
+                                savePlayerProfile(p);
                                 grantRevivalWelcomeBonusAndShowPopup(function () {
                                     try {
                                         deliverOfflineWelcomePack(function () {
-                                            var emptyProvide = (typeof globalThis.__toNativeRecentProvideList === "function")
-                                                ? globalThis.__toNativeRecentProvideList([])
-                                                : NULL;
                                             if (cbPtr && !cbPtr.isNull()) {
-                                                tutStepInvokeFn(cbPtr, NULL, emptyProvide, NULL);
+                                                tutStepInvokeFn(cbPtr, _mkNh(), _mkEmptyProv(), NULL);
                                             }
                                         });
                                     } catch (eWp) {
@@ -5777,9 +5903,8 @@ function initIl2Cpp(module) {
                             p.tutorialStep = -1;
                             p.inGameTutorialDone = true;
                             savePlayerProfile(p);
-                            var fallbackProvide = (typeof toNativeRecentProvideList === "function") ? toNativeRecentProvideList([]) : NULL;
                             if (cbPtr && !cbPtr.isNull()) {
-                                tutStepInvokeFn(cbPtr, NULL, fallbackProvide, NULL);
+                                tutStepInvokeFn(cbPtr, _mkNh(), _mkEmptyProv(), NULL);
                             }
                         } catch (eTutRpc) {
                             log("[-] Error in tutorialStepComplete offline hook: " + eTutRpc.message);
@@ -5787,7 +5912,79 @@ function initIl2Cpp(module) {
                         return NULL;
                     }, "pointer", ["pointer", "int16", "pointer"])));
 
-                    log("[🎓 TUTORIAL] Hooked TutorialControl + KeyVault.InGameTutorialInfo + Command.User.tutorialStepComplete + TutorialAssist!");
+                    // Hook IngameTutorial.OnEnd (0x149FD18), <OnSkipClick>b__32_0/1, IngameScene.SetStateLobby/FireLeave so completing/skipping the playable tutorial transitions DIRECTLY on UnityMain to LobbyScene (3)
+                    var _tutExitScheduled = false;
+                    function _finishInGameTutorialToLobby(sourceTag) {
+                        if (_tutExitScheduled) return;
+                        _tutExitScheduled = true;
+                        log("[🎓 TUTORIAL] " + sourceTag + " -> marking inGameTutorialDone=true, tutorialStep=1, PlayMode=0 and opening LobbyScene (3) on UnityMain!");
+                        try {
+                            var pEnd = loadPlayerProfile();
+                            if (pEnd) {
+                                pEnd.inGameTutorialDone = true;
+                                if (pEnd.tutorialStep === undefined) pEnd.tutorialStep = 0;
+                                savePlayerProfile(pEnd);
+                            }
+                            new NativeFunction(baseAddr.add(0xD41204), "void", ["int", "pointer"])(0, NULL); // GameControl.set_PlayMode(NORMAL=0)
+                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"])(3, NULL, NULL); // SceneControl.OpenScene(Lobby=3)
+                        } catch (eTe) {
+                            log("[-] [TUTORIAL] _finishInGameTutorialToLobby error: " + eTe.message);
+                        }
+                    }
+                    try {
+                        Interceptor.attach(baseAddr.add(0x149FD18), {
+                            onEnter: function () { _finishInGameTutorialToLobby("IngameTutorial.OnEnd"); }
+                        });
+                        Interceptor.replace(baseAddr.add(0x14A0018), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                            _finishInGameTutorialToLobby("IngameTutorial.OnSkipClick");
+                        }, "void", ["pointer", "pointer"])));
+                        Interceptor.attach(baseAddr.add(0x14A032C), {
+                            onEnter: function () { _finishInGameTutorialToLobby("IngameTutorial.<OnSkipClick>b__32_0"); }
+                        });
+                        Interceptor.attach(baseAddr.add(0x14A04A4), {
+                            onEnter: function () { _finishInGameTutorialToLobby("IngameTutorial.<OnSkipClick>b__32_1"); }
+                        });
+                        Interceptor.attach(baseAddr.add(0x149C3AC), {
+                            onEnter: function () {
+                                try {
+                                    var pm = new NativeFunction(baseAddr.add(0xD4126C), "int", ["pointer"])(NULL);
+                                    if (pm === 3) _finishInGameTutorialToLobby("IngameScene.SetStateLobby");
+                                } catch (eSl) {}
+                            }
+                        });
+                        Interceptor.attach(baseAddr.add(0x149C454), {
+                            onEnter: function () {
+                                try {
+                                    var pm = new NativeFunction(baseAddr.add(0xD4126C), "int", ["pointer"])(NULL);
+                                    if (pm === 3) _finishInGameTutorialToLobby("IngameScene.FireLeave");
+                                } catch (eFl) {}
+                            }
+                        });
+                    } catch (eIte) {
+                        log("[-] [TUTORIAL] IngameTutorial exit hooks warn: " + eIte.message);
+                    }
+                    try {
+                        Interceptor.attach(baseAddr.add(0xC44890), {
+                            onLeave: function () {
+                                try {
+                                    if (globalThis.__pendingOnboardingAfterProfile) {
+                                        globalThis.__pendingOnboardingAfterProfile = false;
+                                        var pDone = loadPlayerProfile();
+                                        if (pDone && !pDone.welcomeBonusClaimed) {
+                                            pDone.tutorialStep = -1;
+                                            pDone.inGameTutorialDone = true;
+                                            savePlayerProfile(pDone);
+                                            log("[🎓 ONBOARDING] Profile Picture + Free Wallpaper selected! Launching Revival Welcome Popup -> Native 5-Card Welcome Pack...");
+                                            setTimeout(function () {
+                                                pendingSceneCommand = "eval:grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); });";
+                                            }, 450);
+                                        }
+                                    }
+                                } catch (eCpnDone) {}
+                            }
+                        });
+                    } catch (eCpnHk) {}
+                    log("[🎓 TUTORIAL] Hooked TutorialControl + KeyVault.InGameTutorialInfo + Command.User.tutorialStepComplete + TutorialAssist + IngameTutorial.OnEnd!");
                 } catch (te) {
                     log("[-] Error hooking TutorialControl: " + te.message);
                 }
@@ -8468,7 +8665,7 @@ function initIl2Cpp(module) {
 
                 // Replace CardItem..ctor(Card account) (0xB55850) with safe direct initialization
                 try {
-                    Interceptor.replace(baseAddr.add(0xB55850), new NativeCallback(function (thisPtr, accountPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB55850), keepCb(new NativeCallback(function (thisPtr, accountPtr, methodInfo) {
                         try {
                             if (thisPtr.isNull() || accountPtr.isNull()) return;
                             var grade = accountPtr.add(0x24).readS32();
@@ -8505,7 +8702,7 @@ function initIl2Cpp(module) {
                         } catch (eCicInner) {
                             log("[-] Error in CardItem..ctor hook: " + eCicInner.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on CardItem..ctor (0xB55850)!");
                 } catch (eCic) {
                     log("[-] Error replacing CardItem..ctor: " + eCic.message);
@@ -8590,7 +8787,7 @@ function initIl2Cpp(module) {
 
                 // Proxy CardControl.Data.get_ZoomUpCardImagePath (0xE439F4)
                 try {
-                    Interceptor.replace(baseAddr.add(0xE439F4), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xE439F4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         if (!thisPtr.isNull()) {
                             var ptr = thisPtr.add(0x68).readPointer();
                             if (!ptr.isNull()) return ptr;
@@ -8605,7 +8802,7 @@ function initIl2Cpp(module) {
                             }
                         }
                         return NULL;
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on CardControl.Data.get_ZoomUpCardImagePath (0xE439F4)!");
                 } catch (eZip) {
                     log("[-] Error replacing CardControl.Data.get_ZoomUpCardImagePath: " + eZip.message);
@@ -8613,13 +8810,13 @@ function initIl2Cpp(module) {
 
                 // Proxy GroupControl.Find (0xB9EF94)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB9EF94), new NativeCallback(function (code, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB9EF94), keepCb(new NativeCallback(function (code, methodInfo) {
                         if (code <= 0) return NULL;
                         ensureLoonaMocks();
                         if (allGroupDataMap[code]) return allGroupDataMap[code];
                         if (loonaGroupData && !loonaGroupData.isNull()) return loonaGroupData;
                         return NULL;
-                    }, "pointer", ["int", "pointer"]));
+                    }, "pointer", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on GroupControl.Find (0xB9EF94)!");
                 } catch (eGcf) {
                     log("[-] Error replacing GroupControl.Find: " + eGcf.message);
@@ -8634,15 +8831,15 @@ function initIl2Cpp(module) {
                         return 1001;
                     }
 
-                    Interceptor.replace(baseAddr.add(0xCA4B88), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4B88), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         return getGroupCodeFromData(thisPtr);
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4CA0), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4CA0), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return gMeta ? (gMeta.equipableSlot || (gMeta.artistCodes ? gMeta.artistCodes.length : 11)) : 11;
-                    }, "int16", ["pointer", "pointer"]));
+                    }, "int16", ["pointer", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xCA4E10), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
@@ -8650,35 +8847,35 @@ function initIl2Cpp(module) {
                         return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
                     }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4C2C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4C2C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4CD8), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4CD8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4BB8), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4BB8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4F3C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4F3C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var baseGc = getBaseGroupCode(gc);
                         return createDownloadPath("asiudgasg/asodhsg/aweoijs/" + baseGc + ".i.bytes");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4EC0), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4EC0), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return gMeta ? (gMeta.majorGroupCode || gc) : gc;
-                    }, "int16", ["pointer", "pointer"]));
+                    }, "int16", ["pointer", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xCA4EA4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
@@ -8694,29 +8891,29 @@ function initIl2Cpp(module) {
                         return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
                     }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA5074), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA5074), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return gMeta ? (gMeta.equipableSlot || 11) : 11;
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4CBC), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4CBC), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xCA4D4C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4D4C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var baseGc = getBaseGroupCode(gc);
                         return createDownloadPath("asiudgasg/asodhsg/foewghkc/" + baseGc + ".i.bytes");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
                     // GroupControl.Data.IsDisplayed(DateTime now) (0xCA5600) -> always visible for playable groups offline
-                    Interceptor.replace(baseAddr.add(0xCA5600), new NativeCallback(function (thisPtr, nowVal, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA5600), keepCb(new NativeCallback(function (thisPtr, nowVal, methodInfo) {
                         if (!thisPtr || thisPtr.isNull()) return 0;
                         return 1;
-                    }, "bool", ["pointer", "int64", "pointer"]));
+                    }, "bool", ["pointer", "int64", "pointer"])));
 
                     log("[+] Interceptor.replace installed on all GroupControl.Data getters!");
                 } catch (eGcg) {
@@ -8725,10 +8922,10 @@ function initIl2Cpp(module) {
 
                 // Proxy ThemeControl.Find (0xB1A12C)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB1A12C), new NativeCallback(function (code, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB1A12C), keepCb(new NativeCallback(function (code, methodInfo) {
                         ensureLoonaMocks();
                         return getOrCreateThemeData(code);
-                    }, "pointer", ["int", "pointer"]));
+                    }, "pointer", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on ThemeControl.Find (0xB1A12C)!");
                 } catch (eTcf) {
                     log("[-] Error replacing ThemeControl.Find: " + eTcf.message);
@@ -8736,10 +8933,10 @@ function initIl2Cpp(module) {
 
                 // Proxy ThemeTypeControl.Find (0xB1C144)
                 try {
-                    Interceptor.replace(baseAddr.add(0xB1C144), new NativeCallback(function (code, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB1C144), keepCb(new NativeCallback(function (code, methodInfo) {
                         ensureLoonaMocks();
                         return getOrCreateThemeTypeData(code);
-                    }, "pointer", ["int16", "pointer"]));
+                    }, "pointer", ["int16", "pointer"])));
                     log("[+] Interceptor.replace installed on ThemeTypeControl.Find (0xB1C144)!");
                 } catch (eTtf) {
                     log("[-] Error replacing ThemeTypeControl.Find: " + eTtf.message);
@@ -8766,13 +8963,13 @@ function initIl2Cpp(module) {
 
                 // Proxy ArtistControl.Find (0xAD04DC)
                 try {
-                    Interceptor.replace(baseAddr.add(0xAD04DC), new NativeCallback(function (code, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xAD04DC), keepCb(new NativeCallback(function (code, methodInfo) {
                         ensureLoonaMocks();
                         if (allArtistDataMap[code]) return allArtistDataMap[code];
                         var mIdx = code > 1000 ? (code - 1000) : (code > 0 ? code : 1);
                         if (mIdx > 12) mIdx = ((mIdx - 1) % 12) + 1;
                         return loonaArtistDataMap[mIdx] || loonaArtistDataMap[1] || NULL;
-                    }, "pointer", ["int", "pointer"]));
+                    }, "pointer", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on ArtistControl.Find (0xAD04DC)!");
                 } catch (eAcf) {
                     log("[-] Error replacing ArtistControl.Find: " + eAcf.message);
@@ -8785,13 +8982,13 @@ function initIl2Cpp(module) {
                         return thisPtr.add(0x10).readPointer();
                     }
 
-                    Interceptor.replace(baseAddr.add(0xEBB39C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xEBB39C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var ad = getArtistModel(thisPtr);
                         if (!ad.isNull()) return ad.add(0x98).readS16();
                         return 0;
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xEBB3D4), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xEBB3D4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var ad = getArtistModel(thisPtr);
                         if (!ad.isNull()) {
                             var strPtr = ad.add(0x88).readPointer();
@@ -8801,19 +8998,19 @@ function initIl2Cpp(module) {
                             if (aMeta && aMeta.name) return createIl2CppString(aMeta.name);
                         }
                         return createIl2CppString("Artist");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xEBB380), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xEBB380), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var ad = getArtistModel(thisPtr);
                         if (!ad.isNull()) return ad.add(0x10).readS32();
                         return 1001;
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xEBB448), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xEBB448), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var ad = getArtistModel(thisPtr);
                         if (!ad.isNull()) return ad.add(0x18).readS32();
                         return 1001;
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
 
                     var loonaArtistBioMap = {
                         "HeeJin": { birthday: "2000.10.19", debut: "2016.10.05", debutAlbum: "HeeJin" },
@@ -9328,9 +9525,9 @@ function initIl2Cpp(module) {
 
                 // 2. ArtistControl.Data.get_ArtistType (0xEBB7A8) -> return 0 (Active artist)
                 try {
-                    Interceptor.replace(baseAddr.add(0xEBB7A8), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xEBB7A8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         return 0;
-                    }, "int16", ["pointer", "pointer"]));
+                    }, "int16", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on ArtistControl.Data.get_ArtistType (0xEBB7A8) -> 0");
                 } catch (eAt) {
                     log("[-] Error replacing get_ArtistType: " + eAt.message);
@@ -9338,7 +9535,7 @@ function initIl2Cpp(module) {
 
                 // 3. GroupControl.Data.get_ArtistList (0xCA5054) -> return group specific FastArray
                 try {
-                    Interceptor.replace(baseAddr.add(0xCA5054), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA5054), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         ensureLoonaMocks();
                         if (!thisPtr.isNull()) {
                             var gd = thisPtr.add(0x10).readPointer();
@@ -9348,7 +9545,7 @@ function initIl2Cpp(module) {
                             }
                         }
                         return loonaArtistListFastArray || NULL;
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on GroupControl.Data.get_ArtistList (0xCA5054)!");
                 } catch (eGal) {
                     log("[-] Error replacing get_ArtistList: " + eGal.message);
@@ -9356,10 +9553,10 @@ function initIl2Cpp(module) {
 
                 // 4. InventoryControl.FindToGroupItem (0xF29604) -> return group specific GroupItem
                 try {
-                    Interceptor.replace(baseAddr.add(0xF29604), new NativeCallback(function (groupCode, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF29604), keepCb(new NativeCallback(function (groupCode, methodInfo) {
                         if (allInvenGroupItems[groupCode]) return allInvenGroupItems[groupCode];
                         return loonaGroupItemObj || NULL;
-                    }, "pointer", ["int", "pointer"]));
+                    }, "pointer", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.FindToGroupItem (0xF29604)!");
                 } catch (eFgi) {
                     log("[-] Error replacing FindToGroupItem: " + eFgi.message);
@@ -9367,9 +9564,9 @@ function initIl2Cpp(module) {
 
                 // 5. InventoryControl.get_SelectedGroupCode (0xF26F64) -> dynamic group code
                 try {
-                    Interceptor.replace(baseAddr.add(0xF26F64), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF26F64), keepCb(new NativeCallback(function (methodInfo) {
                         return currentSelectedGroupCode;
-                    }, "int", ["pointer"]));
+                    }, "int", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.get_SelectedGroupCode (0xF26F64)!");
                 } catch (eSgc) {
                     log("[-] Error replacing get_SelectedGroupCode: " + eSgc.message);
@@ -9377,10 +9574,10 @@ function initIl2Cpp(module) {
 
                 // 5b. InventoryControl.set_SelectedGroupCode (0xF26FBC) -> store dynamic group code
                 try {
-                    Interceptor.replace(baseAddr.add(0xF26FBC), new NativeCallback(function (value, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF26FBC), keepCb(new NativeCallback(function (value, methodInfo) {
                         currentSelectedGroupCode = value;
                         log("[🃏 INVENTORY] InventoryControl.SelectedGroupCode set to: " + value);
-                    }, "void", ["int", "pointer"]));
+                    }, "void", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.set_SelectedGroupCode (0xF26FBC)!");
                 } catch (eSetSgc) {
                     log("[-] Error replacing set_SelectedGroupCode: " + eSetSgc.message);
@@ -9665,7 +9862,7 @@ function initIl2Cpp(module) {
 
                 // 5b. ViewControl.GetCardThemeInfoViewData (0xABFF78)
                 try {
-                    Interceptor.replace(baseAddr.add(0xABFF78), new NativeCallback(function (cardItem, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xABFF78), keepCb(new NativeCallback(function (cardItem, methodInfo) {
                         if (!cardItem || cardItem.isNull()) {
                             return createMockCardThemeInfoParams(1001, 0, false, true);
                         }
@@ -9681,7 +9878,7 @@ function initIl2Cpp(module) {
                             }
                         } catch (eRc) {}
                         return createMockCardThemeInfoParams(cId, gr, isEq, false);
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on ViewControl.GetCardThemeInfoViewData (0xABFF78)!");
                 } catch (eRepGct) {
                     log("[-] Error replacing GetCardThemeInfoViewData: " + eRepGct.message);
@@ -9790,7 +9987,7 @@ function initIl2Cpp(module) {
                 // 8. InventoryScene.GetGroupViewData (0x105E8E4) -> Safe InvenGroupItemView.Params generator
                 try {
                     var getGroupViewDataAddr = baseAddr.add(0x105E8E4);
-                    Interceptor.replace(getGroupViewDataAddr, new NativeCallback(function (sceneThis, groupItem, shared, methodInfo) {
+                    Interceptor.replace(getGroupViewDataAddr, keepCb(new NativeCallback(function (sceneThis, groupItem, shared, methodInfo) {
                         try {
                             log("[🃏 GROUP_VIEW] GetGroupViewData entered for groupItem: " + groupItem);
                             var p = shared;
@@ -9813,9 +10010,18 @@ function initIl2Cpp(module) {
 
                             var gCode = currentSelectedGroupCode;
                             if (groupItem && !groupItem.isNull()) {
-                                var giCode = groupItem.add(0x50).readS32();
-                                if (giCode > 0) gCode = giCode;
+                                try {
+                                    var grpDataPtr = groupItem.add(0x10).readPointer();
+                                    if (grpDataPtr && !grpDataPtr.isNull()) {
+                                        var grpModelPtr = grpDataPtr.add(0x10).readPointer();
+                                        if (grpModelPtr && !grpModelPtr.isNull()) {
+                                            var realCode = grpModelPtr.add(0x10).readS32();
+                                            if (realCode > 0) gCode = realCode;
+                                        }
+                                    }
+                                } catch (eGi) {}
                             }
+                            try { syncGroupEquippedFastArray(gCode); } catch (ePreSync) {}
                             var gMeta = getGroupMetadata(gCode);
                             var gName = gMeta ? gMeta.name : "LOONA";
                             var slotCount = gMeta ? gMeta.equipableSlot : 11;
@@ -9908,7 +10114,7 @@ function initIl2Cpp(module) {
                             log("[-] Error in GetGroupViewData replacement: " + eGvd.message);
                             return shared || NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on GetGroupViewData (0x105E8E4)!");
                 } catch (eHgvd) {
                     log("[-] Error replacing GetGroupViewData: " + eHgvd.message);
@@ -9920,7 +10126,7 @@ function initIl2Cpp(module) {
                     var getGameObjectFn = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
                     var setActiveFn = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
 
-                    Interceptor.replace(baseAddr.add(0xF23954), new NativeCallback(function (view, p, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF23954), keepCb(new NativeCallback(function (view, p, methodInfo) {
                         try {
                             log("[🃏 GROUP_ITEM_VIEW] Delegating to native InvenGroupItemView.Refresh! view: " + view + ", p: " + p);
                             if (view.isNull() || p.isNull()) return;
@@ -9954,7 +10160,7 @@ function initIl2Cpp(module) {
                         } catch (eGiv) {
                             log("[-] Error in InvenGroupItemView.Refresh callback: " + eGiv.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InvenGroupItemView.Refresh (0xF23954)!");
                 } catch (eSdh) {
                     log("[-] Error replacing Refresh: " + eSdh.message);
@@ -9963,7 +10169,7 @@ function initIl2Cpp(module) {
                 // 9a. ThemeControl.Data.get_Name (0xC89990) -> Returns authentic Theme Name
                 try {
                     var themeGetNameAddr = baseAddr.add(0xC89990);
-                    Interceptor.replace(themeGetNameAddr, new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(themeGetNameAddr, keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         try {
                             if (!thisPtr.isNull()) {
                                 var tdPtr = thisPtr.add(0x10).readPointer();
@@ -9976,7 +10182,7 @@ function initIl2Cpp(module) {
                             }
                         } catch (eTn) {}
                         return createIl2CppString("Hi High");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on ThemeControl.Data.get_Name (0xC89990)!");
                 } catch (eTgn) {
                     log("[-] Error replacing ThemeControl.Data.get_Name: " + eTgn.message);
@@ -10054,9 +10260,9 @@ function initIl2Cpp(module) {
                 }
                 try {
                     var getMainViewDataAddr = baseAddr.add(0x105751C);
-                    Interceptor.replace(getMainViewDataAddr, new NativeCallback(function (sceneThis, cardItem, isEvent, methodInfo) {
+                    Interceptor.replace(getMainViewDataAddr, keepCb(new NativeCallback(function (sceneThis, cardItem, isEvent, methodInfo) {
                         return safeGetMainViewData(sceneThis, cardItem, isEvent);
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.GetMainViewData (0x105751C)!");
                 } catch (eRepGmv) {
                     log("[-] Error replacing GetMainViewData: " + eRepGmv.message);
@@ -10137,9 +10343,9 @@ function initIl2Cpp(module) {
 
                 try {
                     var invenCardMainViewRefreshAddr = baseAddr.add(0xF227B4);
-                    Interceptor.replace(invenCardMainViewRefreshAddr, new NativeCallback(function (viewThis, p, methodInfo) {
+                    Interceptor.replace(invenCardMainViewRefreshAddr, keepCb(new NativeCallback(function (viewThis, p, methodInfo) {
                         safeRefreshInvenCardMainView(viewThis, p);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InvenCardMainView.Refresh (0xF227B4)!");
                 } catch (eHicmr) {
                     log("[-] Error replacing InvenCardMainView.Refresh: " + eHicmr.message);
@@ -10270,9 +10476,9 @@ function initIl2Cpp(module) {
 
                 try {
                     var getSelectViewDataAddr = baseAddr.add(0x10572AC);
-                    Interceptor.replace(getSelectViewDataAddr, new NativeCallback(function (sceneThis, cardItem, artistData, otherCardItem, isSell, methodInfo) {
+                    Interceptor.replace(getSelectViewDataAddr, keepCb(new NativeCallback(function (sceneThis, cardItem, artistData, otherCardItem, isSell, methodInfo) {
                         return safeGetSelectViewData(sceneThis, cardItem, artistData, otherCardItem, isSell);
-                    }, "pointer", ["pointer", "pointer", "pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.GetSelectViewData (0x10572AC)!");
                 } catch (eRepGsv) {
                     log("[-] Error replacing GetSelectViewData: " + eRepGsv.message);
@@ -11064,9 +11270,9 @@ function initIl2Cpp(module) {
 
                 try {
                     var invenCardSelectViewRefreshAddr = baseAddr.add(0xF22C34);
-                    Interceptor.replace(invenCardSelectViewRefreshAddr, new NativeCallback(function (viewThis, p, methodInfo) {
+                    Interceptor.replace(invenCardSelectViewRefreshAddr, keepCb(new NativeCallback(function (viewThis, p, methodInfo) {
                         safeRefreshInvenCardSelectView(viewThis, p);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InvenCardSelectView.Refresh (0xF22C34)!");
                 } catch (eHicsr) {
                     log("[-] Error replacing InvenCardSelectView.Refresh: " + eHicsr.message);
@@ -11103,7 +11309,7 @@ function initIl2Cpp(module) {
                 // 9e. InventoryScene.OnCardItem (0x105CEE8) -> FULL OFFLINE REPLACE to prevent SetStateMain crash chain
                 try {
                     var onCardItemAddr = baseAddr.add(0x105CEE8);
-                    Interceptor.replace(onCardItemAddr, new NativeCallback(function (sceneThis, go, methodInfo) {
+                    Interceptor.replace(onCardItemAddr, keepCb(new NativeCallback(function (sceneThis, go, methodInfo) {
                         log("[🃏 ON_CARD_ITEM] OnCardItem REPLACE entered! scene=" + sceneThis + ", go=" + go);
                         try {
                             if (sceneThis.isNull() || go.isNull()) return;
@@ -11288,7 +11494,7 @@ function initIl2Cpp(module) {
                         } catch (eOci) {
                             log("[-] Error in OnCardItem replace: " + eOci.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnCardItem (0x105CEE8) - FULL OFFLINE MODE!");
                 } catch (eHoci) {
                     log("[-] Error replacing OnCardItem: " + eHoci.message);
@@ -11297,7 +11503,7 @@ function initIl2Cpp(module) {
                 // 9e-bis. InventoryScene.OnGroupCard (0x105BDE0) -> Safe replacement for clicking equipped theme cards across all 21 groups
                 try {
                     var onGroupCardAddr = baseAddr.add(0x105BDE0);
-                    Interceptor.replace(onGroupCardAddr, new NativeCallback(function (sceneThis, go, methodInfo) {
+                    Interceptor.replace(onGroupCardAddr, keepCb(new NativeCallback(function (sceneThis, go, methodInfo) {
                         log("[👑 ON_GROUP_CARD] OnGroupCard REPLACE entered! scene=" + sceneThis + ", go=" + go);
                         try {
                             if (sceneThis.isNull() || go.isNull()) return;
@@ -11384,7 +11590,7 @@ function initIl2Cpp(module) {
                         } catch (eOgc) {
                             log("[-] Error in OnGroupCard replace: " + eOgc.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnGroupCard (0x105BDE0)!");
                 } catch (eHogc) {
                     log("[-] Error replacing OnGroupCard: " + eHogc.message);
@@ -13396,9 +13602,9 @@ function initIl2Cpp(module) {
                 }
 
                 try {
-                    Interceptor.replace(baseAddr.add(0x1053FB0), new NativeCallback(function (sceneThis, isReload, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x1053FB0), keepCb(new NativeCallback(function (sceneThis, isReload, methodInfo) {
                         safeSetStateMain(sceneThis, isReload);
-                    }, "void", ["pointer", "bool", "pointer"]));
+                    }, "void", ["pointer", "bool", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.SetStateMain (0x1053FB0)!");
                 } catch (eSsmHook) {
                     log("[-] Error replacing SetStateMain: " + eSsmHook.message);
@@ -13517,9 +13723,9 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryScene.OnBack (0x10537F4) to ensure clean restoration and prevent null crash chain
                 try {
-                    Interceptor.replace(baseAddr.add(0x10537F4), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x10537F4), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         handleInventoryBack(sceneThis);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnBack (0x10537F4)!");
                 } catch (eObHook) {
                     log("[-] Error replacing OnBack: " + eObHook.message);
@@ -13527,7 +13733,7 @@ function initIl2Cpp(module) {
 
                 // Direct transition to CardBookScene (SceneId: 5) avoiding crash in uninitialized SelectMyCollectionPopup
                 try {
-                    Interceptor.replace(baseAddr.add(0xACC8B8), new NativeCallback(function (callback, openCallBack, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xACC8B8), keepCb(new NativeCallback(function (callback, openCallBack, methodInfo) {
                         log("[📖 CARDBOOK] Intercepted ViewControl.OpenMyCollectionPopupOrCardBookScene -> Direct SceneControl.OpenScene(5)!");
                         try {
                             var curScene = new NativeFunction(baseAddr.add(0xD54A60), "int", ["pointer"])(NULL);
@@ -13537,35 +13743,35 @@ function initIl2Cpp(module) {
                         isCardBookActivated = false;
                         var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
                         openSceneFn(5, NULL, NULL, NULL);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on ViewControl.OpenMyCollectionPopupOrCardBookScene (0xACC8B8)!");
                 } catch (eCbDirect) {
                     log("[-] Error replacing OpenMyCollectionPopupOrCardBookScene: " + eCbDirect.message);
                 }
 
                 try {
-                    Interceptor.replace(baseAddr.add(0x105DE08), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105DE08), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[📖 CARDBOOK] Intercepted InventoryScene.OnMyCollection -> Direct SceneControl.OpenScene(5) from Inventory!");
                         cardBookPreviousSceneId = 4;
                         try { ensureCardBookControlData(true); } catch (eCbd) {}
                         isCardBookActivated = false;
                         var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
                         openSceneFn(5, NULL, NULL, NULL);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnMyCollection (0x105DE08)!");
                 } catch (eInvenCol) {
                     log("[-] Error replacing InventoryScene.OnMyCollection: " + eInvenCol.message);
                 }
 
                 try {
-                    Interceptor.replace(baseAddr.add(0xB4C628), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB4C628), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[📖 CARDBOOK] Intercepted LobbyScene.OnMyCollection -> Direct SceneControl.OpenScene(5) from Lobby!");
                         cardBookPreviousSceneId = 3;
                         try { ensureCardBookControlData(true); } catch (eCbd) {}
                         isCardBookActivated = false;
                         var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
                         openSceneFn(5, NULL, NULL, NULL);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LobbyScene.OnMyCollection (0xB4C628)!");
                 } catch (eLobbyCol) {
                     log("[-] Error replacing LobbyScene.OnMyCollection: " + eLobbyCol.message);
@@ -13574,7 +13780,7 @@ function initIl2Cpp(module) {
                 // 9e3. InventoryScene.ExtractWithArtist (0x1058158) -> Strict filtering by member AND theme/song
                 try {
                     var extractWithArtistAddr = baseAddr.add(0x1058158);
-                    Interceptor.replace(extractWithArtistAddr, new NativeCallback(function (sceneThis, isGroup, cardItem, methodInfo) {
+                    Interceptor.replace(extractWithArtistAddr, keepCb(new NativeCallback(function (sceneThis, isGroup, cardItem, methodInfo) {
                         try {
                             if (sceneThis.isNull() || cardItem.isNull()) return;
 
@@ -13615,7 +13821,7 @@ function initIl2Cpp(module) {
                         } catch (eEwa) {
                             log("[-] Error in ExtractWithArtist: " + eEwa.message);
                         }
-                    }, "void", ["pointer", "int", "pointer", "pointer"]));
+                    }, "void", ["pointer", "int", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.ExtractWithArtist (0x1058158) - STRICT MEMBER & THEME FILTER!");
                 } catch (eHewa) {
                     log("[-] Error replacing ExtractWithArtist: " + eHewa.message);
@@ -13824,7 +14030,7 @@ function initIl2Cpp(module) {
                 // 9e5. InventoryScene.<UpdateDisplayCardList>b__63_0 (0x105F448) -> Safe cell data provider preventing IndexOutOfRangeException
                 try {
                     var getSmallCardViewDataFn = new NativeFunction(baseAddr.add(0xABEB30), "pointer", ["pointer", "pointer", "bool", "pointer"]);
-                    Interceptor.replace(baseAddr.add(0x105F448), new NativeCallback(function (sceneThis, view, index, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105F448), keepCb(new NativeCallback(function (sceneThis, view, index, methodInfo) {
                         try {
                             if (sceneThis.isNull()) {
                                 sceneThis = (activeInventorySceneInstance && !activeInventorySceneInstance.isNull()) ? activeInventorySceneInstance : NULL;
@@ -13951,7 +14157,7 @@ function initIl2Cpp(module) {
                             log("[-] Error in b__63_0: " + eB63.message);
                             return NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.<UpdateDisplayCardList>b__63_0 (0x105F448)!");
                 } catch (eB63Hook) {
                     log("[-] Error replacing <UpdateDisplayCardList>b__63_0: " + eB63Hook.message);
@@ -13995,7 +14201,7 @@ function initIl2Cpp(module) {
 
                 // InvenCardCellView.RefreshCellView (0xF2136C) -> Bulletproof cell renderer invoking updateSingleCell directly
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2136C), new NativeCallback(function (cell, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2136C), keepCb(new NativeCallback(function (cell, methodInfo) {
                         try {
                             if (cell.isNull()) return;
 
@@ -14031,7 +14237,7 @@ function initIl2Cpp(module) {
                         } catch (eRcv) {
                             log("[-] Error in RefreshCellView replacement: " + eRcv.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InvenCardCellView.RefreshCellView (0xF2136C)!");
                 } catch (eHrcv) {
                     log("[-] Error replacing InvenCardCellView.RefreshCellView: " + eHrcv.message);
@@ -14039,7 +14245,7 @@ function initIl2Cpp(module) {
 
                 // InvenCardCellView.set_LightVisible (0xF21424) -> Suppress white light overlay permanently
                 try {
-                    Interceptor.replace(baseAddr.add(0xF21424), new NativeCallback(function (cell, val, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF21424), keepCb(new NativeCallback(function (cell, val, methodInfo) {
                         if (cell.isNull()) return;
                         cell.add(0x60).writeU8(0);
                         try {
@@ -14053,7 +14259,7 @@ function initIl2Cpp(module) {
                                 if (!lGo.isNull()) setActFnBase(lGo, 0, NULL);
                             }
                         } catch (e) {}
-                    }, "void", ["pointer", "bool", "pointer"]));
+                    }, "void", ["pointer", "bool", "pointer"])));
                     log("[+] Interceptor.replace installed on InvenCardCellView.set_LightVisible (0xF21424)!");
                 } catch (eSlvHook) {
                     log("[-] Error replacing set_LightVisible: " + eSlvHook.message);
@@ -14079,7 +14285,7 @@ function initIl2Cpp(module) {
 
                 // 9e6. CardView.get_IsMaterialCard (0x13939A8) -> Safe null check protection
                 try {
-                    Interceptor.replace(baseAddr.add(0x13939A8), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x13939A8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         try {
                             if (thisPtr.isNull()) return 0;
                             var p = thisPtr.add(0x48).readPointer();
@@ -14088,7 +14294,7 @@ function initIl2Cpp(module) {
                         } catch (eImc) {
                             return 0;
                         }
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on CardView.get_IsMaterialCard (0x13939A8)!");
                 } catch (eImcHook) {
                     log("[-] Error replacing CardView.get_IsMaterialCard: " + eImcHook.message);
@@ -14380,7 +14586,7 @@ function initIl2Cpp(module) {
                         log("[-] Error patching SetStateWaitDone 0x1055ECC: " + eSswdPatch.message);
                     }
 
-                    Interceptor.replace(baseAddr.add(0x10556C0), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x10556C0), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[🗃️ INVENTORY] SetStateWait entered -> executing instant offline transition!");
                         try {
                             if (sceneThis.isNull()) return;
@@ -14412,7 +14618,7 @@ function initIl2Cpp(module) {
                         } catch (eWait) {
                             log("[-] Error in SetStateWait replacement: " + eWait.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.SetStateWait (0x10556C0)!");
                 } catch (eSswReplace) {
                     log("[-] Error replacing SetStateWait: " + eSswReplace.message);
@@ -14454,11 +14660,11 @@ function initIl2Cpp(module) {
                 // 9f. InventoryControl.CheckIntensifyEvent (0xF2C14C) -> Safe offline stub to prevent NullRef in SetStateMain
                 try {
                     var checkIntensifyEventAddr = baseAddr.add(0xF2C14C);
-                    Interceptor.replace(checkIntensifyEventAddr, new NativeCallback(function (cardData, probRatePtr, priceRatePtr, methodInfo) {
+                    Interceptor.replace(checkIntensifyEventAddr, keepCb(new NativeCallback(function (cardData, probRatePtr, priceRatePtr, methodInfo) {
                         if (!probRatePtr.isNull()) probRatePtr.writeDouble(1.0);
                         if (!priceRatePtr.isNull()) priceRatePtr.writeDouble(1.0);
                         log("[⚡ INTENSIFY EVENT] CheckIntensifyEvent bypassed offline! rates=1.0");
-                    }, "void", ["pointer", "pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.CheckIntensifyEvent (0xF2C14C)!");
                 } catch (eCie) {
                     log("[-] Error replacing CheckIntensifyEvent: " + eCie.message);
@@ -14475,12 +14681,12 @@ function initIl2Cpp(module) {
 
                 // 9h. UnityEngine.UI.Image.TrackSprite (0x1ECB8F0) & TrackImage (0x1ECF6A8) -> Neutralize libunity hierarchy traversal crash
                 try {
-                    Interceptor.replace(baseAddr.add(0x1ECB8F0), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x1ECB8F0), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         // Safe no-op to bypass corrupted hierarchy crash in libunity.so
-                    }, "void", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0x1ECF6A8), new NativeCallback(function (thisPtr, methodInfo) {
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x1ECF6A8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         // Safe no-op
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[🛡️ UI PATCH] Neutralized Image.TrackSprite (0x1ECB8F0) and TrackImage (0x1ECF6A8)!");
                 } catch (eTrk) {
                     log("[-] Error replacing TrackSprite: " + eTrk.message);
@@ -14499,7 +14705,7 @@ function initIl2Cpp(module) {
                 try {
                     var getEquipViewDataAddr = baseAddr.add(0x10577DC);
                     var equipParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "InvenCardEquipView/Params");
-                    Interceptor.replace(getEquipViewDataAddr, new NativeCallback(function (sceneThis, cardItem, artistData, otherCardItem, methodInfo) {
+                    Interceptor.replace(getEquipViewDataAddr, keepCb(new NativeCallback(function (sceneThis, cardItem, artistData, otherCardItem, methodInfo) {
                         try {
                             if (!equipParamsKlass || equipParamsKlass.isNull()) return NULL;
                             var p = il2cpp_object_new(equipParamsKlass);
@@ -14622,7 +14828,7 @@ function initIl2Cpp(module) {
                             log("[-] Error in safe GetEquipViewData replacement: " + eGevR.message);
                             return NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "pointer", "pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.GetEquipViewData (0x10577DC)!");
                 } catch (eRepGev) {
                     log("[-] Error replacing GetEquipViewData: " + eRepGev.message);
@@ -14631,7 +14837,7 @@ function initIl2Cpp(module) {
                 // 9i. InvenCardEquipView.Refresh (0xF219B4) -> Bulletproof replacement to prevent any NullReferenceException
                 try {
                     var invenCardEquipViewRefreshAddr = baseAddr.add(0xF219B4);
-                    Interceptor.replace(invenCardEquipViewRefreshAddr, new NativeCallback(function (viewThis, p, methodInfo) {
+                    Interceptor.replace(invenCardEquipViewRefreshAddr, keepCb(new NativeCallback(function (viewThis, p, methodInfo) {
                         try {
                             if (viewThis.isNull() || p.isNull()) return;
 
@@ -14786,7 +14992,7 @@ function initIl2Cpp(module) {
                         } catch (eEr) {
                             log("[-] Error in safe InvenCardEquipView.Refresh: " + eEr.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InvenCardEquipView.Refresh (0xF219B4)!");
                 } catch (eHicer) {
                     log("[-] Error replacing InvenCardEquipView.Refresh: " + eHicer.message);
@@ -15294,7 +15500,7 @@ function initIl2Cpp(module) {
                 // CardBook Stabilization Hooks
                 // 1. CardBookView.SetTabView (0x11CF5BC) -> Safe view toggling
                 try {
-                    Interceptor.replace(baseAddr.add(0x11CF5BC), new NativeCallback(function (thisPtr, tabType, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x11CF5BC), keepCb(new NativeCallback(function (thisPtr, tabType, methodInfo) {
                         log("[📖 CARDBOOK] SetTabView called: tabType=" + tabType);
                         if (thisPtr.isNull()) return 1;
                         try {
@@ -15334,7 +15540,7 @@ function initIl2Cpp(module) {
                             log("[-] Error in SetTabView: " + eStv.message);
                         }
                         return 1;
-                    }, "int", ["pointer", "int", "pointer"]));
+                    }, "int", ["pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on CardBookView.SetTabView (0x11CF5BC)!");
                 } catch (eStv) {
                     log("[-] Error replacing SetTabView: " + eStv.message);
@@ -15342,7 +15548,7 @@ function initIl2Cpp(module) {
 
                 // 2. CardBookView.InitTabObjectSetting (0x11D431C) -> Initialize MainView active
                 try {
-                    Interceptor.replace(baseAddr.add(0x11D431C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x11D431C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         log("[📖 CARDBOOK] InitTabObjectSetting called!");
                         if (thisPtr.isNull()) return;
                         try {
@@ -15368,7 +15574,7 @@ function initIl2Cpp(module) {
                         } catch (eItos) {
                             log("[-] Error in InitTabObjectSetting: " + eItos.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on CardBookView.InitTabObjectSetting (0x11D431C)!");
                 } catch (eItos) {
                     log("[-] Error replacing InitTabObjectSetting: " + eItos.message);
@@ -15420,9 +15626,9 @@ function initIl2Cpp(module) {
 
                 // 3b. CardBookControl.Info.Sort (0xB98720) -> Safe no-op
                 try {
-                    Interceptor.replace(baseAddr.add(0xB98720), new NativeCallback(function (infoPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB98720), keepCb(new NativeCallback(function (infoPtr, methodInfo) {
                         log("[📖 CARDBOOK] CardBookControl.Info.Sort (0xB98720) intercepted (safe no-op)!");
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on CardBookControl.Info.Sort (0xB98720)!");
                 } catch (eSort) {
                     log("[-] Error replacing Info.Sort: " + eSort.message);
@@ -15430,12 +15636,12 @@ function initIl2Cpp(module) {
 
                 // 3c. CardBookControl.GetThemePoint (0x11C6994) & GetTotalThemePoint (0x11C6B40)
                 try {
-                    Interceptor.replace(baseAddr.add(0x11C6994), new NativeCallback(function () {
+                    Interceptor.replace(baseAddr.add(0x11C6994), keepCb(new NativeCallback(function () {
                         return (typeof offlineTotalThemePointsEarned !== "undefined") ? offlineTotalThemePointsEarned : 0;
-                    }, "int", []));
-                    Interceptor.replace(baseAddr.add(0x11C6B40), new NativeCallback(function () {
+                    }, "int", [])));
+                    Interceptor.replace(baseAddr.add(0x11C6B40), keepCb(new NativeCallback(function () {
                         return (typeof offlineTotalThemePointsPossible !== "undefined" && offlineTotalThemePointsPossible > 0) ? offlineTotalThemePointsPossible : 15;
-                    }, "int", []));
+                    }, "int", [])));
                     log("[+] Interceptor.replace installed on CardBookControl.GetThemePoint & GetTotalThemePoint (dynamic cap.json pts)!");
                 } catch (eThmPt) {
                     log("[-] Error replacing GetThemePoint: " + eThmPt.message);
@@ -16445,14 +16651,14 @@ function initIl2Cpp(module) {
 
                 // 3f. CardBookControl.GetGroupItem (0x11C83DC) & GetMajorGroupItem (0x11C8528) -> Dynamic group return
                 try {
-                    Interceptor.replace(baseAddr.add(0x11C83DC), new NativeCallback(function (groupList, groupCode, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x11C83DC), keepCb(new NativeCallback(function (groupList, groupCode, methodInfo) {
                         if (allCbGroupItemMap[groupCode]) return allCbGroupItemMap[groupCode];
                         return cachedLoonaCbGroupItem || NULL;
-                    }, "pointer", ["pointer", "int", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0x11C8528), new NativeCallback(function (groupList, groupCode, methodInfo) {
+                    }, "pointer", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x11C8528), keepCb(new NativeCallback(function (groupList, groupCode, methodInfo) {
                         if (allCbGroupItemMap[groupCode]) return allCbGroupItemMap[groupCode];
                         return cachedLoonaCbGroupItem || NULL;
-                    }, "pointer", ["pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on CardBookControl.GetGroupItem & GetMajorGroupItem!");
                 } catch (eGgi) {
                     log("[-] Error replacing GetGroupItem: " + eGgi.message);
@@ -16461,12 +16667,12 @@ function initIl2Cpp(module) {
 
                 // 3g. CardBookScene.GetGroupItemOfIndex (0x11D1D60) -> Return group item by index
                 try {
-                    Interceptor.replace(baseAddr.add(0x11D1D60), new NativeCallback(function (scenePtr, infoPtr, index, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x11D1D60), keepCb(new NativeCallback(function (scenePtr, infoPtr, index, methodInfo) {
                         if (index >= 0 && index < allCbGroupItemList.length) {
                             return allCbGroupItemList[index];
                         }
                         return cachedLoonaCbGroupItem || NULL;
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on CardBookScene.GetGroupItemOfIndex (0x11D1D60)!");
                 } catch (eGgioi) {
                     log("[-] Error replacing GetGroupItemOfIndex: " + eGgioi.message);
@@ -17088,9 +17294,9 @@ function initIl2Cpp(module) {
                         }
                     });
                     // Neutralize InventoryControl.SetLiveThemeData (0xF29ABC) to prevent null ref crash during LiveThemeControl.Open
-                    Interceptor.replace(baseAddr.add(0xF29ABC), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF29ABC), keepCb(new NativeCallback(function (methodInfo) {
                         log("[🎨 LIVE THEME] InventoryControl.SetLiveThemeData (0xF29ABC) bypassed cleanly");
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.SetLiveThemeData (0xF29ABC) -> no-op");
                 } catch (eStd) {
                     log("[-] Error replacing SetLiveThemeData: " + eStd.message);
@@ -17332,13 +17538,13 @@ function initIl2Cpp(module) {
                 // Interceptors for LiveThemeControl and LiveThemeDataControl
                 try {
                     // 1. LiveThemeControl.Open (0xB33C24) -> offline data builder
-                    Interceptor.replace(baseAddr.add(0xB33C24), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB33C24), keepCb(new NativeCallback(function (methodInfo) {
                         log("[🎨 LIVE THEME] LiveThemeControl.Open called -> running buildOfflineLiveThemeData");
                         buildOfflineLiveThemeData();
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
 
                     // 2. LiveThemeControl.UpdateDisplayLiveThemeList (0xB36F88)
-                    Interceptor.replace(baseAddr.add(0xB36F88), new NativeCallback(function (isAll, groupID, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB36F88), keepCb(new NativeCallback(function (isAll, groupID, methodInfo) {
                         log("[🎨 LIVE THEME] LiveThemeControl.UpdateDisplayLiveThemeList called (isAll=" + isAll + ", groupID=" + groupID + ")");
                         buildOfflineLiveThemeData();
                         var ltCtrlKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "LiveThemeControl");
@@ -17348,45 +17554,45 @@ function initIl2Cpp(module) {
                                 sf.add(0x28).writePointer(loonaLiveThemeListManaged);
                             }
                         }
-                    }, "void", ["bool", "int", "pointer"]));
+                    }, "void", ["bool", "int", "pointer"])));
 
                     // 2a. LiveThemeControl.get_AllLiveThemeList (0xB32F40) & get_DisplayLiveThemeList (0xB330D8)
-                    Interceptor.replace(baseAddr.add(0xB32F40), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB32F40), keepCb(new NativeCallback(function (methodInfo) {
                         buildOfflineLiveThemeData();
                         return loonaLiveThemeListManaged || NULL;
-                    }, "pointer", ["pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB330D8), new NativeCallback(function (methodInfo) {
+                    }, "pointer", ["pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB330D8), keepCb(new NativeCallback(function (methodInfo) {
                         buildOfflineLiveThemeData();
                         return loonaLiveThemeListManaged || NULL;
-                    }, "pointer", ["pointer"]));
+                    }, "pointer", ["pointer"])));
 
                     // 2b. Setters set_AllLiveThemeList (0xB32FA4) & set_DisplayLiveThemeList (0xB3313C) as safe no-ops
-                    Interceptor.replace(baseAddr.add(0xB32FA4), new NativeCallback(function (val, methodInfo) {}, "void", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB3313C), new NativeCallback(function (val, methodInfo) {}, "void", ["pointer", "pointer"]));
+                    Interceptor.replace(baseAddr.add(0xB32FA4), keepCb(new NativeCallback(function (val, methodInfo) {}, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB3313C), keepCb(new NativeCallback(function (val, methodInfo) {}, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeControl getters & setters (0xB32F40, 0xB330D8, 0xB32FA4, 0xB3313C)");
 
                     // 3. LiveThemeControl.FindToLiveThemeItem (0xB34C68)
-                    Interceptor.replace(baseAddr.add(0xB34C68), new NativeCallback(function (code, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB34C68), keepCb(new NativeCallback(function (code, methodInfo) {
                         buildOfflineLiveThemeData();
                         log("[🎨 LIVE THEME] FindToLiveThemeItem called (code=" + code + ") -> returning loonaLiveThemeItem");
                         return loonaLiveThemeItem || NULL;
-                    }, "pointer", ["int", "pointer"]));
+                    }, "pointer", ["int", "pointer"])));
 
                     // 4. LiveThemeControl.FindToThemeCardItem (0xB34DB0)
-                    Interceptor.replace(baseAddr.add(0xB34DB0), new NativeCallback(function (code, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB34DB0), keepCb(new NativeCallback(function (code, methodInfo) {
                         buildOfflineLiveThemeData();
                         log("[🎨 LIVE THEME] FindToThemeCardItem called (code=" + code + ")");
                         if (loonaThemeCardMap[code]) return loonaThemeCardMap[code];
                         return (loonaThemeCardItems && loonaThemeCardItems[0]) ? loonaThemeCardItems[0] : NULL;
-                    }, "pointer", ["int", "pointer"]));
+                    }, "pointer", ["int", "pointer"])));
 
                     // 5. LiveThemeDataControl.Data.get_LocaleName (0xE7204C) & get_SaleLocaleName (0xE720C0)
-                    Interceptor.replace(baseAddr.add(0xE7204C), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xE7204C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         return createIl2CppString("Fresher Edition");
-                    }, "pointer", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xE720C0), new NativeCallback(function (thisPtr, methodInfo) {
+                    }, "pointer", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xE720C0), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         return createIl2CppString("Fresher Edition");
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
 
                     log("[+] Interceptor.replace installed on LiveThemeControl methods & locale getters!");
                 } catch (eLtcHooks) {
@@ -17536,16 +17742,16 @@ function initIl2Cpp(module) {
                     }
 
                     // 1. LiveThemeBookScene.GetThemeCount (0xC2C524)
-                    Interceptor.replace(baseAddr.add(0xC2C524), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2C524), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         ensureLiveThemeData();
                         log("[🎨 LIVE THEME] GetThemeCount returning 1 (LOONA Fresher Edition)");
                         return 1;
-                    }, "int", ["pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookScene.GetThemeCount (0xC2C524)");
 
                     // 2. LiveThemeBookView.SetPageAnchor (0xC2C024) -> safe call
                     var origSetPageAnchor = new NativeFunction(baseAddr.add(0xC2C024), "void", ["pointer", "int", "pointer"]);
-                    Interceptor.replace(baseAddr.add(0xC2C024), new NativeCallback(function (thisPtr, pageType, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2C024), keepCb(new NativeCallback(function (thisPtr, pageType, methodInfo) {
                         try {
                             var themeView = thisPtr.add(0x78).readPointer();
                             if (!themeView.isNull()) {
@@ -17554,11 +17760,11 @@ function initIl2Cpp(module) {
                         } catch (e) {
                             log("[-] SetPageAnchor safe catch: " + e.message);
                         }
-                    }, "void", ["pointer", "int", "pointer"]));
+                    }, "void", ["pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookView.SetPageAnchor (0xC2C024)");
 
                     // 3. LiveThemeBookScene.SetStateWait (0xC2C7C0) -> direct offline transition
-                    Interceptor.replace(baseAddr.add(0xC2C7C0), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2C7C0), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[🎨 LIVE THEME] SetStateWait entered -> direct offline transition to WaitDone & Default");
                         ensureLiveThemeData();
                         try {
@@ -17571,29 +17777,29 @@ function initIl2Cpp(module) {
                             log("[-] Error in direct transition: " + eFallback.message);
                             hideLoadingIndicator();
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookScene.SetStateWait (0xC2C7C0)!");
 
                     // 4. LiveThemeControl.HideNewMark (0xB363B8) -> safe no-op
-                    Interceptor.replace(baseAddr.add(0xB363B8), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xB363B8), keepCb(new NativeCallback(function (methodInfo) {
                         // Safe no-op for offline mode
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeControl.HideNewMark (0xB363B8) -> no-op");
 
                     // 5. Watch Mode ('Watch the moving photo') Interception (Per Ignacio's Directive):
                     // Keep the button visible in UI, but make click handler a safe NO-OP (no video player/stream)
-                    Interceptor.replace(baseAddr.add(0xC2D410), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2D410), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[🎨 LIVE THEME] 'Watch the moving photo' (LiveThemeBookScene.OnLiveMode) clicked -> no-op per Ignacio's preference (keeping button in UI without video streaming)");
-                    }, "void", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xC30010), new NativeCallback(function (viewThis, goPtr, methodInfo) {
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xC30010), keepCb(new NativeCallback(function (viewThis, goPtr, methodInfo) {
                         log("[🎨 LIVE THEME] LiveThemeBookView.OnLiveMode clicked -> no-op per Ignacio's preference");
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on OnLiveMode (0xC2D410 & 0xC30010) [Watch Mode no-op UI preservation]");
 
                     // 6. LiveThemeBookScene.OnBack (0xC2BDE8) -> Handle hierarchy:
                     // If in state 5 (LiveThemeDetail / Artist Page), return to state 4 (Default / Theme Page).
                     // If in state 4 (Default), return to CardBookScene (5).
-                    Interceptor.replace(baseAddr.add(0xC2BDE8), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2BDE8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         try {
                             var currentState = thisPtr.add(0x24).readS32();
                             log("[🔙 LIVE THEME] OnBack triggered (currentState=" + currentState + ")");
@@ -17631,11 +17837,11 @@ function initIl2Cpp(module) {
                                 openSceneFn(5, NULL, NULL, NULL);
                             } catch (eFallbackBack) {}
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookScene.OnBack (0xC2BDE8)!");
 
                     // 7. LiveThemeBookScene.OnCardBook (0xC2D094) -> cleanly return to CardBookScene (5)
-                    Interceptor.replace(baseAddr.add(0xC2D094), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2D094), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         log("[🔙 LIVE THEME] OnCardBook triggered, returning to CardBookScene (5)...");
                         try {
                             var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
@@ -17643,10 +17849,10 @@ function initIl2Cpp(module) {
                         } catch (eCb) {
                             log("[-] Error in LiveThemeBookScene.OnCardBook: " + eCb.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookScene.OnCardBook (0xC2D094)!");
 
-                    Interceptor.replace(baseAddr.add(0xC2FF50), new NativeCallback(function (viewPtr, goPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2FF50), keepCb(new NativeCallback(function (viewPtr, goPtr, methodInfo) {
                         log("[📖 LIVE THEME VIEW] LiveThemeBookView.OnCardBook triggered, returning to CardBookScene (5)...");
                         try {
                             var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
@@ -17654,11 +17860,11 @@ function initIl2Cpp(module) {
                         } catch (eCb) {
                             log("[-] Error in LiveThemeBookView.OnCardBook: " + eCb.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookView.OnCardBook (0xC2FF50)!");
 
                     // 8. LiveThemeBookScene.OnExit (0xC2CBBC) -> cleanly return to CardBookScene (5)
-                    Interceptor.replace(baseAddr.add(0xC2CBBC), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2CBBC), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         log("[🔙 LIVE THEME] OnExit triggered, returning to CardBookScene (5)...");
                         try {
                             var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
@@ -17666,10 +17872,10 @@ function initIl2Cpp(module) {
                         } catch (eOe) {
                             log("[-] Error in LiveThemeBookScene.OnExit: " + eOe.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookScene.OnExit (0xC2CBBC)!");
 
-                    Interceptor.replace(baseAddr.add(0xC2FE30), new NativeCallback(function (viewPtr, goPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xC2FE30), keepCb(new NativeCallback(function (viewPtr, goPtr, methodInfo) {
                         log("[🔙 LIVE THEME VIEW] LiveThemeBookView.OnExit triggered, returning to CardBookScene (5)...");
                         try {
                             var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
@@ -17677,7 +17883,7 @@ function initIl2Cpp(module) {
                         } catch (eOe) {
                             log("[-] Error in LiveThemeBookView.OnExit: " + eOe.message);
                         }
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on LiveThemeBookView.OnExit (0xC2FE30)!");
 
                     // 🔬 Fine-grained step tracers for LiveTheme pipeline
@@ -17793,7 +17999,7 @@ function initIl2Cpp(module) {
 
                 // Replace InventoryControl.SetCurrentGroup (0xF2B810) to dynamically select playable group
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2B810), new NativeCallback(function (index, subIndex, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2B810), keepCb(new NativeCallback(function (index, subIndex, methodInfo) {
                         log("[🃏 INVENTORY] SetCurrentGroup(index=" + index + ", subIndex=" + subIndex + ") called!");
                         try {
                             var meta = getGlobalMetadata();
@@ -17815,8 +18021,22 @@ function initIl2Cpp(module) {
                                                 var setTxtCur = new NativeFunction(baseAddr.add(0x21A5FC4), "void", ["pointer", "pointer", "pointer"]);
                                                 setTxtCur(gCountTxtCur, createIl2CppString((index + 1) + " / " + playables.length), NULL);
                                             }
-                                            var refGvCur = new NativeFunction(baseAddr.add(0xF25124), "void", ["pointer"]);
-                                            refGvCur(gvCur);
+                                            // Only trigger InvenGroupView.Refresh (0xF25124) if the scroller hasn't populated cells yet (fixes blank 0/23 on cold Inventory open!)
+                                            var needInitRef = true;
+                                            try {
+                                                var scChk = gvCur.add(0x40).readPointer();
+                                                if (scChk && !scChk.isNull()) {
+                                                    var actListChk = scChk.add(0x120).readPointer();
+                                                    if (actListChk && !actListChk.isNull() && actListChk.add(0x18).readS32() > 0) {
+                                                        needInitRef = false;
+                                                    }
+                                                }
+                                            } catch (eScChk) {}
+                                            if (needInitRef) {
+                                                var refGvCur = new NativeFunction(baseAddr.add(0xF25124), "void", ["pointer", "pointer"]);
+                                                refGvCur(gvCur, NULL);
+                                                log("[🔄 INVENTORY] Initialized InvenGroupView.Refresh(0xF25124) for cold Inventory open!");
+                                            }
                                         }
                                     }
                                 } catch (eRdis) {
@@ -17826,7 +18046,7 @@ function initIl2Cpp(module) {
                         } catch (eScgInner) {
                             log("[-] Error setting SelectedGroupCode: " + eScgInner.message);
                         }
-                    }, "void", ["int", "int", "pointer"]));
+                    }, "void", ["int", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.SetCurrentGroup (0xF2B810)!");
                 } catch (eScg) {
                     log("[-] Error replacing InventoryControl.SetCurrentGroup: " + eScg.message);
@@ -17855,9 +18075,9 @@ function initIl2Cpp(module) {
 
                 // Proxy InventoryControl.get_selectedGroupCode (0xF26C40)
                 try {
-                    Interceptor.replace(baseAddr.add(0xF26C40), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF26C40), keepCb(new NativeCallback(function (methodInfo) {
                         return currentSelectedGroupCode;
-                    }, "int", ["pointer"]));
+                    }, "int", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.get_selectedGroupCode (0xF26C40)!");
                 } catch (eSgc2) {
                     log("[-] Error replacing get_selectedGroupCode: " + eSgc2.message);
@@ -17957,12 +18177,12 @@ function initIl2Cpp(module) {
 
                 // Bypass InventoryControl.SetSubGroupCode (0xF271E8) & GetSubGroupCode (0xF272B8)
                 try {
-                    Interceptor.replace(baseAddr.add(0xF271E8), new NativeCallback(function (groupCode, subCode, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF271E8), keepCb(new NativeCallback(function (groupCode, subCode, methodInfo) {
                         log("[🛡️ INVENTORY] Safely bypassed SetSubGroupCode: " + groupCode + " -> " + subCode);
-                    }, "void", ["int", "int", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xF272B8), new NativeCallback(function (groupCode, methodInfo) {
+                    }, "void", ["int", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xF272B8), keepCb(new NativeCallback(function (groupCode, methodInfo) {
                         return 0;
-                    }, "int", ["int", "pointer"]));
+                    }, "int", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on SetSubGroupCode (0xF271E8) & GetSubGroupCode (0xF272B8)!");
                 } catch (eSsgc) {
                     log("[-] Error replacing SetSubGroupCode: " + eSsgc.message);
@@ -17970,7 +18190,7 @@ function initIl2Cpp(module) {
 
                 // InventoryControl.GetMajorGroupItem (0xF27090) & GetCurrentGroup (0xF2B51C)
                 try {
-                    Interceptor.replace(baseAddr.add(0xF27090), new NativeCallback(function (groupCode, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF27090), keepCb(new NativeCallback(function (groupCode, methodInfo) {
                         if (allInvenGroupItems[groupCode]) {
                             return allInvenGroupItems[groupCode];
                         }
@@ -17978,8 +18198,8 @@ function initIl2Cpp(module) {
                             return loonaGroupItemObj;
                         }
                         return NULL;
-                    }, "pointer", ["int", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xF2B51C), new NativeCallback(function (pIndex, pSubIndex, methodInfo) {
+                    }, "pointer", ["int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xF2B51C), keepCb(new NativeCallback(function (pIndex, pSubIndex, methodInfo) {
                         var meta = getGlobalMetadata();
                         var playables = (meta && meta.playableGroups) ? meta.playableGroups : PLAYABLE_GROUP_CODES;
                         var idx = playables.indexOf(currentSelectedGroupCode);
@@ -17987,7 +18207,7 @@ function initIl2Cpp(module) {
                         if (pIndex && !pIndex.isNull()) pIndex.writeInt(idx);
                         if (pSubIndex && !pSubIndex.isNull()) pSubIndex.writeInt(0);
                         return currentSelectedGroupCode;
-                    }, "int", ["pointer", "pointer", "pointer"]));
+                    }, "int", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on GetMajorGroupItem (0xF27090) & GetCurrentGroup (0xF2B51C)!");
                 } catch (eGmg) {
                     log("[-] Error replacing GetMajorGroupItem / GetCurrentGroup: " + eGmg.message);
@@ -18037,19 +18257,19 @@ function initIl2Cpp(module) {
 
                 // Hook InventoryControl.get_DisplayGroupList (0xF2770C) to never return null
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2770C), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2770C), keepCb(new NativeCallback(function (methodInfo) {
                         return ensureDisplayGroupList();
-                    }, "pointer", ["pointer"]));
+                    }, "pointer", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.get_DisplayGroupList (0xF2770C)!");
                 } catch (eGetDglHk) {
                     log("[-] Error replacing get_DisplayGroupList: " + eGetDglHk.message);
                 }
 
                 try {
-                    Interceptor.replace(baseAddr.add(0xF28CE8), new NativeCallback(function (isForceSortAlphabet, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF28CE8), keepCb(new NativeCallback(function (isForceSortAlphabet, methodInfo) {
                         log("[🃏 INVENTORY] Safe UpdateDisplayGroupList called (isForce=" + isForceSortAlphabet + ")");
                         ensureDisplayGroupList();
-                    }, "void", ["int", "pointer"]));
+                    }, "void", ["int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.UpdateDisplayGroupList (0xF28CE8)!");
                 } catch (eUdgl) {
                     log("[-] Error replacing InventoryControl.UpdateDisplayGroupList: " + eUdgl.message);
@@ -18253,9 +18473,14 @@ function initIl2Cpp(module) {
                 var isInventoryPopulated = false;
                 var offlineCardItemByObjectId = {};
                 function populateOfflineInventoryCards() {
-                    if (isInventoryPopulated) {
+                    var _chkProf = null;
+                    try { _chkProf = loadPlayerProfile(); } catch (eChkP) {}
+                    var _expectedValidCnt = (_chkProf && Array.isArray(_chkProf.inventoryCards))
+                        ? _chkProf.inventoryCards.filter(function(c) { return c && parseInt(c.cardID, 10) >= 1001; }).length
+                        : 0;
+                    if (isInventoryPopulated && Object.keys(allInvenGroupItems).length > 0 && loonaCardItems.length === _expectedValidCnt) {
                         try { new NativeFunction(baseAddr.add(0xF2744C), "void", ["bool", "pointer"])(1, NULL); } catch (eIo2) {}
-                        log("[🃏 INVENTORY] populateOfflineInventoryCards: already populated, ensured IsOpened=1!");
+                        log("[🃏 INVENTORY] populateOfflineInventoryCards: already populated (" + loonaCardItems.length + " cards, " + Object.keys(allInvenGroupItems).length + " groups), ensured IsOpened=1!");
                         return;
                     }
                     offlineCardItemByObjectId = {};
@@ -18287,10 +18512,11 @@ function initIl2Cpp(module) {
                         }
 
                         var profile = loadPlayerProfile();
-                        if (!profile || !profile.inventoryCards || profile.inventoryCards.length === 0) {
-                            log("[-] No inventoryCards found in player_profile.json");
+                        if (!profile) {
+                            log("[-] No player_profile.json found during populateOfflineInventoryCards");
                             return;
                         }
+                        if (!Array.isArray(profile.inventoryCards)) profile.inventoryCards = [];
 
                         var cardKlass = resolveMetadataSlot(0x31E62B8);
                         if (!cardKlass || cardKlass.isNull() || cardKlass.compare(ptr(0x100000000)) <= 0) {
@@ -18581,10 +18807,10 @@ function initIl2Cpp(module) {
 
                 // Intercept InventoryControl.OpenCard (0xF27DA8) so that native Open() calls our populator directly
                 try {
-                    Interceptor.replace(baseAddr.add(0xF27DA8), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF27DA8), keepCb(new NativeCallback(function (methodInfo) {
                         log("[🃏 INVENTORY] Native OpenCard intercepted! Running populateOfflineInventoryCards()...");
                         populateOfflineInventoryCards();
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.OpenCard (0xF27DA8)!");
                 } catch (eOcr) {
                     log("[-] Error replacing OpenCard: " + eOcr.message);
@@ -18592,14 +18818,14 @@ function initIl2Cpp(module) {
 
                 // Intercept InventoryControl.OpenGroup (0xF2827C) to keep DisplayGroupList populated across scenes
                 try {
-                    Interceptor.replace(baseAddr.add(0xF2827C), new NativeCallback(function (methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xF2827C), keepCb(new NativeCallback(function (methodInfo) {
                         if (Object.keys(allInvenGroupItems).length === 0) {
                             populateOfflineInventoryCards();
                         } else {
                             ensureDisplayGroupList();
                         }
                         log("[🃏 INVENTORY] Native OpenGroup intercepted & DisplayGroupList ensured!");
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryControl.OpenGroup (0xF2827C)!");
                 } catch (eOgr) {
                     log("[-] Error replacing OpenGroup: " + eOgr.message);
@@ -18622,13 +18848,39 @@ function initIl2Cpp(module) {
                     log("[-] Error hooking LobbyView.OnRightMenu: " + eRm.message);
                 }
 
-                // --- Bypass HelpAssist / Tutorial popups (0xBA70C4) -> mov w0, #1; ret ---
+                // --- Persist HelpAssist first-time illustrated guides per screen in player_profile.json ---
                 try {
-                    Memory.protect(baseAddr.add(0xBA70C4), 8, "rwx");
-                    baseAddr.add(0xBA70C4).writeByteArray([0x20, 0x00, 0x80, 0x52, 0xc0, 0x03, 0x5f, 0xd6]);
-                    log("[+] Byte patch on HelpAssist.GetCompleted (0xBA70C4): mov w0, #1; ret");
+                    Interceptor.replace(baseAddr.add(0xBA70C4), keepCb(new NativeCallback(function (thisPtr, state, methodInfo) {
+                        try {
+                            var pH = loadPlayerProfile();
+                            if (!pH) return 0;
+                            if (!Array.isArray(pH.completedHelpStates)) {
+                                // Existing veteran accounts (tutorialStep === -1 & welcomeBonusClaimed) skip old guides unless cleared
+                                if (pH.tutorialStep === -1 && pH.welcomeBonusClaimed && (pH.inventoryCards && pH.inventoryCards.length > 10)) return 1;
+                                return 0;
+                            }
+                            return (pH.completedHelpStates.indexOf(state) !== -1) ? 1 : 0;
+                        } catch (eHg) { return 1; }
+                    }, "bool", ["pointer", "int", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xBA746C), keepCb(new NativeCallback(function (thisPtr, state, val, methodInfo) {
+                        try {
+                            var pH = loadPlayerProfile();
+                            if (!pH) return;
+                            if (!Array.isArray(pH.completedHelpStates)) pH.completedHelpStates = [];
+                            var idx = pH.completedHelpStates.indexOf(state);
+                            if (val && idx === -1) {
+                                pH.completedHelpStates.push(state);
+                                savePlayerProfile(pH);
+                                log("[❓ HELP] Marked HelpAssist state=" + state + " completed in player_profile.json!");
+                            } else if (!val && idx !== -1) {
+                                pH.completedHelpStates.splice(idx, 1);
+                                savePlayerProfile(pH);
+                            }
+                        } catch (eHs) {}
+                    }, "void", ["pointer", "int", "bool", "pointer"])));
+                    log("[+] Hooked HelpAssist.GetCompleted (0xBA70C4) & SetCompleted (0xBA746C) with profile persistence!");
                 } catch (eHgc) {
-                    log("[-] Error patching HelpAssist.GetCompleted: " + eHgc.message);
+                    log("[-] Error hooking HelpAssist persistence: " + eHgc.message);
                 }
 
                 // --- Hook LanguageControl.GetString & GetStringWantlang with offline fallbacks ---
@@ -19896,10 +20148,10 @@ function initIl2Cpp(module) {
 
                 // Hook InventoryScene.OnAllUnequip (0x105C158)
                 try {
-                    Interceptor.replace(baseAddr.add(0x105C158), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105C158), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[🗃️ ALL_UNEQUIP] InventoryScene.OnAllUnequip clicked! Executing offline All Unequip...");
                         handleAllUnequipOffline();
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Replaced InventoryScene.OnAllUnequip (0x105C158) successfully!");
                 } catch (eOau) {
                     log("[-] Error replacing InventoryScene.OnAllUnequip: " + eOau.message);
@@ -19946,7 +20198,7 @@ function initIl2Cpp(module) {
                 // Defensive guard against IndexOutOfRangeException / NullReferenceException
                 try {
                     var origIsAllEquip = new NativeFunction(baseAddr.add(0xBF6218), 'int', ['pointer']);
-                    Interceptor.replace(baseAddr.add(0xBF6218), new NativeCallback(function (thisPtr) {
+                    Interceptor.replace(baseAddr.add(0xBF6218), keepCb(new NativeCallback(function (thisPtr) {
                         try {
                             if (!thisPtr || thisPtr.isNull()) return 0;
                             var themeCards = thisPtr.add(0x10).readPointer();
@@ -19976,7 +20228,7 @@ function initIl2Cpp(module) {
                             log("[-] Error in isAllEquip guard: " + eIae.message);
                             return 0;
                         }
-                    }, 'int', ['pointer']));
+                    }, 'int', ['pointer'])));
                     log("[+] Hooked SelectThemeAssist.isAllEquip (0xBF6218) with defensive guard successfully!");
                 } catch (eIaeHook) {
                     log("[-] Error hooking SelectThemeAssist.isAllEquip: " + eIaeHook.message);
@@ -20095,7 +20347,7 @@ function initIl2Cpp(module) {
 
                 // SelectThemeAssist.GetCardListByGroup (0x104F6D0) safe offline implementation
                 try {
-                    Interceptor.replace(baseAddr.add(0x104F6D0), new NativeCallback(function (thisPtr, groupCode, themeCode, slotIndex, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x104F6D0), keepCb(new NativeCallback(function (thisPtr, groupCode, themeCode, slotIndex, methodInfo) {
                         try {
                             var gCode = groupCode;
                             var tCode = themeCode;
@@ -20150,7 +20402,7 @@ function initIl2Cpp(module) {
                             log("[-] Error in GetCardListByGroup: " + eGcl.message);
                             return createManagedList([], 'card');
                         }
-                    }, "pointer", ["pointer", "int", "int", "int", "pointer"]));
+                    }, "pointer", ["pointer", "int", "int", "int", "pointer"])));
                     log("[+] Replaced SelectThemeAssist.GetCardListByGroup (0x104F6D0) successfully!");
                 } catch (eGclHook) {
                     log("[-] Error replacing SelectThemeAssist.GetCardListByGroup: " + eGclHook.message);
@@ -20191,7 +20443,7 @@ function initIl2Cpp(module) {
                 }
 
                 try {
-                    Interceptor.replace(baseAddr.add(0x105AFC8), new NativeCallback(function (sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105AFC8), keepCb(new NativeCallback(function (sceneThis, methodInfo) {
                         log("[🗃️ EQUIP] InventoryScene.OnEquip entered! scene=" + sceneThis);
                         try {
                             var selectedCardItem = sceneThis.add(0x88).readPointer();
@@ -20219,7 +20471,7 @@ function initIl2Cpp(module) {
                         } catch (eEq) {
                             log("[-] Error in InventoryScene.OnEquip: " + eEq.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Replaced InventoryScene.OnEquip (0x105AFC8) successfully!");
                 } catch (eOeq) {
                     log("[-] Error replacing InventoryScene.OnEquip: " + eOeq.message);
@@ -20380,7 +20632,7 @@ function initIl2Cpp(module) {
 
                 // InventoryScene.ClearMaterialCardItem (0x1054118) -> Safe null-guard replacement
                 try {
-                    Interceptor.replace(baseAddr.add(0x1054118), new NativeCallback(function(sceneThis) {
+                    Interceptor.replace(baseAddr.add(0x1054118), keepCb(new NativeCallback(function(sceneThis) {
                         try {
                             if (!sceneThis || sceneThis.isNull()) return;
                             ensureInventoryLists(sceneThis);
@@ -20400,7 +20652,7 @@ function initIl2Cpp(module) {
                         } catch (eCmEx) {
                             log("[-] Error in ClearMaterialCardItem: " + eCmEx.message);
                         }
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.ClearMaterialCardItem (0x1054118)!");
                 } catch (eCm) {
                     log("[-] Error hooking InventoryScene.ClearMaterialCardItem: " + eCm.message);
@@ -20408,10 +20660,10 @@ function initIl2Cpp(module) {
 
                 // InventoryScene.OnIntensify (0x105A97C) -> Safe offline entry into intensify mode
                 try {
-                    Interceptor.replace(baseAddr.add(0x105A97C), new NativeCallback(function(sceneThis) {
+                    Interceptor.replace(baseAddr.add(0x105A97C), keepCb(new NativeCallback(function(sceneThis) {
                         log("[⚡ ON_INTENSIFY] Native OnIntensify intercepted cleanly!");
                         triggerSafeOnIntensify(sceneThis);
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnIntensify (0x105A97C)!");
                 } catch (eOi) {
                     log("[-] Error hooking InventoryScene.OnIntensify: " + eOi.message);
@@ -20419,10 +20671,10 @@ function initIl2Cpp(module) {
 
                 // InventoryScene.OnRecommend (0x105B4F4) -> Smart Recommend material selection
                 try {
-                    Interceptor.replace(baseAddr.add(0x105B4F4), new NativeCallback(function(sceneThis) {
+                    Interceptor.replace(baseAddr.add(0x105B4F4), keepCb(new NativeCallback(function(sceneThis) {
                         log("[⚡ RECOMMEND UI BUTTON] Native OnRecommend clicked! Triggering executeRecommend...");
                         executeRecommend(sceneThis);
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnRecommend (0x105B4F4)!");
                 } catch (eRecUi) {
                     log("[-] Error hooking InventoryScene.OnRecommend: " + eRecUi.message);
@@ -20473,9 +20725,9 @@ function initIl2Cpp(module) {
                     }
                 }
                 try {
-                    Interceptor.replace(baseAddr.add(0x10608B4), new NativeCallback(function(sceneViewPtr) {
+                    Interceptor.replace(baseAddr.add(0x10608B4), keepCb(new NativeCallback(function(sceneViewPtr) {
                         safeHideAll(sceneViewPtr);
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventorySceneView.HideAll (0x10608B4)!");
                 } catch (eHa) {
                     log("[-] Error replacing InventorySceneView.HideAll: " + eHa.message);
@@ -20532,9 +20784,9 @@ function initIl2Cpp(module) {
                     log("[⚡ ShowIntensifyLayout] Completed layout setup and set currentState = 5 (INTENSIFY)!");
                 }
                 try {
-                    Interceptor.replace(baseAddr.add(0x1057B6C), new NativeCallback(function(sceneViewPtr) {
+                    Interceptor.replace(baseAddr.add(0x1057B6C), keepCb(new NativeCallback(function(sceneViewPtr) {
                         safeShowIntensifyLayout(sceneViewPtr);
-                    }, "void", ["pointer"]));
+                    }, "void", ["pointer"])));
                     log("[+] Interceptor.replace installed on InventorySceneView.ShowIntensifyLayout (0x1057B6C)!");
                 } catch (eSil) {
                     log("[-] Error replacing ShowIntensifyLayout: " + eSil.message);
@@ -20601,10 +20853,10 @@ function initIl2Cpp(module) {
 
                 // InventoryScene.SetStateIntensify (0x1056BCC) -> Delegate directly to shared triggerSafeOnIntensify (fixes artist/prism/level sync)
                 try {
-                    Interceptor.replace(baseAddr.add(0x1056BCC), new NativeCallback(function(sceneThis, isReload, isUpdate, method) {
+                    Interceptor.replace(baseAddr.add(0x1056BCC), keepCb(new NativeCallback(function(sceneThis, isReload, isUpdate, method) {
                         log("[⚡ SetStateIntensify REPLACE] isReload=" + isReload + ", isUpdate=" + isUpdate + ", scene=" + sceneThis);
                         triggerSafeOnIntensify(sceneThis);
-                    }, "void", ["pointer", "int", "int", "pointer"]));
+                    }, "void", ["pointer", "int", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.SetStateIntensify (0x1056BCC)!");
                 } catch (eSsi) {
                     log("[-] Error replacing InventoryScene.SetStateIntensify: " + eSsi.message);
@@ -20612,7 +20864,7 @@ function initIl2Cpp(module) {
 
                 // InventoryScene.OnEquipCardIntensify (0x105AB68) -> Safe swap & entry into intensify mode from STATE.Equip
                 try {
-                    Interceptor.replace(baseAddr.add(0x105AB68), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105AB68), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         log("[⚡ ON_EQUIP_CARD_INTENSIFY] Intercepted on scene=" + sceneThis);
                         try {
                             if (!sceneThis || sceneThis.isNull()) return;
@@ -20633,7 +20885,7 @@ function initIl2Cpp(module) {
                         } catch (eEci) {
                             log("[-] Error in OnEquipCardIntensify: " + eEci.message);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnEquipCardIntensify (0x105AB68)!");
                 } catch (eEciHook) {
                     log("[-] Error hooking InventoryScene.OnEquipCardIntensify: " + eEciHook.message);
@@ -21501,9 +21753,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 // Hook Pedestal Click: InventoryScene.OnMaterial (0x105B2B8) -> Unregister clicked pedestal material card
                 try {
-                    Interceptor.replace(baseAddr.add(0x105B2B8), new NativeCallback(function(sceneThis, go, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x105B2B8), keepCb(new NativeCallback(function(sceneThis, go, methodInfo) {
                         handleUnregisterPedestalSlot(sceneThis, go);
-                    }, "void", ["pointer", "pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on InventoryScene.OnMaterial (0x105B2B8)!");
                 } catch (eHom) {
                     log("[-] Error replacing InventoryScene.OnMaterial: " + eHom.message);
@@ -22092,6 +22344,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (pendingPopupConfirmFn && pendingConfirmPopupPtr && !pendingConfirmPopupPtr.isNull() && args[0].equals(pendingConfirmPopupPtr)) {
                                 this._confirmCb = pendingPopupConfirmFn;
                                 pendingPopupConfirmFn = null;
+                                pendingPopupCancelFn = null;
                                 pendingConfirmPopupPtr = NULL;
                             }
                         },
@@ -22110,9 +22363,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     var isOk = (!resPtr.isNull() && resPtr.add(0x10).readU8() === 1);
                                     if (isOk && pendingPopupConfirmFn) {
                                         this._closeConfirmCb = pendingPopupConfirmFn;
+                                    } else if (!isOk && pendingPopupCancelFn) {
+                                        this._closeConfirmCb = pendingPopupCancelFn;
                                     }
                                 } catch (eResChk) {}
                                 pendingPopupConfirmFn = null;
+                                pendingPopupCancelFn = null;
                                 pendingConfirmPopupPtr = NULL;
                             }
                         },
@@ -22124,18 +22380,18 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     });
 
                     // InventoryScene.OnLock (0x10598CC) & InventoryScene.OnEquipCardLock (0x1059A80) & InvenCardSelectView.OnValueChangedLock (0xF22FB8)
-                    Interceptor.replace(baseAddr.add(0x10598CC), new NativeCallback(function(sceneThis, isLock, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x10598CC), keepCb(new NativeCallback(function(sceneThis, isLock, methodInfo) {
                         log("[🔒 NATIVE OnLock] Intercepted on scene=" + sceneThis);
                         executeOfflineLock(sceneThis, null);
-                    }, "void", ["pointer", "bool", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0x1059A80), new NativeCallback(function(sceneThis, isLock, methodInfo) {
+                    }, "void", ["pointer", "bool", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0x1059A80), keepCb(new NativeCallback(function(sceneThis, isLock, methodInfo) {
                         log("[🔒 NATIVE OnEquipCardLock] Intercepted on scene=" + sceneThis);
                         executeOfflineLock(sceneThis, null);
-                    }, "void", ["pointer", "bool", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xF22FB8), new NativeCallback(function(viewThis, isLock, methodInfo) {
+                    }, "void", ["pointer", "bool", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xF22FB8), keepCb(new NativeCallback(function(viewThis, isLock, methodInfo) {
                         log("[🔒 UI OnValueChangedLock] Intercepted on view=" + viewThis);
                         executeOfflineLock(activeInventorySceneInstance, null);
-                    }, "void", ["pointer", "bool", "pointer"]));
+                    }, "void", ["pointer", "bool", "pointer"])));
 
                     // InventoryScene.OnLeaderCard (0x1059F08) & InventoryScene.OnEquipLeaderCard (0x105A428) & InvenCardSelectView.OnValueChangeLeader (0xF23114) & InvenCardEquipView.OnValueChangeLeader (0xF21F80)
                     Interceptor.replace(baseAddr.add(0x1059F08), keepCb(new NativeCallback(function(sceneThis, isLeader, methodInfo) {
@@ -22179,14 +22435,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             function() { executeOfflineSell(sc); }
                         );
                     };
-                    Interceptor.replace(baseAddr.add(0x10590D8), new NativeCallback(function(sceneThis, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0x10590D8), keepCb(new NativeCallback(function(sceneThis, methodInfo) {
                         log("[💰 NATIVE OnSellCard] Opening sell confirmation on scene=" + sceneThis);
                         requestOfflineSellConfirm(sceneThis);
-                    }, "void", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xF22F58), new NativeCallback(function(viewThis, methodInfo) {
+                    }, "void", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xF22F58), keepCb(new NativeCallback(function(viewThis, methodInfo) {
                         log("[💰 UI OnSell] Opening sell confirmation on view=" + viewThis);
                         requestOfflineSellConfirm(activeInventorySceneInstance);
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // Restore native CardSellBundlePopup: replace OnSellCardBundle (0x10593D4) to avoid early exit when LocalePopupControl.Find(57) is null,
                     // build authentic CardSellBundlePopup.Params + Action<Popup, Popup.Result> pointing to <OnSellCardBundle>b__75_0, and handle InventoryControl.SellBundle (0xF2D7F0)
@@ -22665,22 +22921,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                     // Gameplay & Stage Network Bypasses for GameControl (delegated to full offline Song Gameplay Engine)
                     // GameControl.StageStart (0xD42B80)
-                    Interceptor.replace(baseAddr.add(0xD42B80), new NativeCallback(function(callbackPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xD42B80), keepCb(new NativeCallback(function(callbackPtr, methodInfo) {
                         if (typeof handleOfflineStageStart === "function") {
                             handleOfflineStageStart(callbackPtr);
                         } else if (callbackPtr && !callbackPtr.isNull()) {
                             new NativeFunction(baseAddr.add(0x18DDF3C), "void", ["pointer", "int", "pointer"])(callbackPtr, 1000, NULL);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // GameControl.StageComplete (0xD4379C)
-                    Interceptor.replace(baseAddr.add(0xD4379C), new NativeCallback(function(callbackPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xD4379C), keepCb(new NativeCallback(function(callbackPtr, methodInfo) {
                         if (typeof handleOfflineStageComplete === "function") {
                             handleOfflineStageComplete(callbackPtr);
                         } else if (callbackPtr && !callbackPtr.isNull()) {
                             new NativeFunction(baseAddr.add(0xCA10C8), "void", ["pointer", "int", "pointer", "int", "pointer"])(callbackPtr, 1000, NULL, 0, NULL);
                         }
-                    }, "void", ["pointer", "pointer"]));
+                    }, "void", ["pointer", "pointer"])));
 
                     // ScoreData..ctor (0xD59534)
                     try {
@@ -26714,13 +26970,33 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         } catch (eTha) {}
                     }, "void", ["pointer", "pointer"])));
 
+                    var origHelpAssistOpen = new NativeFunction(baseAddr.add(0xBA6DA4), "void", ["int", "pointer", "pointer"]);
                     Interceptor.replace(baseAddr.add(0xBA6DA4), keepCb(new NativeCallback(function (state, cbPtr, methodInfo) {
-                        log("[❓ HELP ASSIST] HelpAssist.Open(" + state + ") bypassed cleanly offline!");
                         try {
-                            if (cbPtr && !cbPtr.isNull()) {
-                                new NativeFunction(baseAddr.add(0xCA8E34), "void", ["pointer", "pointer"])(cbPtr, NULL);
+                            if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                globalThis._ensureOfflineEtapa3TablesOpened();
                             }
-                        } catch (eHa) {}
+                            var pHo = loadPlayerProfile();
+                            var alreadyDone = false;
+                            if (pHo && Array.isArray(pHo.completedHelpStates) && pHo.completedHelpStates.indexOf(state) !== -1) {
+                                alreadyDone = true;
+                            }
+                            if (alreadyDone) {
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    new NativeFunction(baseAddr.add(0xCA8E34), "void", ["pointer", "pointer"])(cbPtr, NULL);
+                                }
+                                return;
+                            }
+                            log("[❓ HELP ASSIST] Opening native first-time illustrated guide for state=" + state + "!");
+                            origHelpAssistOpen(state, cbPtr, methodInfo);
+                        } catch (eHa) {
+                            log("[-] [HELP ASSIST] Fallback complete for state=" + state + ": " + eHa.message);
+                            try {
+                                if (cbPtr && !cbPtr.isNull()) {
+                                    new NativeFunction(baseAddr.add(0xCA8E34), "void", ["pointer", "pointer"])(cbPtr, NULL);
+                                }
+                            } catch (eHa2) {}
+                        }
                     }, "void", ["int", "pointer", "pointer"])));
 
                     // 3. MusicRankingControl.LoadRankData (0xB071A4) -> return offline CreateEmptyRankData cleanly without CDN hang
@@ -28362,6 +28638,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             return NULL;
                         }
                     }
+                    globalThis.__createOfflineSuccessNetworkHandler = createOfflineSuccessNetworkHandler;
 
                     function ensureLobbyOfflineState(profile) {
                         if (!profile) return null;
@@ -29254,7 +29531,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var lo = ensureLobbyOfflineState(p);
                             if (!lo || !lo.playtime) return;
                             var prevClaimable = hasClaimablePlaytimeStep(p);
-                            lo.playtime.cumulativeSec = Math.min(86400, (parseInt(lo.playtime.cumulativeSec, 10) || 0) + dtSec);
+                            var nativePtSec = 0;
+                            if (offlineAttendanceTablesLoaded) {
+                                try { nativePtSec = new NativeFunction(baseAddr.add(0x113F070), "int", ["pointer"])(NULL) || 0; } catch (eGcs) {}
+                            }
+                            lo.playtime.cumulativeSec = Math.min(86400, Math.max((parseInt(lo.playtime.cumulativeSec, 10) || 0) + dtSec, nativePtSec));
                             if (offlineAttendanceTablesLoaded) {
                                 try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
                             }
@@ -29696,7 +29977,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                                 var lo = ensureLobbyOfflineState(p);
                                 var reqMin = offlinePtaRow ? (parseInt(offlinePtaRow["runningTime" + (stepIdx + 1)], 10) || 5) : [5, 10, 20, 30, 40, 60][stepIdx];
-                                if (lo.playtime.claimedSteps[stepIdx] || (lo.playtime.cumulativeSec || 0) < reqMin * 60) {
+                                var nativeClaimSec = 0;
+                                try { nativeClaimSec = new NativeFunction(baseAddr.add(0x113F070), "int", ["pointer"])(NULL) || 0; } catch (eNcs) {}
+                                var effectiveSec = Math.max(parseInt(lo.playtime.cumulativeSec, 10) || 0, nativeClaimSec);
+                                lo.playtime.cumulativeSec = Math.min(86400, effectiveSec);
+                                if (lo.playtime.claimedSteps[stepIdx] || effectiveSec < reqMin * 60) {
                                     safeInvokeActionIntList(cbPtr, -6001, NULL);
                                     return;
                                 }
@@ -29716,7 +30001,21 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "void", ["pointer", "int16", "int16", "pointer", "pointer"]))); // AttendanceSystemControl.PlaytimeAttendance_Step1
 
-                        // 4e. Event Attendance (📅, KST UTC+9)
+                        // 4e. Event Attendance / New User 7-Day Attendance (📅, KST UTC+9)
+                        globalThis._openNewUserAttendanceOnce = function () {
+                            try {
+                                var pNu = loadPlayerProfile();
+                                if (!pNu) return;
+                                var loNu = ensureLobbyOfflineState(pNu);
+                                if (loNu && loNu.eventAttendance && loNu.eventAttendance.claimedDays.length === 0) {
+                                    ensureOfflineAttendanceTablesOpened();
+                                    log("[📆 NEW USER ATT] Opening New User 7-Day Attendance for brand-new account!");
+                                    new NativeFunction(baseAddr.add(0xE20ECC), "void", ["int", "bool", "pointer", "pointer"])(1, 1, NULL, NULL);
+                                }
+                            } catch (eNuAtt) {
+                                log("[-] [NEW USER ATT] warn: " + eNuAtt.message);
+                            }
+                        };
                         Interceptor.replace(baseAddr.add(0xB441C8), keepCb(new NativeCallback(function (viewThis, go, methodInfo) {
                             log("[📆 EVENT ATT] LobbyMyLobbyView.OnEventAttendance -> opening native EventAttendanceAssist!");
                             try { new NativeFunction(baseAddr.add(0xD0A3B4), "void", ["pointer", "pointer"])(createIl2CppString("btn_touch"), NULL); } catch (eSfxE) {}
@@ -30956,6 +31255,38 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 return NULL;
                             }
                         }, "pointer", ["pointer", "pointer"])));
+
+                        // 2d-pre. Suppress spurious expired-event OpenLocalePopup (code 101 = "The event period has already ended.", 6058 = -13002)
+                        try {
+                            var origOpenLocalePopup2 = new NativeFunction(baseAddr.add(0xAAA33C), "pointer", ["int", "pointer", "pointer"]);
+                            Interceptor.replace(baseAddr.add(0xAAA33C), keepCb(new NativeCallback(function (popupCode, cbPtr, methodInfo) {
+                                if (popupCode === 101 || popupCode === 6058) {
+                                    log("[🛡️ EVENT POPUP] Suppressed spurious expired-event OpenLocalePopup(code=" + popupCode + ")!");
+                                    try {
+                                        if (cbPtr && !cbPtr.isNull()) {
+                                            safeInvokeDelegate1(cbPtr, "bool", 1);
+                                        }
+                                    } catch (eOlpCb) {}
+                                    return NULL;
+                                }
+                                return origOpenLocalePopup2(popupCode, cbPtr, methodInfo);
+                            }, "pointer", ["int", "pointer", "pointer"])));
+                            var origOpenLocalePopup3 = new NativeFunction(baseAddr.add(0xAC0DB8), "pointer", ["int", "pointer", "pointer", "pointer"]);
+                            Interceptor.replace(baseAddr.add(0xAC0DB8), keepCb(new NativeCallback(function (popupCode, msgPtr, cbPtr, methodInfo) {
+                                if (popupCode === 101 || popupCode === 6058) {
+                                    log("[🛡️ EVENT POPUP] Suppressed spurious expired-event OpenLocalePopup3(code=" + popupCode + ")!");
+                                    try {
+                                        if (cbPtr && !cbPtr.isNull()) {
+                                            safeInvokeDelegate1(cbPtr, "bool", 1);
+                                        }
+                                    } catch (eOlpCb3) {}
+                                    return NULL;
+                                }
+                                return origOpenLocalePopup3(popupCode, msgPtr, cbPtr, methodInfo);
+                            }, "pointer", ["int", "pointer", "pointer", "pointer"])));
+                        } catch (eOlpHook) {
+                            log("[-] [EVENT POPUP] OpenLocalePopup hook warn: " + eOlpHook.message);
+                        }
 
                         // 2d. Command.Mission.getMissionReward (0xCC8B10) — handles Daily, Weekly & Event Mission claims!
                         Interceptor.replace(baseAddr.add(0xCC8B10), keepCb(new NativeCallback(function (cbPtr, progressId, methodInfo) {
@@ -32599,6 +32930,37 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             }
                         }, "void", ["pointer", "int32", "pointer"])));
 
+                        // Ensure MusicControl / GroupControl / WeeklyLeague are hydrated BEFORE SelectMusicScene.OnOpen runs (fixes cold new-user KST/empty screen)
+                        try {
+                            Interceptor.attach(baseAddr.add(0x103BF30), {
+                                onEnter: function (args) {
+                                    try {
+                                        if (typeof globalThis._ensureOfflineEtapa3TablesOpened === "function") {
+                                            globalThis._ensureOfflineEtapa3TablesOpened();
+                                        }
+                                        var mCntPre = new NativeFunction(baseAddr.add(0xAFBA60), "int32", ["pointer"])(NULL);
+                                        if (mCntPre <= 0) {
+                                            log("[🛡️ SELECT_MUSIC] Cold new-user entry detected (MusicCount=0) -> forcing MusicControl.Open()!");
+                                            try { new NativeFunction(baseAddr.add(0xAFBAEC), "void", ["pointer"])(NULL); } catch (eMo) {}
+                                        }
+                                    } catch (eSmPre) {
+                                        log("[-] [SELECT_MUSIC] OnOpen pre-hydrate warn: " + eSmPre.message);
+                                    }
+                                }
+                            });
+                            var origShowToastMsg = new NativeFunction(baseAddr.add(0x1040888), "void", ["pointer", "int32", "pointer"]);
+                            Interceptor.replace(baseAddr.add(0x1040888), keepCb(new NativeCallback(function (sceneThis, toastType, methodInfo) {
+                                // TOAST_MESSAGE_TYPE: INVALID_SELECT=0, NOT_AVAILABLE_DATA=1 (120805504 "Data cannot be loaded / 2AM KST"), INVALIED_FAVORITE_DATA=2
+                                if (toastType === 1 || toastType === 0) {
+                                    log("[🛡️ SELECT_MUSIC] Suppressed offline ShowToastMessage(type=" + toastType + ") [2AM KST / NOT_AVAILABLE_DATA]!");
+                                    return;
+                                }
+                                origShowToastMsg(sceneThis, toastType, methodInfo);
+                            }, "void", ["pointer", "int32", "pointer"])));
+                        } catch (eSmHyd) {
+                            log("[-] [SELECT_MUSIC] OnOpen/ShowToast hook warn: " + eSmHyd.message);
+                        }
+
                         Interceptor.attach(baseAddr.add(0x1038D84), {
                             onEnter: function (args) {
                                 this.opt = args[0].toInt32();
@@ -32860,7 +33222,31 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             onEnter: function (args) { log("[⏳ LOADING_SCENE] <SetStateLoadingAndNetwork>b__1 entered, result=" + args[1].toInt32()); }
                         });
                         Interceptor.attach(baseAddr.add(0xF7B6D0), {
-                            onEnter: function () { log("[⏳ LOADING_SCENE] IngameLoadingScene.Loading entered -> starting pipeline!"); }
+                            onEnter: function () {
+                                try {
+                                    var pm = new NativeFunction(baseAddr.add(0xD4126C), "int", ["pointer"])(NULL);
+                                    var selTut = new NativeFunction(baseAddr.add(0xD3EE50), "pointer", ["pointer"])(NULL);
+                                    var selMus = new NativeFunction(baseAddr.add(0xD3E4B8), "pointer", ["pointer"])(NULL);
+                                    log("[⏳ LOADING_SCENE] IngameLoadingScene.Loading entered -> playMode=" + pm + " selTut=" + selTut + " selMus=" + selMus);
+                                    if (pm === 3 && (selTut.isNull() || selMus.isNull())) {
+                                        var tutCode = 5001;
+                                        try {
+                                            var kv = new NativeFunction(baseAddr.add(0x10616D8), "pointer", ["pointer"])(NULL);
+                                            if (kv && !kv.isNull()) {
+                                                var kvc = kv.add(0x10).readS16();
+                                                if (kvc > 0) tutCode = kvc;
+                                            }
+                                        } catch (eKv2) {}
+                                        new NativeFunction(baseAddr.add(0xD3DB98), "void", ["int", "pointer"])(0, NULL);
+                                        new NativeFunction(baseAddr.add(0xD3EBD8), "void", ["int16", "pointer"])(tutCode, NULL);
+                                        new NativeFunction(baseAddr.add(0xD3EDB0), "void", ["int16", "pointer"])(tutCode, NULL);
+                                        var selTut2 = new NativeFunction(baseAddr.add(0xD3EE50), "pointer", ["pointer"])(NULL);
+                                        log("[🎓 TUTORIAL] Re-hydrated tutorial music inside Loading(): code=" + tutCode + " selTut=" + selTut2);
+                                    }
+                                } catch (eLdT) {
+                                    log("[⏳ LOADING_SCENE] IngameLoadingScene.Loading entered -> starting pipeline!");
+                                }
+                            }
                         });
                         Interceptor.attach(baseAddr.add(0xF7CBDC), {
                             onEnter: function () { log("[🚀 INGAME_TRANSITION] IngameLoadingScene.SetStateGoToIngame entered!"); }
@@ -33122,8 +33508,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             // New-user Revival Welcome Popup (+300,000 RP & +2,000 Diamonds) -> Native 5-Card Welcome Pack
                             try {
                                 var welProf = loadPlayerProfile();
-                                if (welProf && !welProf.welcomeBonusClaimed) {
-                                    log("[🎁 REVIVAL WELCOME] New user detected in Lobby -> scheduling Revival Welcome Popup before Welcome Card Pack!");
+                                if (welProf && !welProf.welcomeBonusClaimed && welProf.inGameTutorialDone && welProf.tutorialStep === 0) {
+                                    log("[🎓 TUTORIAL] New user in Lobby (inGameTutorialDone=true, tutorialStep=0) -> scheduling native Profile Picture + Free Wallpaper selection (ChangeGroupAssist/ChangeProfileNewAssist -> Revival Welcome -> Welcome Pack)!");
+                                    globalThis.__pendingOnboardingAfterProfile = true;
+                                    setTimeout(function () {
+                                        try {
+                                            pendingSceneCommand = "eval:try{ log('[🎓 ONBOARDING] Opening native Profile Picture + Free Wallpaper selector (ChangeGroupAssist.Open isCancellable=false)...'); new NativeFunction(baseAddr.add(0xC3B608), 'void', ['int', 'pointer', 'pointer'])(0, NULL, NULL); }catch(eCpn){ log('[-] ChangeGroupAssist.Open err: ' + eCpn.message + ' -> falling back to Revival Welcome'); globalThis.__pendingOnboardingAfterProfile = false; grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); }); }";
+                                        } catch (eWelQ1) {}
+                                    }, 1800);
+                                } else if (welProf && !welProf.welcomeBonusClaimed && welProf.tutorialStep === -1) {
+                                    log("[🎁 REVIVAL WELCOME] New user past profile/wallpaper step -> scheduling Revival Welcome Popup before Welcome Card Pack!");
                                     setTimeout(function () {
                                         try {
                                             pendingSceneCommand = "eval:grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); });";
@@ -35140,9 +35534,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 try {
                     var unityMod = Process.findModuleByName("libunity.so");
                     if (unityMod) {
-                        Interceptor.replace(unityMod.base.add(0x7EF054), new NativeCallback(function (a, b, c, d) {
+                        Interceptor.replace(unityMod.base.add(0x7EF054), keepCb(new NativeCallback(function (a, b, c, d) {
                             return 0; // CURLE_OK
-                        }, "int", ["pointer", "pointer", "pointer", "int"]));
+                        }, "int", ["pointer", "pointer", "pointer", "int"])));
                         log("[🔐 UNITYTLS] Installed universal SSL verify bypass in libunity.so (0x7EF054)");
 
                         // Neutralize 0xE4920 (bad container cleanup in 0x288374 epilogue) with RET (0xd65f03c0)
@@ -35253,7 +35647,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var findObjFn = new NativeFunction(unityMod.base.add(0xDB7E4), "pointer", ["pointer"]);
                             var orig_3746cc = new NativeFunction(unityMod.base.add(0x3746CC), "int", ["pointer", "int", "int"]);
 
-                            Interceptor.replace(unityMod.base.add(0x3746CC), new NativeCallback(function (typeInfo, instanceID, flags) {
+                            Interceptor.replace(unityMod.base.add(0x3746CC), keepCb(new NativeCallback(function (typeInfo, instanceID, flags) {
                                 if (instanceID === 0x41144) {
                                     log("[🛡️ LIBUNITY SHIELD] Defended against known crash object: instanceID=0x41144 (266564)");
                                     return instanceID;
@@ -35278,7 +35672,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     return instanceID;
                                 }
                                 return orig_3746cc(typeInfo, instanceID, flags);
-                            }, "int", ["pointer", "int", "int"]));
+                            }, "int", ["pointer", "int", "int"])));
                             log("[+] Libunity Crash Shield successfully installed at 0x3746CC!");
                         } catch (eShield) {
                             log("[-] Error installing Libunity Crash Shield: " + eShield.message);
@@ -35845,9 +36239,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
             if (mName === "onTimeout" || mName === "onError") {
                 try {
-                    Interceptor.replace(fnPtr, new NativeCallback(function () {
+                    Interceptor.replace(fnPtr, keepCb(new NativeCallback(function () {
                         log("[🛡️ SUPPRESSED] NetworkHandler." + mName + " blocked!");
-                    }, "void", []));
+                    }, "void", [])));
                     log("[+] Hooked NetworkHandler." + mName + " -> Suppressed");
                 } catch (e) {}
             }
@@ -35866,36 +36260,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
             if (mName === "Except" || mName === "Open") {
                 try {
-                    Interceptor.replace(fnPtr, new NativeCallback(function () {
+                    Interceptor.replace(fnPtr, keepCb(new NativeCallback(function () {
                         log("[🛡️ SUPPRESSED] ApiExceptControl." + mName + " error dialog blocked!");
-                    }, "void", []));
+                    }, "void", [])));
                     log("[+] Hooked ApiExceptControl." + mName + " -> Suppressed");
                 } catch (e) {}
             }
         }
     }
 
-    var tutClass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control.contents", "TutorialControl");
-    if (!tutClass || tutClass.isNull()) tutClass = getClass("Assembly-CSharp", "", "TutorialControl");
-    if (tutClass && !tutClass.isNull()) {
-        var iter = Memory.alloc(Process.pointerSize);
-        iter.writePointer(NULL);
-        var method;
-        while (!(method = il2cpp_class_get_methods(tutClass, iter)).isNull()) {
-            var mName = il2cpp_method_get_name(method).readCString();
-            var fnPtr = method.readPointer();
-            if (fnPtr.isNull()) continue;
-
-            if (mName === "get_IsCompleted" || mName === "get_InGameTutorialDone") {
-                Interceptor.attach(fnPtr, {
-                    onLeave: function (retval) {
-                        try { retval.replace(0); } catch (e) {}
-                    }
-                });
-                log("[+] Hooked TutorialControl." + mName + " -> false (0) [SHOW TUTORIAL DIALOG]");
-            }
-        }
-    }
+    // TutorialControl getters/setters are managed cleanly by the profile-driven engine above (lines 5645-5790).
 
     var platformCmdClass = getClass("Assembly-CSharp", "com.dalcomsoft.project.client.command", "Platform");
     if (platformCmdClass && !platformCmdClass.isNull()) {
@@ -35923,7 +36297,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
     if (baseAddr) {
         try {
             var getRegionCallbackHandlerPtr = baseAddr.add(0xEF87D0);
-            Interceptor.replace(getRegionCallbackHandlerPtr, new NativeCallback(function (thiz, handle) {
+            Interceptor.replace(getRegionCallbackHandlerPtr, keepCb(new NativeCallback(function (thiz, handle) {
                 log("[🌍 PLATFORM] Platform.<getRegion>b__0 intercepted -> safely invoking callback('KR', false)");
                 try {
                     var cb = thiz.add(0x10).readPointer();
@@ -35937,7 +36311,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 } catch (e) {
                     log("[-] Error in getRegion callback bypass: " + e.message);
                 }
-            }, "void", ["pointer", "pointer"]));
+            }, "void", ["pointer", "pointer"])));
             log("[+] Hooked Platform.<getRegion>b__0 at: " + getRegionCallbackHandlerPtr);
         } catch (e) {
             log("[-] Error hooking getRegionCallbackHandler: " + e.message);
@@ -36343,33 +36717,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 }
             });
 
-            // Bypass y auto-completado de TutorialStepComplete
-            var tutStepCompletePtr = baseAddr.add(0x14E5370);
-            Interceptor.replace(tutStepCompletePtr, new NativeCallback(function (step, callbackPtr) {
-                log("[🎓 TUTORIAL] TutorialControl.TutorialStepComplete called for step: " + step);
-                try {
-                    if (!callbackPtr.isNull()) {
-                        var invokePtr = callbackPtr.add(Process.pointerSize * 2).readPointer();
-                        if (!invokePtr.isNull()) {
-                            var invokeFn = new NativeFunction(invokePtr, "void", ["pointer", "int", "pointer"]);
-                            invokeFn(callbackPtr, 0, NULL);
-                            log("[🌟 SUCCESS] Invoked TutorialStepComplete callback -> SUCCESS!");
-                        }
-                    }
-                } catch (e) {
-                    log("[-] Error in TutorialStepComplete bypass: " + e.message);
-                }
-            }, "void", ["int", "pointer"]));
+            // TutorialControl.TutorialStepComplete is handled natively via Command.User.tutorialStepComplete (0xD3B998) above.
 
             // Supresión total de popups de error de red en ViewControl
             var viewPopups = [0xAC4DEC, 0xAA9E58, 0xAC52C8, 0xAC5404, 0xAC5690, 0xAC57CC, 0xAC5A5C, 0xAC5CD4];
             viewPopups.forEach(function (off) {
                 try {
                     var p = baseAddr.add(off);
-                    Interceptor.replace(p, new NativeCallback(function () {
+                    Interceptor.replace(p, keepCb(new NativeCallback(function () {
                         log("[🛡️ SUPPRESSED] ViewControl network popup at " + off.toString(16) + " blocked!");
                         return NULL;
-                    }, "pointer", ["pointer"]));
+                    }, "pointer", ["pointer"])));
                 } catch (e) {}
             });
 
@@ -36378,15 +36736,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
             var apiExceptHandlerPtr = baseAddr.add(0x10EF934);
             var apiExceptCodePtr = baseAddr.add(0x10F0798);
 
-            Interceptor.replace(apiExceptOpenPtr, new NativeCallback(function () {
+            Interceptor.replace(apiExceptOpenPtr, keepCb(new NativeCallback(function () {
                 log("[🛡️ SUPPRESSED] ApiExceptControl.Open blocked!");
-            }, "void", []));
+            }, "void", [])));
 
-            Interceptor.replace(apiExceptHandlerPtr, new NativeCallback(function (h) {
+            Interceptor.replace(apiExceptHandlerPtr, keepCb(new NativeCallback(function (h) {
                 log("[🛡️ SUPPRESSED] ApiExceptControl.Except(handler) blocked!");
-            }, "void", ["pointer"]));
+            }, "void", ["pointer"])));
 
-            Interceptor.replace(apiExceptCodePtr, new NativeCallback(function (c, cb) {
+            Interceptor.replace(apiExceptCodePtr, keepCb(new NativeCallback(function (c, cb) {
                 log("[🛡️ SUPPRESSED] ApiExceptControl.Except(code, callback) blocked! Executing callback...");
                 try {
                     if (!cb.isNull()) {
@@ -36400,7 +36758,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 } catch (e) {
                     log("[-] Error in customCallback: " + e.message);
                 }
-            }, "void", ["int", "pointer"]));
+            }, "void", ["int", "pointer"])));
             // --- 13. ASSETCONTROL & ASSETDOWNLOADER BYPASS ---
             var assetControlReqTryDownloadPtr = baseAddr.add(0xAD792C);
             var assetControlResCompletePtr = baseAddr.add(0xAD7CC8);
@@ -36413,22 +36771,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 downloadDoneFn = new NativeFunction(downloadDonePtr, "void", []);
             } catch (e) {}
 
-            Interceptor.replace(assetControlReqTryDownloadPtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlReqTryDownloadPtr, keepCb(new NativeCallback(function () {
                 log("[📦 ASSET] get_IsRequireTryDownload -> false (bypass download popup)");
                 return 0;
-            }, "int", []));
+            }, "int", [])));
 
-            Interceptor.replace(assetControlResCompletePtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlResCompletePtr, keepCb(new NativeCallback(function () {
                 return 1;
-            }, "int", []));
+            }, "int", [])));
 
-            Interceptor.replace(assetControlDownloadedSizePtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlDownloadedSizePtr, keepCb(new NativeCallback(function () {
                 return ptr(0);
-            }, "pointer", []));
+            }, "pointer", [])));
 
-            Interceptor.replace(assetControlConfirmedDownloadPtr, new NativeCallback(function () {
+            Interceptor.replace(assetControlConfirmedDownloadPtr, keepCb(new NativeCallback(function () {
                 return 1;
-            }, "int", []));
+            }, "int", [])));
 
             Interceptor.attach(assetControlOpenPtr, {
                 onEnter: function (args) {
