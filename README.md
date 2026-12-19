@@ -117,7 +117,6 @@ Measured on `emulator-5554` before and after removing obsolete global file-open 
 │   ├── SEQ_FORMAT_AND_GENERATOR_GUIDE.md # Binary .seq beatmap spec & future custom chart generator blueprint
 │   └── walkthroughs/                 # Chronological milestone reports and screenshots (media/)
 ├── dump/                             # Il2CppDumper outputs (dump.cs, il2cpp.h, script.json, DummyDll/)
-├── server/                           # Legacy Python mock server (development/research reference)
 ├── tools/
 │   ├── crypto/decrypt_dalcom.py      # Dalcomsoft .bin encryption/decryption CLI
 │   ├── deploy/

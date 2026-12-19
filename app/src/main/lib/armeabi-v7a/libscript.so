@@ -3913,12 +3913,6 @@ function initIl2Cpp(module) {
                             if (newU.indexOf("music_background_image/ingame_bg_and.png") !== -1) {
                                 newU = "file:///storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/hcxjx/1001.i.bytes";
                             }
-                            if (newU.indexOf("/api") !== -1 || newU.indexOf("dalcomsoft.net") !== -1 || newU.indexOf("amazonaws.com") !== -1) {
-                                if (newU.indexOf(":8000") === -1) {
-                                    newU = newU.replace(/http:\/\/[^\/]*dalcomsoft\.net/g, "http://10.0.2.2:8000");
-                                    newU = newU.replace(/http:\/\/[^\/]*amazonaws\.com/g, "http://10.0.2.2:8000");
-                                }
-                            }
                             if (newU !== u) {
                                 args[index] = createIl2CppString(newU);
                                 log("[🌐 URL REWRITE] " + u + " -> " + newU);
@@ -27429,7 +27423,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 grade = (Math.random() < 0.30) ? 4 : 3;
                             }
                             if (grade >= 3) hasHigh = true;
-                            var isPrism = Math.random() < (isLimited ? 0.50 : 0.20);
+                            var isPrism = Math.random() < 0.50;
                             var cardID = resolveCardIdForPrism(pool[Math.floor(Math.random() * pool.length)], isPrism);
                             var stats = getCardBaseStats(grade, 1, isPrism);
                             cards.push({
@@ -28257,15 +28251,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                                 var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
                                 var jArr = jParse(createIl2CppString(JSON.stringify(generated)), NULL);
-                                var pList = createShopProvideList([{
+                                var pList = (jArr && !jArr.isNull()) ? createShopProvideList([{
                                     tag: "recommend",
                                     item: 1, // CARD_PACK_PREMIUM -> launches native CardGetPopup reveal!
                                     quantity: generated.length,
                                     contextPtr: jArr,
                                     providableItemCode: 1
-                                }]);
+                                }]) : NULL;
                                 log("[🎁 SHOP BUY REC] code=" + code + " -" + price + " Dia -> +" + generated.length + " cards (inv=" + profile.inventoryCards.length + "/" + maxSlots + ", newDia=" + profile.diamond + ")");
-                                safeInvokeActionIntList(cbPtr, 1000, pList);
+                                if (cbPtr && !cbPtr.isNull() && pList && !pList.isNull()) {
+                                    safeInvokeActionIntList(cbPtr, 1000, pList);
+                                }
                             } catch (eBuyRec) {
                                 log("[-] [SHOP BUY REC] Error: " + eBuyRec.message);
                                 safeInvokeActionIntList(cbPtr, -6001, NULL);
@@ -35433,45 +35429,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
             log("[-] Error hooking Application: " + e.message);
         }
 
-    // --- UNIVERSAL URL REDIRECT HELPER ---
-    function hookStringMethods(targetClass, className) {
-        if (!targetClass || targetClass.isNull()) return;
-        var iter = Memory.alloc(Process.pointerSize);
-        iter.writePointer(NULL);
-        var method;
-        while (!(method = il2cpp_class_get_methods(targetClass, iter)).isNull()) {
-            var mName = il2cpp_method_get_name(method).readCString();
-            var fnPtr = method.readPointer();
-            if (fnPtr.isNull()) continue;
-
-            (function (name, ptr) {
-                Interceptor.attach(ptr, {
-                    onEnter: function (args) {
-                        for (var i = 0; i < 4; i++) {
-                            try {
-                                var str = readIl2CppString(args[i]);
-                                if (str && (str.startsWith("http://") || str.startsWith("https://"))) {
-                                    var newUrl = str.replace(/^https?:\/\/[^\/]+/, "http://10.0.2.2:8000");
-                                    args[i] = createIl2CppString(newUrl);
-                                    log("[🌐 URL REDIRECT] " + className + "." + name + " (arg " + i + "): " + str + " -> " + newUrl);
-                                }
-                            } catch (e) {}
-                        }
-                    }
-                });
-            })(mName, fnPtr);
-        }
-    }
-
-    // --- 2. UNITYWEBREQUEST URL REDIRECT ---
-    var uwrClass = getClass("UnityEngine.UnityWebRequestModule", "UnityEngine.Networking", "UnityWebRequest");
-    if (!uwrClass || uwrClass.isNull()) {
-        uwrClass = getClass("UnityEngine", "UnityEngine.Networking", "UnityWebRequest");
-    }
-    log("[+] UnityWebRequest Class: " + uwrClass);
-    if (uwrClass && !uwrClass.isNull()) {
-        hookStringMethods(uwrClass, "UnityWebRequest");
-    }
 
     // --- 3. BYPASS NETWORKCONTROL & MAINTENANCE CHECKS ---
     var netClass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "NetworkControl");
@@ -35523,15 +35480,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
             else if (mName === "GetManifestURL") {
                 Interceptor.attach(fnPtr, {
                     onLeave: function (retval) {
-                        var url = "http://10.0.2.2:8000/manifest.json";
-                        var strPtr = createIl2CppString(url);
+                        var strPtr = createIl2CppString("");
                         if (!strPtr.isNull()) {
                             retval.replace(strPtr);
-                            log("[🌐 REDIRECT] NetworkControl.GetManifestURL -> " + url);
                         }
                     }
                 });
-                log("[+] Hooked NetworkControl.GetManifestURL -> Local Revival Server");
+                log("[+] Hooked NetworkControl.GetManifestURL -> offline empty");
             }
             else if (mName === "OpenServerMaintenanceView" || mName === "CheckServerMaintenance") {
                 Interceptor.attach(fnPtr, {
