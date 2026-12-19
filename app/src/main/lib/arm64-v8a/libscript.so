@@ -6685,32 +6685,67 @@ function initIl2Cpp(module) {
                         var prof = loadPlayerProfile();
                         accountOwnedCards = {};
                         accountOwnedPrismCards = {};
-                        if (prof && prof.inventoryCards && prof.inventoryCards.length > 0) {
-                            for (var i = 0; i < prof.inventoryCards.length; i++) {
-                                var ic = prof.inventoryCards[i];
-                                if (!ic || !ic.cardID) continue;
-                                var gr = (ic.grade !== undefined && ic.grade !== null) ? ic.grade : 0;
-                                var lvl = ic.level || 1;
-                                var meta = (typeof getCardMetadata === "function") ? getCardMetadata(ic.cardID) : null;
-                                var isPr = !!(ic.isPrism || (meta && meta.type === 1));
-                                if (!accountOwnedCards[ic.cardID] || gr > accountOwnedCards[ic.cardID].grade) {
-                                    accountOwnedCards[ic.cardID] = { grade: gr, level: lvl, isPrism: isPr };
+                        if (prof) {
+                            if (!prof.cardBookMaxGrades || typeof prof.cardBookMaxGrades !== "object") {
+                                prof.cardBookMaxGrades = {};
+                            }
+                            var histKeys = Object.keys(prof.cardBookMaxGrades);
+                            for (var hi = 0; hi < histKeys.length; hi++) {
+                                var hCid = parseInt(histKeys[hi], 10);
+                                var hEntry = prof.cardBookMaxGrades[histKeys[hi]];
+                                if (!hCid || !hEntry) continue;
+                                var hGr = (typeof hEntry === "number") ? hEntry : ((hEntry.grade !== undefined && hEntry.grade !== null) ? hEntry.grade : 0);
+                                var hPr = !!(typeof hEntry === "object" && hEntry.isPrism);
+                                accountOwnedCards[hCid] = { grade: hGr, level: 1, isPrism: hPr };
+                                if (hPr) {
+                                    accountOwnedPrismCards[hCid] = { grade: hGr, level: 1 };
                                 }
-                                if (isPr) {
-                                    if (!accountOwnedPrismCards[ic.cardID] || gr > accountOwnedPrismCards[ic.cardID].grade) {
-                                        accountOwnedPrismCards[ic.cardID] = { grade: gr, level: lvl };
+                            }
+                            var cbHistoryDirty = false;
+                            if (prof.inventoryCards && prof.inventoryCards.length > 0) {
+                                for (var i = 0; i < prof.inventoryCards.length; i++) {
+                                    var ic = prof.inventoryCards[i];
+                                    if (!ic || !ic.cardID) continue;
+                                    var gr = (ic.grade !== undefined && ic.grade !== null) ? ic.grade : 0;
+                                    var lvl = ic.level || 1;
+                                    var meta = (typeof getCardMetadata === "function") ? getCardMetadata(ic.cardID) : null;
+                                    var isPr = !!(ic.isPrism || (meta && meta.type === 1));
+                                    if (!accountOwnedCards[ic.cardID] || gr > accountOwnedCards[ic.cardID].grade) {
+                                        accountOwnedCards[ic.cardID] = { grade: gr, level: lvl, isPrism: isPr };
+                                    } else if (gr === accountOwnedCards[ic.cardID].grade && lvl > (accountOwnedCards[ic.cardID].level || 1)) {
+                                        accountOwnedCards[ic.cardID].level = lvl;
+                                    }
+                                    if (isPr) {
+                                        if (!accountOwnedPrismCards[ic.cardID] || gr > accountOwnedPrismCards[ic.cardID].grade) {
+                                            accountOwnedPrismCards[ic.cardID] = { grade: gr, level: lvl };
+                                        }
+                                    }
+                                    var hKey = String(ic.cardID);
+                                    var prevH = prof.cardBookMaxGrades[hKey];
+                                    var prevHGr = (prevH === undefined || prevH === null) ? -1 : ((typeof prevH === "number") ? prevH : (prevH.grade !== undefined ? prevH.grade : -1));
+                                    var prevHPr = !!(prevH && typeof prevH === "object" && prevH.isPrism);
+                                    if (gr > prevHGr || (isPr && !prevHPr)) {
+                                        prof.cardBookMaxGrades[hKey] = { grade: Math.max(gr, prevHGr), isPrism: !!(isPr || prevHPr) };
+                                        cbHistoryDirty = true;
                                     }
                                 }
                             }
-                            log("[🗃️ OWNED CARDS] Synced " + prof.inventoryCards.length + " cards (" + Object.keys(accountOwnedCards).length + " unique, " + Object.keys(accountOwnedPrismCards).length + " prism)!");
-                        } else if (!prof) {
+                            if (cbHistoryDirty) {
+                                try { savePlayerProfile(prof); } catch (eSaveCbH) {}
+                            }
+                            var invCnt = (prof.inventoryCards && prof.inventoryCards.length) ? prof.inventoryCards.length : 0;
+                            log("[🗃️ OWNED CARDS] Synced " + invCnt + " inv cards (" + Object.keys(accountOwnedCards).length + " unique in CardBook, " + Object.keys(accountOwnedPrismCards).length + " prism)!");
+                        } else {
                             // Default starter fallback only before profile creation
                             for (var di = 1001; di <= 1011; di++) {
                                 accountOwnedCards[di] = { grade: 4, level: 50, isPrism: false };
                             }
-                        } else {
-                            log("[🗃️ OWNED CARDS] Synced 0 cards for brand-new profile!");
                         }
+                        try {
+                            if (typeof globalThis._detectCardBookProgressDelta === "function") {
+                                globalThis._detectCardBookProgressDelta();
+                            }
+                        } catch (eCbDelta) {}
                     } catch (eSc) {
                         log("[-] Error in syncAccountOwnedCards: " + eSc.message);
                     }
@@ -15780,10 +15815,17 @@ function initIl2Cpp(module) {
                             var cardId = (typeof themeArtistCardMap !== "undefined" && themeArtistCardMap[tCode + "_" + aCode])
                                 ? themeArtistCardMap[tCode + "_" + aCode]
                                 : 0;
-                            if (cardId > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[cardId]) {
+                            var pCardId = (typeof themeArtistPrismCardMap !== "undefined" && themeArtistPrismCardMap[tCode + "_" + aCode])
+                                ? themeArtistPrismCardMap[tCode + "_" + aCode]
+                                : 0;
+                            var normOwned = (cardId > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[cardId]) ? accountOwnedCards[cardId] : null;
+                            var prismOwned = (pCardId > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[pCardId]) ? accountOwnedCards[pCardId] : null;
+                            if (normOwned || prismOwned) {
                                 obtainedCards++;
                                 tOwned++;
-                                var g = (accountOwnedCards[cardId].grade !== undefined) ? accountOwnedCards[cardId].grade : 4;
+                                var gNorm = normOwned ? ((normOwned.grade !== undefined) ? normOwned.grade : 4) : -1;
+                                var gPrism = prismOwned ? ((prismOwned.grade !== undefined) ? prismOwned.grade : 4) : -1;
+                                var g = Math.max(gNorm, gPrism);
                                 if (g < tMinGrade) tMinGrade = g;
                                 if (g === 4) {
                                     rCardCount++;
@@ -24108,7 +24150,11 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     log("[-] Error attaching CardIntensifyPopup monitoring: " + ePopMon.message);
                 }
 
-                // Helpers for native ÁLBUM DE CARTAS (GradeUpPopup) when packs add new Collect Book cards
+                // Helpers for native ÁLBUM DE CARTAS (GradeUpPopup) when packs/upgrades add new Collect Book cards
+                var lastKnownCardBookGroupMetrics = null;
+                var pendingCardBookGradeupGroups = {};
+                var lastCardBookGradeupOpenedAt = 0;
+
                 function snapshotCardBookGroupProgress() {
                     var snap = {};
                     try {
@@ -24121,7 +24167,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 obtainedCards: m.obtainedCards || 0,
                                 currentPoint: m.currentPoint || 0,
                                 grade: m.grade || 0,
-                                level: m.level || 0
+                                level: m.level || 0,
+                                themePoints: m.themePoints || 0
                             };
                         }
                     } catch (eSnap) {}
@@ -24129,27 +24176,72 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                 }
                 globalThis._snapshotCardBookGroupProgress = snapshotCardBookGroupProgress;
 
-                function markCardBookUpgradesAndRebuild(prevSnap) {
+                function detectCardBookProgressDelta() {
                     var upgraded = 0;
                     try {
-                        ensureCardBookControlData(true);
-                        if (!prevSnap || typeof prevSnap !== "object") return 0;
+                        if (typeof themeArtistCardMap === "undefined" || !themeArtistCardMap || Object.keys(themeArtistCardMap).length === 0) {
+                            return 0;
+                        }
+                        var curSnap = snapshotCardBookGroupProgress();
+                        if (!lastKnownCardBookGroupMetrics) {
+                            lastKnownCardBookGroupMetrics = curSnap;
+                            return 0;
+                        }
                         var metaAll = getGlobalMetadata();
                         var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
                         for (var i = 0; i < playables.length; i++) {
                             var gc = playables[i];
-                            var prev = prevSnap[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0 };
-                            var cur = calculateOfflineGroupCardBookMetrics(gc);
+                            var prev = lastKnownCardBookGroupMetrics[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0, themePoints: 0 };
+                            var cur = curSnap[gc] || prev;
                             var improved = (cur.obtainedCards > prev.obtainedCards) ||
                                            (cur.currentPoint > prev.currentPoint) ||
                                            (cur.grade > prev.grade) ||
-                                           (cur.level > prev.level);
-                            var cbItem = allCbGroupItemMap[gc];
-                            if (improved && cbItem && !cbItem.isNull()) {
-                                cbItem.add(0x61).writeU8(1); // IsGradeup = true -> triggers native GradeUpPopup!
+                                           (cur.level > prev.level) ||
+                                           (cur.themePoints > prev.themePoints);
+                            if (improved) {
+                                pendingCardBookGradeupGroups[gc] = true;
+                                var cbItem = allCbGroupItemMap[gc];
+                                if (cbItem && !cbItem.isNull()) {
+                                    cbItem.add(0x61).writeU8(1);
+                                }
                                 upgraded++;
                             }
                         }
+                        lastKnownCardBookGroupMetrics = curSnap;
+                        if (upgraded > 0) {
+                            try { ensureCardBookControlData(true); } catch (eRebGu) {}
+                            log("[📖 CARDBOOK] Auto-detected " + upgraded + " upgraded group(s) -> queued for native GradeUpPopup!");
+                        }
+                    } catch (eDetGu) {
+                        log("[-] detectCardBookProgressDelta error: " + eDetGu.message);
+                    }
+                    return upgraded;
+                }
+                globalThis._detectCardBookProgressDelta = detectCardBookProgressDelta;
+
+                function markCardBookUpgradesAndRebuild(prevSnap) {
+                    var upgraded = 0;
+                    try {
+                        if (prevSnap && typeof prevSnap === "object") {
+                            var metaAll = getGlobalMetadata();
+                            var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
+                            for (var i = 0; i < playables.length; i++) {
+                                var gc = playables[i];
+                                var prev = prevSnap[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0, themePoints: 0 };
+                                var cur = calculateOfflineGroupCardBookMetrics(gc);
+                                var improved = (cur.obtainedCards > prev.obtainedCards) ||
+                                               (cur.currentPoint > prev.currentPoint) ||
+                                               (cur.grade > prev.grade) ||
+                                               (cur.level > prev.level) ||
+                                               ((cur.themePoints || 0) > (prev.themePoints || 0));
+                                if (improved) {
+                                    pendingCardBookGradeupGroups[gc] = true;
+                                    upgraded++;
+                                }
+                            }
+                            lastKnownCardBookGroupMetrics = snapshotCardBookGroupProgress();
+                        }
+                        ensureCardBookControlData(true);
                         if (upgraded > 0) {
                             log("[📖 CARDBOOK] Marked " + upgraded + " group(s) with IsGradeup=true for native GradeUpPopup!");
                         }
@@ -24162,6 +24254,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 function hasAnyCardBookGradeupPending() {
                     try {
+                        if (Object.keys(pendingCardBookGradeupGroups).length > 0) return true;
                         for (var i = 0; i < allCbGroupItemList.length; i++) {
                             var item = allCbGroupItemList[i];
                             if (item && !item.isNull() && item.add(0x61).readU8() === 1) return true;
@@ -24198,9 +24291,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         };
                         try {
                             if (hasAnyCardBookGradeupPending()) {
+                                try { ensureCardBookControlData(true); } catch (eGuReb) {}
                                 var myInfoPtr = new NativeFunction(baseAddr.add(0x11C53D4), "pointer", ["pointer"])(NULL);
                                 if (myInfoPtr && !myInfoPtr.isNull()) {
-                                    log("[📖 CARDBOOK] Opening native ÁLBUM DE CARTAS (GradeUpPopup) via OpenCardBookGradeupPopup!");
+                                    log("[📖 CARDBOOK] Opening native ÁLBUM DE CARTAS (GradeUpPopup) via OpenCardBookGradeupPopup (groups=" + Object.keys(pendingCardBookGradeupGroups).join(",") + ")!");
+                                    pendingCardBookGradeupGroups = {};
+                                    lastCardBookGradeupOpenedAt = Date.now();
                                     origOpenCardBookGradeupPopup(callback, 1, methodInfo);
                                     return;
                                 }
@@ -24225,10 +24321,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (hasAnyCardBookGradeupPending()) {
                                         log("[📖 CARDBOOK] CardGetPopup closed -> scheduling native ÁLBUM DE CARTAS (GradeUpPopup)!");
                                         setTimeout(function () {
-                                            if (hasAnyCardBookGradeupPending()) {
+                                            if (Object.keys(pendingCardBookGradeupGroups).length > 0 && (Date.now() - lastCardBookGradeupOpenedAt) > 2000) {
                                                 pendingSceneCommand = "eval:try{ new NativeFunction(baseAddr.add(0xACB070), 'void', ['pointer', 'bool', 'pointer'])(NULL, 1, NULL); }catch(eGuNe){ log('[-] CardGetPopup Close GradeUpPopup err: ' + eGuNe.message); }";
                                             }
-                                        }, 350);
+                                        }, 450);
                                     }
                                 }
                             } catch (ePcGu) {}
@@ -24369,11 +24465,18 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                                 offlineTotalCardsPossible++;
                                             }
 
+                                            var pCardIdSlot = themeArtistPrismCardMap[tCode + "_" + aCode] || 0;
+                                            var isPrismSlotOwned = (pCardIdSlot > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[pCardIdSlot]);
                                             var slotRes = createCardBookSlotItem(gCode, tCode, cardId, aCode, isOwned, false);
-                                            if (isOwned) {
+                                            if (isOwned || isPrismSlotOwned) {
                                                 themeOwnedSlots++;
                                                 if (!isLimited) offlineTotalCardsOwned++;
-                                                if (slotRes.grade < minGradeInTheme) minGradeInTheme = slotRes.grade;
+                                                var bestSlotG = isOwned ? slotRes.grade : -1;
+                                                if (isPrismSlotOwned) {
+                                                    var pGrSlot = (accountOwnedCards[pCardIdSlot].grade !== undefined) ? accountOwnedCards[pCardIdSlot].grade : 4;
+                                                    if (pGrSlot > bestSlotG) bestSlotG = pGrSlot;
+                                                }
+                                                if (bestSlotG >= 0 && bestSlotG < minGradeInTheme) minGradeInTheme = bestSlotG;
                                             }
                                             pool.add(0x20 + s * 8).writePointer(slotRes.item);
                                         }
@@ -24450,7 +24553,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             cbGroupItem.add(0x4C).writeS32(gMetrics.level);
                             cbGroupItem.add(0x50).writeS32(gMetrics.obtainedCards);
                             cbGroupItem.add(0x60).writeU8(0);
-                            cbGroupItem.add(0x61).writeU8(0);
+                            cbGroupItem.add(0x61).writeU8(pendingCardBookGradeupGroups[gCode] ? 1 : 0);
                             cbGroupItem.add(0x62).writeU8(1);
                             cbGroupItem.add(0x63).writeU8(0);
                             cbGroupItem.add(0x68).writePointer(cbGroupGradeInfo || NULL);
@@ -28168,21 +28271,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     }
                                 }
                                 if (synced > 0) {
-                                    var _prevCbSnap = null;
-                                    try {
-                                        if (typeof globalThis._snapshotCardBookGroupProgress === "function") {
-                                            _prevCbSnap = globalThis._snapshotCardBookGroupProgress();
-                                        }
-                                    } catch (eCbPre) {}
                                     sortLoonaCardItems();
                                     try { syncAccountOwnedCards(); } catch (eSyncOwned) {}
-                                    try {
-                                        if (_prevCbSnap && typeof globalThis._markCardBookUpgradesAndRebuild === "function") {
-                                            globalThis._markCardBookUpgradesAndRebuild(_prevCbSnap);
-                                        } else {
-                                            isCardBookDataEnsured = false;
-                                        }
-                                    } catch (eCbInv) {}
+                                    try { ensureCardBookControlData(true); } catch (eCbInv) { isCardBookDataEnsured = false; }
                                     shopInventoryDirty = true;
                                     try { refreshActiveInventoryAfterShopChange(); } catch (eSyncNow) {}
                                     log("[🃏 SHOP SYNC] AddCardList registered " + synced + " new pack CardItems into live Inventory!");
@@ -29153,7 +29244,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         return cards;
                     }
 
-                    function grantOfflinePaymentCategory(profile, paymentCat, quantity, tagStr) {
+                    function grantOfflinePaymentCategory(profile, paymentCat, quantity, tagStr, optMinG, optMaxG) {
                         ensureProfileUserFields(profile);
                         var qty = Math.max(1, parseInt(quantity, 10) || 1);
                         var cat = parseInt(paymentCat, 10);
@@ -29173,19 +29264,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (cat === 29) cardCount = 5;
                             else if (cat === 30) cardCount = 10;
                             else if (cat === 31) cardCount = 30;
-                            var minG = (cat === 1 || cat === 2 || cat === 29 || cat === 30 || cat === 31) ? 1 : 0;
-                            var maxG = (cat === 1 || cat === 2 || cat === 29 || cat === 30 || cat === 31) ? 3 : 2;
+                            var minG = (optMinG !== undefined && optMinG !== null) ? optMinG : ((cat === 1 || cat === 2 || cat === 29 || cat === 30 || cat === 31) ? 1 : 0);
+                            var maxG = (optMaxG !== undefined && optMaxG !== null) ? optMaxG : ((cat === 1 || cat === 2 || cat === 29 || cat === 30 || cat === 31) ? 3 : 2);
+                            var beforeSnap = null;
+                            try { beforeSnap = snapshotCardBookGroupProgress(); } catch (eSnapB) {}
                             var cards = generateOfflineRewardCards(Math.min(30, cardCount), minG, maxG, profile);
                             for (var ci = 0; ci < cards.length; ci++) profile.inventoryCards.push(cards[ci]);
                             try { syncAccountOwnedCards(); } catch (eSc) {}
                             try { isCardBookDataEnsured = false; } catch (eCb) {}
+                            try { if (beforeSnap) markCardBookUpgradesAndRebuild(beforeSnap); } catch (eSnapA) {}
                             try {
                                 var jParse = new NativeFunction(baseAddr.add(0x1BD5BCC), "pointer", ["pointer", "pointer"]);
                                 provideEntry.contextPtr = jParse(createIl2CppString(JSON.stringify(cards)), NULL);
                             } catch (eJp) {}
-                            provideEntry.item = 1; // CARD_PACK_PREMIUM -> native CardGetPopup reveal
+                            provideEntry.item = (maxG === 0) ? 0 : 1; // CARD_PACK_NORMAL (0) or CARD_PACK_PREMIUM (1) -> native CardGetPopup reveal
                             provideEntry.quantity = cards.length;
-                            provideEntry.providableItemCode = 1;
+                            provideEntry.providableItemCode = (maxG === 0) ? 0 : 1;
                             provideEntry.cards = cards;
                         } else {
                             // Default fallback: grant RP
@@ -29193,6 +29287,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             provideEntry.item = 10;
                             provideEntry.providableItemCode = 1;
                         }
+                        try { setupUserControl(profile); } catch (eSuG) {}
                         return provideEntry;
                     }
 
@@ -30203,12 +30298,19 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var ic = offlinePtaRow ? offlinePtaRow["rewardIcon" + (stepIdx + 1)] : 201;
                                 var qt = offlinePtaRow ? offlinePtaRow["rewardQuantity" + (stepIdx + 1)] : 1000;
                                 var rw = mapIconCodeToReward(ic, qt);
-                                var ent = grantOfflinePaymentCategory(p, rw.paymentCat, rw.quantity, "playtime");
+                                var ent = grantOfflinePaymentCategory(p, rw.paymentCat, rw.quantity, "playtime", rw.minG, rw.maxG);
                                 savePlayerProfile(p);
+                                try { setupUserControl(p); } catch (eSuPt) {}
                                 try { refreshTopViewAll(); } catch (eRtPt) {}
                                 pendingLobbyBadgeRefresh = true;
-                                log("[🕒 PLAYTIME] Claimed tier " + (stepIdx + 1) + " (" + reqMin + "m) -> " + rw.label);
-                                safeInvokeActionIntList(cbPtr, 1000, createShopProvideList([ent]));
+                                log("[🕒 PLAYTIME] Claimed tier " + (stepIdx + 1) + " (" + reqMin + "m) -> " + rw.label + " (newRP=" + p.rhythmPoint + ", inv=" + (p.inventoryCards ? p.inventoryCards.length : 0) + ")");
+                                var pList = createShopProvideList([ent]);
+                                if (pList && !pList.isNull()) {
+                                    var step2Tag = (tagPtr && !tagPtr.isNull()) ? tagPtr : createIl2CppString("playtime");
+                                    new NativeFunction(baseAddr.add(0xE91B24), "void", ["pointer", "pointer", "pointer", "pointer"])(pList, cbPtr, step2Tag, NULL); // AttendanceSystemControl.PlaytimeAttendance_Step2 -> ProvideControl.Open
+                                } else {
+                                    safeInvokeActionIntList(cbPtr, 1000, pList);
+                                }
                             } catch (ePtStep) {
                                 log("[-] [PLAYTIME] PlaytimeAttendance_Step1 error: " + ePtStep.message);
                                 safeInvokeActionIntList(cbPtr, 1000, NULL);
