@@ -26491,7 +26491,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     }
                 }
 
+                var isHydratingOfflineFavorites = false;
                 function hydrateOfflineRecordsAndFavorites() {
+                    isHydratingOfflineFavorites = true;
                     try {
                         var profile = loadPlayerProfile() || createDefaultProfile("Orbit");
                         ensureProfileUserFields(profile);
@@ -26561,7 +26563,17 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             if (emptyMcArr && !emptyMcArr.isNull()) {
                                 new NativeFunction(baseAddr.add(0xAFF948), "void", ["pointer", "pointer"])(emptyMcArr, NULL);
                                 new NativeFunction(baseAddr.add(0xAFFBD0), "void", ["pointer", "pointer"])(emptyMcArr, NULL);
-                                new NativeFunction(baseAddr.add(0xAFFA8C), "void", ["pointer", "pointer"])(emptyMcArr, NULL);
+                            }
+                            var favCntEntries = [];
+                            if (Array.isArray(profile.favoriteMusics)) {
+                                for (var fci = 0; fci < profile.favoriteMusics.length; fci++) {
+                                    var fcCode = parseInt(profile.favoriteMusics[fci], 10) || 0;
+                                    if (fcCode > 0) favCntEntries.push({ code: fcCode, count: 1 });
+                                }
+                            }
+                            var favCntArr = createMusicCountInfoArray(favCntEntries);
+                            if (favCntArr && !favCntArr.isNull()) {
+                                new NativeFunction(baseAddr.add(0xAFFA8C), "void", ["pointer", "pointer"])(favCntArr, NULL);
                             }
                             if (emptyGcArr && !emptyGcArr.isNull()) {
                                 new NativeFunction(baseAddr.add(0xBA020C), "void", ["pointer", "pointer"])(emptyGcArr, NULL);
@@ -26591,6 +26603,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         log("[🎵 HYDRATE] Offline music records & favorites hydrated (favM=" + profile.favoriteMusics.length + ", favG=" + profile.favoriteGroups.length + ", recs=" + Object.keys(recMap).length + ")");
                     } catch (eHyd) {
                         log("[-] Error in hydrateOfflineRecordsAndFavorites: " + eHyd.message);
+                    } finally {
+                        isHydratingOfflineFavorites = false;
                     }
                 }
 
@@ -27090,6 +27104,63 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     Interceptor.replace(baseAddr.add(0xD2FFC4), keepCb(new NativeCallback(function (isLoadingCompelte, methodInfo) {
                         log("[⭐ FAVORITES] CheckToSendFavoriteDatas intercepted cleanly (no network).");
                     }, "void", ["bool", "pointer"])));
+
+                    // Persist favorite songs immediately on heart toggle (MusicControl.AddFavoriteMusic / RemoveFavoriteMusic)
+                    var syncOfflineMusicFavCounts = function (favList, zeroCodeOpt) {
+                        try {
+                            var entries = [];
+                            if (zeroCodeOpt && zeroCodeOpt > 0) entries.push({ code: zeroCodeOpt, count: 0 });
+                            for (var fi = 0; fi < favList.length; fi++) {
+                                var fc = parseInt(favList[fi], 10) || 0;
+                                if (fc > 0) entries.push({ code: fc, count: 1 });
+                            }
+                            var mcArr = createMusicCountInfoArray(entries);
+                            if (mcArr && !mcArr.isNull()) {
+                                new NativeFunction(baseAddr.add(0xAFFA8C), "void", ["pointer", "pointer"])(mcArr, NULL);
+                            }
+                        } catch (eSfc) {}
+                    };
+
+                    try {
+                        Interceptor.attach(baseAddr.add(0xAFEB7C), {
+                            onEnter: function (args) {
+                                if (isHydratingOfflineFavorites) return;
+                                try {
+                                    var mCode = args[0].toInt32() & 0xFFFF;
+                                    if (mCode <= 0) return;
+                                    var p = loadPlayerProfile();
+                                    if (!p) return;
+                                    ensureProfileUserFields(p);
+                                    if (p.favoriteMusics.indexOf(mCode) === -1) {
+                                        p.favoriteMusics.push(mCode);
+                                        savePlayerProfile(p);
+                                    }
+                                    syncOfflineMusicFavCounts(p.favoriteMusics, 0);
+                                    log("[❤️ FAVORITE] Added song " + mCode + " -> total=" + p.favoriteMusics.length);
+                                } catch (eAfm) {}
+                            }
+                        });
+                        Interceptor.attach(baseAddr.add(0xAFEE54), {
+                            onEnter: function (args) {
+                                if (isHydratingOfflineFavorites) return;
+                                try {
+                                    var mCode = args[0].toInt32() & 0xFFFF;
+                                    if (mCode <= 0) return;
+                                    var p = loadPlayerProfile();
+                                    if (!p) return;
+                                    ensureProfileUserFields(p);
+                                    var beforeLen = p.favoriteMusics.length;
+                                    p.favoriteMusics = p.favoriteMusics.filter(function (x) { return (parseInt(x, 10) || 0) !== mCode; });
+                                    if (p.favoriteMusics.length !== beforeLen) {
+                                        savePlayerProfile(p);
+                                    }
+                                    syncOfflineMusicFavCounts(p.favoriteMusics, mCode);
+                                    log("[🤍 FAVORITE] Removed song " + mCode + " -> total=" + p.favoriteMusics.length);
+                                } catch (eRfm) {}
+                            }
+                        });
+                        log("[+] Hooked MusicControl.AddFavoriteMusic (0xAFEB7C) & RemoveFavoriteMusic (0xAFEE54) for instant offline persistence!");
+                    } catch (eHfm) {}
 
                     // 2. TakeHeadphoneAssist.Open (0xB16E94) & HelpAssist.Open (0xBA6DA4) -> never block SelectMusic entry
                     Interceptor.replace(baseAddr.add(0xB16E94), keepCb(new NativeCallback(function (cbPtr, methodInfo) {
