@@ -114,6 +114,7 @@ Measured on `emulator-5554` before and after removing obsolete global file-open 
 │   ├── CARDS_INTEGRATION_GUIDE.md    # Step-by-step guide to integrate new groups/themes/cards
 │   ├── SONGS_INTEGRATION_GUIDE.md    # Step-by-step guide to integrate playable songs & .seq charts
 │   ├── GROUPS_ORDERING_GUIDE.md      # Reference & procedure for master/debut/alphabetical group ordering
+│   ├── SEQ_FORMAT_AND_GENERATOR_GUIDE.md # Binary .seq beatmap spec & future custom chart generator blueprint
 │   └── walkthroughs/                 # Chronological milestone reports and screenshots (media/)
 ├── dump/                             # Il2CppDumper outputs (dump.cs, il2cpp.h, script.json, DummyDll/)
 ├── server/                           # Legacy Python mock server (development/research reference)
