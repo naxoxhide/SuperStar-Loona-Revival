@@ -7305,7 +7305,7 @@ function initIl2Cpp(module) {
                             var cddArr = JSON.parse(rawCdd);
                             var pCodesArr = (typeof PLAYABLE_GROUP_CODES !== "undefined" && Array.isArray(PLAYABLE_GROUP_CODES))
                                 ? PLAYABLE_GROUP_CODES
-                                : [1001, 2001, 3001, 4001, 5001, 6001, 7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001, 18001, 19001, 20001, 21001, 22001];
+                                : [1001, 2001, 3001, 4001, 5001, 6001, 7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001, 18001, 19001, 20001, 21001, 22001, 23001];
                             var playableSet = {};
                             for (var pgi = 0; pgi < pCodesArr.length; pgi++) {
                                 playableSet[pCodesArr[pgi]] = true;
@@ -7749,7 +7749,7 @@ function initIl2Cpp(module) {
                 var PLAYABLE_GROUP_CODES = [
                     1001, 2001, 3001, 4001, 5001, 6001,
                     7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001,
-                    18001, 19001, 20001, 21001, 22001
+                    18001, 19001, 20001, 21001, 22001, 23001
                 ];
 
                 var loonaGroupData = NULL;
@@ -8940,22 +8940,37 @@ function initIl2Cpp(module) {
 
                 // Replace GroupItem getters for name and emblem
                 try {
-                    Interceptor.replace(baseAddr.add(0xB56E7C), new NativeCallback(function (thisPtr, methodInfo) {
-                        var gc = (!thisPtr.isNull()) ? thisPtr.add(0x50).readS32() : 1001;
+                    function getGroupCodeFromGroupItem(thisPtr) {
+                        if (!thisPtr || thisPtr.isNull()) return 1001;
+                        try {
+                            var grpObj = thisPtr.add(0x10).readPointer();
+                            if (grpObj && !grpObj.isNull()) {
+                                var gdModel = grpObj.add(0x10).readPointer();
+                                if (gdModel && !gdModel.isNull()) {
+                                    var codeVal = gdModel.add(0x10).readS32();
+                                    if (codeVal > 0) return codeVal;
+                                }
+                            }
+                        } catch (eGiC) {}
+                        var fallback = thisPtr.add(0x50).readS32();
+                        return fallback > 0 ? fallback : 1001;
+                    }
+                    Interceptor.replace(baseAddr.add(0xB56E7C), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromGroupItem(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB56E40), new NativeCallback(function (thisPtr, methodInfo) {
-                        var gc = (!thisPtr.isNull()) ? thisPtr.add(0x50).readS32() : 1001;
+                    }, "pointer", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB56E40), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromGroupItem(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         return createIl2CppString(gMeta ? gMeta.name : "LOONA");
-                    }, "pointer", ["pointer", "pointer"]));
-                    Interceptor.replace(baseAddr.add(0xB56EB8), new NativeCallback(function (thisPtr, methodInfo) {
-                        var gc = (!thisPtr.isNull()) ? thisPtr.add(0x50).readS32() : 1001;
+                    }, "pointer", ["pointer", "pointer"])));
+                    Interceptor.replace(baseAddr.add(0xB56EB8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromGroupItem(thisPtr);
                         var gMeta = getGroupMetadata(gc);
                         var emb = gMeta ? gMeta.emblemPath : ("asiudgasg/asodhsg/aweoijs/" + gc + ".i.bytes");
                         return createDownloadPath(emb);
-                    }, "pointer", ["pointer", "pointer"]));
+                    }, "pointer", ["pointer", "pointer"])));
                     log("[+] Interceptor.replace installed on GroupItem getters (0xB56E7C, 0xB56E40, 0xB56EB8)!");
                 } catch (eGig) {
                     log("[-] Error replacing GroupItem getters: " + eGig.message);
@@ -9353,39 +9368,32 @@ function initIl2Cpp(module) {
                     log("[-] Error replacing set_SelectedGroupCode: " + eSetSgc.message);
                 }
 
-                function createMockSmallCardParams(cardId, grade, level, isEquip, isPrism, isLock, isNew) {
+                var cachedCsvParamsKlass = NULL;
+                var cachedCsvParamsCtor = null;
+                function allocCardSmallViewParams() {
                     try {
-                        var baseItem = NULL;
-                        if (loonaCardItems && loonaCardItems.length > 0) {
-                            for (var i = 0; i < loonaCardItems.length; i++) {
-                                var it = loonaCardItems[i];
-                                if (it && !it.isNull()) {
-                                    var r = it.add(0x10).readPointer();
-                                    if (!r.isNull() && r.add(0x20).readS32() === cardId) {
-                                        baseItem = it;
-                                        break;
-                                    }
-                                }
-                            }
-                            if (!baseItem || baseItem.isNull()) baseItem = loonaCardItems[0];
+                        if (!cachedCsvParamsKlass || cachedCsvParamsKlass.isNull()) {
+                            cachedCsvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardSmallView/Params");
                         }
-                        var p = NULL;
-                        if (baseItem && !baseItem.isNull()) {
-                            var getSmallFn = new NativeFunction(baseAddr.add(0xABEB30), "pointer", ["pointer", "pointer", "bool", "pointer"]);
-                            p = getSmallFn(baseItem, NULL, 0, NULL);
-                        }
-                        if (!p || p.isNull()) {
-                            try {
-                                var csvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardSmallView/Params");
-                                if (csvParamsKlass && !csvParamsKlass.isNull()) {
-                                    p = il2cpp_object_new(csvParamsKlass);
-                                    var csvCtorFn = new NativeFunction(baseAddr.add(0xE49E98), "void", ["pointer", "pointer"]);
-                                    csvCtorFn(p, NULL);
-                                }
-                            } catch (eCsvK) {}
-                        }
+                        if (!cachedCsvParamsKlass || cachedCsvParamsKlass.isNull()) return NULL;
+                        var p = il2cpp_object_new(cachedCsvParamsKlass);
                         if (!p || p.isNull()) return NULL;
+                        if (!cachedCsvParamsCtor) {
+                            cachedCsvParamsCtor = new NativeFunction(baseAddr.add(0xE49E98), "void", ["pointer", "pointer"]);
+                        }
+                        cachedCsvParamsCtor(p, NULL);
                         if (il2cpp_gchandle_new) il2cpp_gchandle_new(p, 2);
+                        return p;
+                    } catch (eAllocCsv) {
+                        log("[-] Error in allocCardSmallViewParams: " + eAllocCsv.message);
+                        return NULL;
+                    }
+                }
+
+                function createMockSmallCardParams(cardId, grade, level, isEquip, isPrism, isLock, isNew, isStencil) {
+                    try {
+                        var p = allocCardSmallViewParams();
+                        if (!p || p.isNull()) return NULL;
 
                         var isMaterial = (cardId >= 30000);
                         var cFolder = "wadceg";
@@ -9414,7 +9422,7 @@ function initIl2Cpp(module) {
                         p.add(0x52).writeU8(isNew ? 1 : 0);
                         p.add(0x53).writeU8(isLock ? 1 : 0);
                         p.add(0x54).writeU8(0); // isLeader = 0
-                        p.add(0x55).writeU8(0);
+                        p.add(0x55).writeU8(isStencil ? 1 : 0);
                         p.add(0x56).writeU8(0);
                         p.add(0x57).writeU8(0);
                         return p;
@@ -9424,30 +9432,22 @@ function initIl2Cpp(module) {
                     }
                 }
 
-                function createMockEmptySmallCardParams(cardId) {
+                function createMockEmptySmallCardParams(artistOrCardId, isStencil, explicitEmptyDp) {
                     try {
-                        var baseItem = NULL;
-                        if (loonaCardItems && loonaCardItems.length > 0) baseItem = loonaCardItems[0];
-                        var p = NULL;
-                        if (baseItem && !baseItem.isNull()) {
-                            var getSmallFn = new NativeFunction(baseAddr.add(0xABEB30), "pointer", ["pointer", "pointer", "bool", "pointer"]);
-                            p = getSmallFn(baseItem, NULL, 0, NULL);
-                        }
-                        if (!p || p.isNull()) {
-                            try {
-                                var csvParamsKlass = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.view.sub", "CardSmallView/Params");
-                                if (csvParamsKlass && !csvParamsKlass.isNull()) {
-                                    p = il2cpp_object_new(csvParamsKlass);
-                                    var csvCtorFn = new NativeFunction(baseAddr.add(0xE49E98), "void", ["pointer", "pointer"]);
-                                    csvCtorFn(p, NULL);
-                                }
-                            } catch (eCsvK) {}
-                        }
+                        var p = allocCardSmallViewParams();
                         if (!p || p.isNull()) return NULL;
-                        if (il2cpp_gchandle_new) il2cpp_gchandle_new(p, 2);
 
-                        var emptyCode = (typeof cardIdToEmptyArtistMap !== "undefined" && cardIdToEmptyArtistMap[cardId]) || cardId;
-                        var photoDp = createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/" + emptyCode + "_s.i.bytes");
+                        var photoDp = (explicitEmptyDp && !explicitEmptyDp.isNull()) ? explicitEmptyDp : NULL;
+                        if ((!photoDp || photoDp.isNull()) && artistOrCardId > 0) {
+                            var metaAll = getGlobalMetadata();
+                            var artistMeta = (metaAll && metaAll.artists) ? metaAll.artists[artistOrCardId] : null;
+                            if (artistMeta && artistMeta.emptyImageSmall) {
+                                photoDp = createDownloadPath(artistMeta.emptyImageSmall);
+                            } else {
+                                var emptyCode = (typeof cardIdToEmptyArtistMap !== "undefined" && !artistMeta && cardIdToEmptyArtistMap[artistOrCardId]) || artistOrCardId;
+                                photoDp = createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/" + emptyCode + "_s.i.bytes");
+                            }
+                        }
 
                         p.add(0x10).writePointer(photoDp || NULL);
                         p.add(0x18).writePointer(NULL); // tierPath = null
@@ -9467,7 +9467,7 @@ function initIl2Cpp(module) {
                         p.add(0x52).writeU8(0);
                         p.add(0x53).writeU8(0);
                         p.add(0x54).writeU8(0);
-                        p.add(0x55).writeU8(0);
+                        p.add(0x55).writeU8(isStencil ? 1 : 0);
                         p.add(0x56).writeU8(0);
                         p.add(0x57).writeU8(0);
                         return p;
@@ -9671,47 +9671,54 @@ function initIl2Cpp(module) {
 
                 // 6. ViewControl.GetSmallCardViewData (0xABEB30)
                 try {
-                    Interceptor.replace(baseAddr.add(0xABEB30), new NativeCallback(function (cardItem, artistData, isViewCard, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xABEB30), keepCb(new NativeCallback(function (cardItem, artistData, isStencil, methodInfo) {
                         ensureLoonaMocks();
                         try {
-                            var cId = 1001;
-                            var gr = 4;
-                            var lvl = 50;
-                            var isEq = false;
-                            try {
-                                if (cardItem && !cardItem.isNull()) {
-                                    var raw = cardItem.add(0x10).readPointer();
-                                    if (!raw.isNull()) {
-                                        var objIdStr = raw.add(0x10).readU64().toString();
-                                        cId = raw.add(0x20).readS32();
-                                        gr = raw.add(0x24).readS32();
-                                        lvl = raw.add(0x1C).readS16();
-                                        var isPrism = (raw.add(0x2A).readU8() === 1);
-                                        var profile = loadPlayerProfile();
-                                        if (profile && profile.inventoryCards) {
-                                            var found = profile.inventoryCards.find(function(c) {
-                                                return c.objectID && c.objectID.toString() === objIdStr;
-                                            });
-                                            if (found) {
-                                                isEq = !!found.isEquip;
-                                                gr = (found.grade !== undefined) ? found.grade : gr;
-                                                lvl = found.level || lvl;
-                                                if (found.isPrism !== undefined) isPrism = !!found.isPrism;
-                                            } else {
-                                                isEq = (raw.add(0x28).readU8() === 1);
-                                            }
-                                        } else {
-                                            isEq = (raw.add(0x28).readU8() === 1);
+                            var raw = (cardItem && !cardItem.isNull()) ? cardItem.add(0x10).readPointer() : NULL;
+                            if (!raw || raw.isNull()) {
+                                var emptyArtistCode = 0;
+                                var explicitEmptyDp = NULL;
+                                if (artistData && !artistData.isNull()) {
+                                    try {
+                                        var adModel = artistData.add(0x10).readPointer();
+                                        if (adModel && !adModel.isNull()) {
+                                            emptyArtistCode = adModel.add(0x10).readS32();
                                         }
+                                        var sDp = artistData.add(0x38).readPointer();
+                                        if (sDp && !sDp.isNull()) explicitEmptyDp = sDp;
+                                    } catch (eAdEmpty) {}
+                                }
+                                return createMockEmptySmallCardParams(emptyArtistCode, !!isStencil, explicitEmptyDp);
+                            }
+
+                            var objIdStr = raw.add(0x10).readU64().toString();
+                            var cId = raw.add(0x20).readS32();
+                            var gr = raw.add(0x24).readS32();
+                            var lvl = raw.add(0x1C).readS16();
+                            var isPrism = (raw.add(0x2A).readU8() === 1);
+                            var isEq = (raw.add(0x28).readU8() === 1);
+                            var isLock = false;
+                            try {
+                                var profile = loadPlayerProfile();
+                                if (profile && profile.inventoryCards) {
+                                    var found = profile.inventoryCards.find(function(c) {
+                                        return c.objectID && c.objectID.toString() === objIdStr;
+                                    });
+                                    if (found) {
+                                        isEq = !!found.isEquip;
+                                        isLock = !!found.isLock;
+                                        gr = (found.grade !== undefined) ? found.grade : gr;
+                                        lvl = found.level || lvl;
+                                        if (found.isPrism !== undefined) isPrism = !!found.isPrism;
                                     }
                                 }
-                            } catch (e) {}
-                            return createMockSmallCardParams(cId, gr, lvl, isEq, isPrism);
+                            } catch (eProfSm) {}
+                            return createMockSmallCardParams(cId, gr, lvl, isEq, isPrism, isLock, false, !!isStencil);
                         } catch (eGscv) {
                             log("[-] Error in GetSmallCardViewData proxy: " + eGscv.message);
                             return NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on ViewControl.GetSmallCardViewData (0xABEB30)!");
                 } catch (eGscvRep) {
                     log("[-] Error replacing GetSmallCardViewData: " + eGscvRep.message);
@@ -9719,30 +9726,44 @@ function initIl2Cpp(module) {
 
                 // 7. ViewControl.GetLargeCardViewData (0xABE5FC)
                 try {
-                    Interceptor.replace(baseAddr.add(0xABE5FC), new NativeCallback(function (cardItem, artistData, isViewCard, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xABE5FC), keepCb(new NativeCallback(function (cardItem, artistData, isViewCard, methodInfo) {
                         ensureLoonaMocks();
                         try {
-                            var cId = 1001;
-                            var gr = 4;
-                            var lvl = 50;
-                            var isPrism = false;
-                            try {
-                                if (cardItem && !cardItem.isNull()) {
-                                    var raw = cardItem.add(0x10).readPointer();
-                                    if (!raw.isNull()) {
-                                        cId = raw.add(0x20).readS32();
-                                        gr = raw.add(0x24).readS32();
-                                        lvl = raw.add(0x1C).readS16();
-                                        isPrism = (raw.add(0x2A).readU8() === 1);
-                                    }
+                            var raw = (cardItem && !cardItem.isNull()) ? cardItem.add(0x10).readPointer() : NULL;
+                            if (!raw || raw.isNull()) {
+                                var emptyArtistLg = 0;
+                                if (artistData && !artistData.isNull()) {
+                                    try {
+                                        var adModelLg = artistData.add(0x10).readPointer();
+                                        if (adModelLg && !adModelLg.isNull()) emptyArtistLg = adModelLg.add(0x10).readS32();
+                                    } catch (eAdLg) {}
                                 }
-                            } catch (e) {}
+                                var pLg = createMockLargeCardParams(emptyArtistLg || 1001, 0, 1, false);
+                                if (pLg && !pLg.isNull()) {
+                                    var emptyLgDp = (artistData && !artistData.isNull()) ? artistData.add(0x40).readPointer() : NULL;
+                                    if ((!emptyLgDp || emptyLgDp.isNull()) && emptyArtistLg > 0) {
+                                        emptyLgDp = createDownloadPath("asiudgasg/asodhsg/sdhgauwehdnu/" + emptyArtistLg + "_l.i.bytes");
+                                    }
+                                    pLg.add(0x10).writePointer(emptyLgDp || NULL);
+                                    pLg.add(0x18).writePointer(NULL);
+                                    pLg.add(0x20).writeU8(0);
+                                    pLg.add(0x3C).writeS32(5); // tier = None
+                                    pLg.add(0x40).writeU8(0);
+                                    pLg.add(0x44).writeS32(0);
+                                    pLg.add(0x48).writeS32(0);
+                                }
+                                return pLg;
+                            }
+                            var cId = raw.add(0x20).readS32();
+                            var gr = raw.add(0x24).readS32();
+                            var lvl = raw.add(0x1C).readS16();
+                            var isPrism = (raw.add(0x2A).readU8() === 1);
                             return createMockLargeCardParams(cId, gr, lvl, isPrism);
                         } catch (eGlcv) {
                             log("[-] Error in GetLargeCardViewData proxy: " + eGlcv.message);
                             return NULL;
                         }
-                    }, "pointer", ["pointer", "pointer", "int", "pointer"]));
+                    }, "pointer", ["pointer", "pointer", "int", "pointer"])));
                     log("[+] Interceptor.replace installed on ViewControl.GetLargeCardViewData (0xABE5FC)!");
                 } catch (eGlcvRep) {
                     log("[-] Error replacing GetLargeCardViewData: " + eGlcvRep.message);
@@ -13592,10 +13613,10 @@ function initIl2Cpp(module) {
                 var profileUrlToLocalMap = {};
                 var lobbyBgUrlToLocalMap = {};
                 // CardBook UI & Asset Resolution Dictionaries
-                var cardbookBgMap = {"cardbook_mybg_double_plus.png": "1001", "cardbook_mybg_xx.png": "2001", "cardbook_mybg_hash.png": "3001", "cardbook_mybg_12.png": "4001", "cardbook_mybg_and.png": "5001", "cardbook_mybg_flip_that.png": "6001", "cardbook_mybg_heejin.png": "7001", "cardbook_mybg_hyunjin.png": "8001", "cardbook_mybg_haseul.png": "9001", "cardbook_mybg_yeojin.png": "10001", "cardbook_mybg_vivi.png": "11001", "cardbook_mybg_kim_lip.png": "12001", "cardbook_mybg_jin_soul.png": "13001", "cardbook_mybg_choerry.png": "14001", "cardbook_mybg_yves.png": "15001", "cardbook_mybg_go_won.png": "16001", "cardbook_mybg_olivia_hye.png": "17001", "cardbook_mybg_love_n_live.png": "18001", "cardbook_mybg_love_n_evil.png": "19001", "cardbook_mybg_mix_n_match.png": "20001", "cardbook_mybg_max_n_match.png": "21001", "cardbook_mybg_chuu.png": "22001"};
-                var cardbookEmblemMap = {"emblem_double_plus.png": "1001", "emblem_xx.png": "2001", "emblem_hash.png": "3001", "emblem_12.png": "4001", "emblem_and.png": "5001", "emblem_flip_that.png": "6001", "emblem_heejin.png": "7001", "emblem_hyunjin.png": "8001", "emblem_haseul.png": "9001", "emblem_yeojin.png": "10001", "emblem_vivi.png": "11001", "emblem_kim_lip.png": "12001", "emblem_jinsoul.png": "13001", "emblem_choerry.png": "14001", "emblem_yves.png": "15001", "emblem_gowon.png": "16001", "emblem_olivia_hye.png": "17001", "emblem_love_live.png": "18001", "emblem_love_evil.png": "19001", "emblem_mix_match.png": "20001", "emblem_max_match.png": "21001", "emblem_chuu.png": "22001"};
+                var cardbookBgMap = {"cardbook_mybg_double_plus.png": "1001", "cardbook_mybg_xx.png": "2001", "cardbook_mybg_hash.png": "3001", "cardbook_mybg_12.png": "4001", "cardbook_mybg_and.png": "5001", "cardbook_mybg_flip_that.png": "6001", "cardbook_mybg_heejin.png": "7001", "cardbook_mybg_hyunjin.png": "8001", "cardbook_mybg_haseul.png": "9001", "cardbook_mybg_yeojin.png": "10001", "cardbook_mybg_vivi.png": "11001", "cardbook_mybg_kim_lip.png": "12001", "cardbook_mybg_jin_soul.png": "13001", "cardbook_mybg_choerry.png": "14001", "cardbook_mybg_yves.png": "15001", "cardbook_mybg_go_won.png": "16001", "cardbook_mybg_olivia_hye.png": "17001", "cardbook_mybg_love_n_live.png": "18001", "cardbook_mybg_love_n_evil.png": "19001", "cardbook_mybg_mix_n_match.png": "20001", "cardbook_mybg_max_n_match.png": "21001", "cardbook_mybg_chuu.png": "22001", "cardbook_mybg_beauty_the_beat.png": "23001"};
+                var cardbookEmblemMap = {"emblem_double_plus.png": "1001", "emblem_xx.png": "2001", "emblem_hash.png": "3001", "emblem_12.png": "4001", "emblem_and.png": "5001", "emblem_flip_that.png": "6001", "emblem_heejin.png": "7001", "emblem_hyunjin.png": "8001", "emblem_haseul.png": "9001", "emblem_yeojin.png": "10001", "emblem_vivi.png": "11001", "emblem_kim_lip.png": "12001", "emblem_jinsoul.png": "13001", "emblem_choerry.png": "14001", "emblem_yves.png": "15001", "emblem_gowon.png": "16001", "emblem_olivia_hye.png": "17001", "emblem_love_live.png": "18001", "emblem_love_evil.png": "19001", "emblem_mix_match.png": "20001", "emblem_max_match.png": "21001", "emblem_chuu.png": "22001", "emblem_beauty_the_beat.png": "23001"};
                 var cardbookBadgeMap = {"icon_limited.png": "901", "icon_event.png": "902", "icon_original.png": "903"};
-                var cardbookThemeLogoMap = {"theme_l_hi_high.png": "1001_l", "theme_s_hi_high.png": "1001_s", "theme_l_heat.png": "1002_l", "theme_s_heat.png": "1002_s", "theme_l_stylish.png": "1003_l", "theme_s_stylish.png": "1003_s", "theme_l_take_me_high.png": "15003_l", "theme_s_take_me_high.png": "15003_s", "theme_l_perfect_love.png": "1005_l", "theme_s_perfect_love.png": "1005_s", "theme_l_favorite.png": "1006_l", "theme_s_favorite.png": "1006_s", "theme_l_you_know_you_know.png": "1007_l", "theme_s_you_know_you_know.png": "1007_s", "theme_l_only_you_love.png": "1008_l", "theme_s_only_you_love.png": "1008_s", "theme_l_make_you_mine.png": "1009_l", "theme_s_make_you_mine.png": "1009_s", "theme_l_butterfly.png": "2001_l", "theme_s_butterfly.png": "2001_s", "theme_l_satellite.png": "2002_l", "theme_s_satellite.png": "2002_s", "theme_l_where_you_at.png": "2003_l", "theme_s_where_you_at.png": "2003_s", "theme_l_colors.png": "2004_l", "theme_s_colors.png": "2004_s", "theme_l_curiosity.png": "2005_l", "theme_s_curiosity.png": "2005_s", "theme_l_wing_wing_wing.png": "2006_l", "theme_s_wing_wing_wing.png": "2006_s", "theme_l_wanna_go.png": "2007_l", "theme_s_wanna_go.png": "2007_s", "theme_l_number1.png": "3001_l", "theme_s_number1.png": "3001_s", "theme_l_oh_yes_i_am.png": "3002_l", "theme_s_oh_yes_i_am.png": "3002_s", "theme_l_so_what.png": "3003_l", "theme_s_so_what.png": "3003_s", "theme_l_365.png": "3004_l", "theme_s_365.png": "3004_s", "theme_l_my_number_1.png": "3005_l", "theme_s_my_number_1.png": "3005_s", "theme_l_im_so_bad.png": "3006_l", "theme_s_im_so_bad.png": "3006_s", "theme_l_who_am_i.png": "3007_l", "theme_s_who_am_i.png": "3007_s", "theme_l_four_seasons.png": "3008_l", "theme_s_four_seasons.png": "3008_s", "theme_l_fall_again.png": "4001_l", "theme_s_fall_again.png": "4001_s", "theme_l_why_not.png": "4002_l", "theme_s_why_not.png": "4002_s", "theme_l_oops.png": "4003_l", "theme_s_oops.png": "4003_s", "theme_l_voice.png": "4004_l", "theme_s_voice.png": "4004_s", "theme_l_hide_seek.png": "4005_l", "theme_s_hide_seek.png": "4005_s", "theme_l_your_voice.png": "4006_l", "theme_s_your_voice.png": "4006_s", "theme_l_universe.png": "4007_l", "theme_s_universe.png": "4007_s", "theme_l_i_love_myself.png": "4008_l", "theme_s_i_love_myself.png": "4008_s", "theme_l_dont_mind.png": "4009_l", "theme_s_dont_mind.png": "4009_s", "theme_l_dam_di_dam.png": "4010_l", "theme_s_dam_di_dam.png": "4010_s", "theme_l_i_like_it_like_that.png": "4011_l", "theme_s_i_like_it_like_that.png": "4011_s", "theme_l_starlight.png": "4012_l", "theme_s_starlight.png": "4012_s", "theme_l_ptt.png": "5001_l", "theme_s_ptt.png": "5001_s", "theme_l_be_honest.png": "5002_l", "theme_s_be_honest.png": "5002_s", "theme_l_wow.png": "5003_l", "theme_s_wow.png": "5003_s", "theme_l_dance_on_my_own.png": "5004_l", "theme_s_dance_on_my_own.png": "5004_s", "theme_l_time_to_shine.png": "5005_l", "theme_s_time_to_shine.png": "5005_s", "theme_l_a_different_night.png": "5006_l", "theme_s_a_different_night.png": "5006_s", "theme_l_paint_the_town.png": "5007_l", "theme_s_paint_the_town.png": "5007_s", "theme_l_ur.png": "5008_l", "theme_s_ur.png": "5008_s", "theme_l_hury_hury.png": "5009_l", "theme_s_hury_hury.png": "5009_s", "theme_l_every_night.png": "5010_l", "theme_s_every_night.png": "5010_s", "theme_l_need_u.png": "6001_l", "theme_s_need_u.png": "6001_s", "theme_l_pale_blue_dot.png": "6002_l", "theme_s_pale_blue_dot.png": "6002_s", "theme_l_loonatheworld.png": "6003_l", "theme_s_loonatheworld.png": "6003_s", "theme_l_flip_that.png": "6004_l", "theme_s_flip_that.png": "6004_s", "theme_l_playback.png": "6005_l", "theme_s_playback.png": "6005_s", "theme_l_pose.png": "6006_l", "theme_s_pose.png": "6006_s", "theme_l_bring_the_light.png": "6007_l", "theme_s_bring_the_light.png": "6007_s", "theme_l_go_my_way.png": "6008_l", "theme_s_go_my_way.png": "6008_s", "theme_l_that_that.png": "6009_l", "theme_s_that_that.png": "6009_s", "theme_l_under_the_sky.png": "6010_l", "theme_s_under_the_sky.png": "6010_s", "theme_l_heejin.png": "7001_l", "theme_s_heejin.png": "7001_s", "theme_l_hyunjin.png": "8003_l", "theme_s_hyunjin.png": "8003_s", "theme_l_be_there.png": "8002_l", "theme_s_be_there.png": "8002_s", "theme_l_haseul.png": "9001_l", "theme_s_haseul.png": "9001_s", "theme_l_the_carol.png": "9002_l", "theme_s_the_carol.png": "9002_s", "theme_l_yeojin.png": "10001_l", "theme_s_yeojin.png": "10001_s", "theme_l_yeojin_.png": "10002_l", "theme_s_yeojin_.png": "10002_s", "theme_l_vivi.png": "11003_l", "theme_s_vivi.png": "11003_s", "theme_l_i_need_you.png": "11002_l", "theme_s_i_need_you.png": "11002_s", "theme_l_kim_lip.png": "12001_l", "theme_s_kim_lip.png": "12001_s", "theme_l_twilight.png": "12002_l", "theme_s_twilight.png": "12002_s", "theme_l_queenlip.png": "12003_l", "theme_s_queenlip.png": "12003_s", "theme_l_jinsoul.png": "13001_l", "theme_s_jinsoul.png": "13001_s", "theme_l_love_letter.png": "13002_l", "theme_s_love_letter.png": "13002_s", "theme_l_jindori.png": "13003_l", "theme_s_jindori.png": "13003_s", "theme_l_choerry.png": "14001_l", "theme_s_choerry.png": "14001_s", "theme_l_puzzle.png": "14002_l", "theme_s_puzzle.png": "14002_s", "theme_l_cherry.png": "14003_l", "theme_s_cherry.png": "14003_s", "theme_l_yves.png": "15001_l", "theme_s_yves.png": "15001_s", "theme_l_d1.png": "15002_l", "theme_s_d1.png": "15002_s", "theme_l_go_won.png": "16001_l", "theme_s_go_won.png": "16001_s", "theme_l_my_one_only.png": "16002_l", "theme_s_my_one_only.png": "16002_s", "theme_l_gowon.png": "16003_l", "theme_s_gowon.png": "16003_s", "theme_l_olivia_hye.png": "17001_l", "theme_s_olivia_hye.png": "17001_s", "theme_l_rosy.png": "17002_l", "theme_s_rosy.png": "17002_s", "theme_l_oliviahye.png": "17003_l", "theme_s_oliviahye.png": "17003_s", "theme_l_love_live.png": "18001_l", "theme_s_love_live.png": "18001_s", "theme_l_a_valentine_girl.png": "18002_l", "theme_s_a_valentine_girl.png": "18002_s", "theme_l_you_and_me.png": "18003_l", "theme_s_you_and_me.png": "18003_s", "theme_l_rain_51db.png": "19001_l", "theme_s_rain_51db.png": "19001_s", "theme_l_sonatine.png": "19002_l", "theme_s_sonatine.png": "19002_s", "theme_l_fairy_tale.png": "19003_l", "theme_s_fairy_tale.png": "19003_s", "theme_l_loonatic.png": "20001_l", "theme_s_loonatic.png": "20001_s", "theme_l_girl_front.png": "20002_l", "theme_s_girl_front.png": "20002_s", "theme_l_sweet_crazy_love.png": "21001_l", "theme_s_sweet_crazy_love.png": "21001_s", "theme_l_uncover.png": "21002_l", "theme_s_uncover.png": "21002_s", "theme_l_chuu.png": "22001_l", "theme_s_chuu.png": "22001_s"};
+                var cardbookThemeLogoMap = {"theme_l_hi_high.png": "1001_l", "theme_s_hi_high.png": "1001_s", "theme_l_heat.png": "1002_l", "theme_s_heat.png": "1002_s", "theme_l_stylish.png": "1003_l", "theme_s_stylish.png": "1003_s", "theme_l_take_me_high.png": "15003_l", "theme_s_take_me_high.png": "15003_s", "theme_l_perfect_love.png": "1005_l", "theme_s_perfect_love.png": "1005_s", "theme_l_favorite.png": "1006_l", "theme_s_favorite.png": "1006_s", "theme_l_you_know_you_know.png": "1007_l", "theme_s_you_know_you_know.png": "1007_s", "theme_l_only_you_love.png": "1008_l", "theme_s_only_you_love.png": "1008_s", "theme_l_make_you_mine.png": "1009_l", "theme_s_make_you_mine.png": "1009_s", "theme_l_butterfly.png": "2001_l", "theme_s_butterfly.png": "2001_s", "theme_l_satellite.png": "2002_l", "theme_s_satellite.png": "2002_s", "theme_l_where_you_at.png": "2003_l", "theme_s_where_you_at.png": "2003_s", "theme_l_colors.png": "2004_l", "theme_s_colors.png": "2004_s", "theme_l_curiosity.png": "2005_l", "theme_s_curiosity.png": "2005_s", "theme_l_wing_wing_wing.png": "2006_l", "theme_s_wing_wing_wing.png": "2006_s", "theme_l_wanna_go.png": "2007_l", "theme_s_wanna_go.png": "2007_s", "theme_l_number1.png": "3001_l", "theme_s_number1.png": "3001_s", "theme_l_oh_yes_i_am.png": "3002_l", "theme_s_oh_yes_i_am.png": "3002_s", "theme_l_so_what.png": "3003_l", "theme_s_so_what.png": "3003_s", "theme_l_365.png": "3004_l", "theme_s_365.png": "3004_s", "theme_l_my_number_1.png": "3005_l", "theme_s_my_number_1.png": "3005_s", "theme_l_im_so_bad.png": "3006_l", "theme_s_im_so_bad.png": "3006_s", "theme_l_who_am_i.png": "3007_l", "theme_s_who_am_i.png": "3007_s", "theme_l_four_seasons.png": "3008_l", "theme_s_four_seasons.png": "3008_s", "theme_l_fall_again.png": "4001_l", "theme_s_fall_again.png": "4001_s", "theme_l_why_not.png": "4002_l", "theme_s_why_not.png": "4002_s", "theme_l_oops.png": "4003_l", "theme_s_oops.png": "4003_s", "theme_l_voice.png": "4004_l", "theme_s_voice.png": "4004_s", "theme_l_hide_seek.png": "4005_l", "theme_s_hide_seek.png": "4005_s", "theme_l_your_voice.png": "4006_l", "theme_s_your_voice.png": "4006_s", "theme_l_universe.png": "4007_l", "theme_s_universe.png": "4007_s", "theme_l_i_love_myself.png": "4008_l", "theme_s_i_love_myself.png": "4008_s", "theme_l_dont_mind.png": "4009_l", "theme_s_dont_mind.png": "4009_s", "theme_l_dam_di_dam.png": "4010_l", "theme_s_dam_di_dam.png": "4010_s", "theme_l_i_like_it_like_that.png": "4011_l", "theme_s_i_like_it_like_that.png": "4011_s", "theme_l_starlight.png": "4012_l", "theme_s_starlight.png": "4012_s", "theme_l_ptt.png": "5001_l", "theme_s_ptt.png": "5001_s", "theme_l_be_honest.png": "5002_l", "theme_s_be_honest.png": "5002_s", "theme_l_wow.png": "5003_l", "theme_s_wow.png": "5003_s", "theme_l_dance_on_my_own.png": "5004_l", "theme_s_dance_on_my_own.png": "5004_s", "theme_l_time_to_shine.png": "5005_l", "theme_s_time_to_shine.png": "5005_s", "theme_l_a_different_night.png": "5006_l", "theme_s_a_different_night.png": "5006_s", "theme_l_paint_the_town.png": "5007_l", "theme_s_paint_the_town.png": "5007_s", "theme_l_ur.png": "5008_l", "theme_s_ur.png": "5008_s", "theme_l_hury_hury.png": "5009_l", "theme_s_hury_hury.png": "5009_s", "theme_l_every_night.png": "5010_l", "theme_s_every_night.png": "5010_s", "theme_l_need_u.png": "6001_l", "theme_s_need_u.png": "6001_s", "theme_l_pale_blue_dot.png": "6002_l", "theme_s_pale_blue_dot.png": "6002_s", "theme_l_loonatheworld.png": "6003_l", "theme_s_loonatheworld.png": "6003_s", "theme_l_flip_that.png": "6004_l", "theme_s_flip_that.png": "6004_s", "theme_l_playback.png": "6005_l", "theme_s_playback.png": "6005_s", "theme_l_pose.png": "6006_l", "theme_s_pose.png": "6006_s", "theme_l_bring_the_light.png": "6007_l", "theme_s_bring_the_light.png": "6007_s", "theme_l_go_my_way.png": "6008_l", "theme_s_go_my_way.png": "6008_s", "theme_l_that_that.png": "6009_l", "theme_s_that_that.png": "6009_s", "theme_l_under_the_sky.png": "6010_l", "theme_s_under_the_sky.png": "6010_s", "theme_l_heejin.png": "7001_l", "theme_s_heejin.png": "7001_s", "theme_l_hyunjin.png": "8003_l", "theme_s_hyunjin.png": "8003_s", "theme_l_be_there.png": "8002_l", "theme_s_be_there.png": "8002_s", "theme_l_haseul.png": "9001_l", "theme_s_haseul.png": "9001_s", "theme_l_the_carol.png": "9002_l", "theme_s_the_carol.png": "9002_s", "theme_l_yeojin.png": "10001_l", "theme_s_yeojin.png": "10001_s", "theme_l_yeojin_.png": "10002_l", "theme_s_yeojin_.png": "10002_s", "theme_l_vivi.png": "11003_l", "theme_s_vivi.png": "11003_s", "theme_l_i_need_you.png": "11002_l", "theme_s_i_need_you.png": "11002_s", "theme_l_kim_lip.png": "12001_l", "theme_s_kim_lip.png": "12001_s", "theme_l_twilight.png": "12002_l", "theme_s_twilight.png": "12002_s", "theme_l_queenlip.png": "12003_l", "theme_s_queenlip.png": "12003_s", "theme_l_jinsoul.png": "13001_l", "theme_s_jinsoul.png": "13001_s", "theme_l_love_letter.png": "13002_l", "theme_s_love_letter.png": "13002_s", "theme_l_jindori.png": "13003_l", "theme_s_jindori.png": "13003_s", "theme_l_choerry.png": "14001_l", "theme_s_choerry.png": "14001_s", "theme_l_puzzle.png": "14002_l", "theme_s_puzzle.png": "14002_s", "theme_l_cherry.png": "14003_l", "theme_s_cherry.png": "14003_s", "theme_l_yves.png": "15001_l", "theme_s_yves.png": "15001_s", "theme_l_d1.png": "15002_l", "theme_s_d1.png": "15002_s", "theme_l_go_won.png": "16001_l", "theme_s_go_won.png": "16001_s", "theme_l_my_one_only.png": "16002_l", "theme_s_my_one_only.png": "16002_s", "theme_l_gowon.png": "16003_l", "theme_s_gowon.png": "16003_s", "theme_l_olivia_hye.png": "17001_l", "theme_s_olivia_hye.png": "17001_s", "theme_l_rosy.png": "17002_l", "theme_s_rosy.png": "17002_s", "theme_l_oliviahye.png": "17003_l", "theme_s_oliviahye.png": "17003_s", "theme_l_love_live.png": "18001_l", "theme_s_love_live.png": "18001_s", "theme_l_a_valentine_girl.png": "18002_l", "theme_s_a_valentine_girl.png": "18002_s", "theme_l_you_and_me.png": "18003_l", "theme_s_you_and_me.png": "18003_s", "theme_l_rain_51db.png": "19001_l", "theme_s_rain_51db.png": "19001_s", "theme_l_sonatine.png": "19002_l", "theme_s_sonatine.png": "19002_s", "theme_l_fairy_tale.png": "19003_l", "theme_s_fairy_tale.png": "19003_s", "theme_l_loonatic.png": "20001_l", "theme_s_loonatic.png": "20001_s", "theme_l_girl_front.png": "20002_l", "theme_s_girl_front.png": "20002_s", "theme_l_sweet_crazy_love.png": "21001_l", "theme_s_sweet_crazy_love.png": "21001_s", "theme_l_uncover.png": "21002_l", "theme_s_uncover.png": "21002_s", "theme_l_chuu.png": "22001_l", "theme_s_chuu.png": "22001_s", "theme_l_love4eva.png": "23001_l", "theme_s_love4eva.png": "23001_s"};
                 var cardbookThemeBadges = {"1001": [], "1002": [901], "1003": [902, 903], "1004": [901], "1005": [902, 903], "1007": [901], "1008": [901], "1009": [901], "2002": [901], "2003": [902, 903], "2004": [901], "2005": [902, 903], "2007": [901], "3003": [901], "3004": [901], "3005": [901], "3006": [901], "3007": [901], "3008": [901], "4002": [901], "4003": [901], "4004": [901], "4005": [901], "4006": [901], "4007": [901], "4009": [901], "4010": [901], "4011": [901], "4012": [901], "5002": [901], "5003": [902, 903], "5004": [901], "5005": [902, 903], "5006": [901], "5007": [901], "5008": [901], "5009": [901], "5010": [901], "6002": [901, 902], "6004": [901], "6005": [901], "6007": [902, 903], "6008": [901], "6010": [901], "7002": [901], "7003": [901, 902], "8002": [901], "8003": [901, 902], "9002": [901], "9003": [901, 902], "10002": [901], "10003": [901, 902], "11002": [901], "11003": [901, 902], "12002": [901], "12003": [901, 902], "13002": [901], "13003": [901, 902], "14002": [901], "14003": [901, 902], "15002": [901], "15003": [901, 902], "16002": [901], "16003": [901, 902], "17002": [901], "17003": [901, 902], "18002": [901], "19002": [901], "20002": [901]};
 
                 function getBaseGroupCode(gc) {
@@ -13615,6 +13636,7 @@ function initIl2Cpp(module) {
                     if (gc >= 20001 && gc <= 20002) return 20001;
                     if (gc >= 21001 && gc <= 21002) return 21001;
                     if (gc >= 22001 && gc <= 22003) return 22001;
+                    if (gc >= 23001 && gc <= 23004) return 23001;
                     var directEmb = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/aweoijs/" + gc + ".i.bytes";
                     if (fileExists(directEmb) || fileExists(directEmb + ".png")) return gc;
                     var gMetaBase = getGroupMetadata(gc);

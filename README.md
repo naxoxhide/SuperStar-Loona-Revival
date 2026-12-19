@@ -15,14 +15,14 @@
 
 1. **On-Device Standalone Offline Engine (`app/src/main/assets/libscript.js`):**
    - Intercepts internal networking (`BestHTTP`, `URLsControl`, `WWWFile`, `AssetControl`) to resolve requests directly against local storage (`/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/`).
-   - Persists full player state (`player_profile.json`, equipped cards across all 22 OT12/sub-unit/soloist groups, card levels/grades, RP, Diamonds, headphones, clear scores, favorite groups, and Lobby wallpaper).
+   - Persists full player state (`player_profile.json`, equipped cards across all 23 OT12/sub-unit/soloist groups, card levels/grades, RP, Diamonds, headphones, clear scores, favorite groups, and Lobby wallpaper).
 2. **Dalcomsoft Cryptography & Data Tooling (`tools/crypto/`, `tools/deploy/`):**
    - Decodes and inspects Dalcomsoft's `.bin` configuration tables (`msd`, `cdd`, `tmd`, `gcd`, `atd`, `cbd`, `cid`, `lbg`, `prd`, `url_shared_map`, etc.) into structured JSON tables under `asiudgasg/sdisgkdc/`.
 3. **IL2CPP Instrumentation & Client Patches:**
    - ARM64 / ARMv7 symbol analysis via `dump/dump.cs` (`il2cpp_runtime_invoke`, native RVA trampolines, GOT metadata patching, `libunity.so` TLS/crash shields, `libminiaudio.so` Vorbis audio sample-rate & EOF shields).
 4. **Dual-Flavor Android Build (`dev` & `standalone`):**
    - Fast iterative `dev` APK (~161 MB) for emulator/ADB workflows.
-   - Self-contained `standalone` release APK (~887 MB) bundling **8,764** actively used game assets (`standalone_files.zip`, 740 MB) with automatic first-launch extraction (`StandaloneSetupActivity`)—ready to install directly on physical Android phones without `adb push`.
+   - Self-contained `standalone` release APK (~887 MB) bundling **8,937** actively used game assets (`standalone_files.zip`, 753 MB) with automatic first-launch extraction (`StandaloneSetupActivity`)—ready to install directly on physical Android phones without `adb push`.
 
 ---
 
@@ -40,13 +40,14 @@
   - Full **Equip**, **Auto Equip**, **Unequip All**, **Card Lock**, **Favorite Card**, **Power Up**, **S5 → R1 Upgrade** (up to `R50`), **Theme Exchanger**, and **Bundle Sell** with persistent **RP** and **Diamond** accounting.
   - Complete **Card Book** browsing, normal & prism views, theme/card collection point tiers (`cac.json`), and up to 5 favorite groups.
 - **Rhythm Gameplay, First Clear Rewards & Calibration:**
-  - Offline playback across **92 tracks** (`SelectMusicScene` → `IngameLoadingScene` → `IngameScene` → `ResultScene`), loading `.a.bytes` Vorbis audio and `.seq` beatmaps natively.
+  - Offline playback across **94 tracks** (`SelectMusicScene` → `IngameLoadingScene` → `IngameScene` → `ResultScene`), loading `.a.bytes` Vorbis audio and `.seq` beatmaps natively.
   - **Native First Clear Card Pack Reward (`Custom/Popup_Card_Get`):** Completing any song for the first time at a given difficulty (`Easy`, `Normal`, `Hard`, non-Rehearsal) automatically triggers the native animated card envelope in `ResultScene`, awarding 1 Grade C (`level 1`, non-Prism) card matched to the song's theme/group and persisting it to `player_profile.json`, `InventoryControl`, and `CardBook`.
   - **Settings → Check Timing (`TouchSync` / `AutoSync`):** Full offline timing calibration with local background and `sync.a.bytes` / `sync.seq` beatmap.
   - **Chuu Integration:** Added Chuu (`22001..22006`) across `lcd.json`, `grd.json`, `atd.json`, `tmd.json`, `cdd.json`, `prd.json`, and `msd.json`, making ***Heart Attack (츄) [Verse 1]*** playable end-to-end with Vocal/Dance/Rhythm cards, handwritten/regular logos, album cover, in-game background, and result cards.
+  - **LOONA yyxy (`beauty&thebeat`) Integration:** Added the 4-member subunit (`23001`: Yves, Chuu, Go Won, Olivia Hye) with Normal & Prism cards (`23001..23008`), official album cover (`woeiurty/`), full-resolution framed gameplay background (`hcxjx/`), custom `EmptyCard`s, 4 profile avatars (`prd.json`), and 2 playable tracks (***love4eva (Feat. Grimes)*** and ***one way***) across Easy/Normal/Hard.
   - Persistent high scores, rainbow clear stars, RP rewards, and authentic headphone consumption (`20/20` max, `20-minute` recharge timer persisted offline).
 - **User Profile & Lobby Wallpapers:**
-  - Full `My Info` and `Edit My Info` flows: nickname, status message, profile colors, Favorite Card/Theme, `76` Lobby wallpapers (`11` free base), and all **756/756** disk-backed profile avatars (`halwuiefjs/` + `xcvzbnsdosi/`, including Chuu) with zero missing silhouettes.
+  - Full `My Info` and `Edit My Info` flows: nickname, status message, profile colors, Favorite Card/Theme, `76` Lobby wallpapers (`11` free base), and all **760/760** disk-backed profile avatars (`halwuiefjs/` + `xcvzbnsdosi/`, including Chuu and yyxy) with zero missing silhouettes.
 
 ---
 

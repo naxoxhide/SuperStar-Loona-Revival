@@ -21,7 +21,8 @@
     19001,
     20001,
     21001,
-    22001
+    22001,
+    23001
   ],
   "groups": {
     "1001": {
@@ -500,6 +501,23 @@
         22001,
         22002,
         22003
+      ]
+    },
+    "23001": {
+      "code": 23001,
+      "name": "beauty&thebeat",
+      "analyticsData": "beauty&thebeat",
+      "equipableSlot": 4,
+      "emblemPath": "asiudgasg/asodhsg/aweoijs/23001.i.bytes",
+      "orderIndex": 22,
+      "themeCodes": [
+        23001
+      ],
+      "artistCodes": [
+        23001,
+        23002,
+        23003,
+        23004
       ]
     }
   },
@@ -1985,6 +2003,58 @@
       "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/22003.i.bytes",
       "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/22003_s.i.bytes",
       "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/22003_l.i.bytes"
+    },
+    "23001": {
+      "code": 23001,
+      "group": 23001,
+      "localeName": 10000109,
+      "birthday": 10050109,
+      "artistType": 1,
+      "name": "Yves",
+      "analyticsData": "beauty&thebeat_Yves",
+      "orderIndex": 0,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1009.i.bytes",
+      "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/23001_s.i.bytes",
+      "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/23001_l.i.bytes"
+    },
+    "23002": {
+      "code": 23002,
+      "group": 23001,
+      "localeName": 10000145,
+      "birthday": 10050112,
+      "artistType": 1,
+      "name": "Chuu",
+      "analyticsData": "beauty&thebeat_Chuu",
+      "orderIndex": 1,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/23002.i.bytes",
+      "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/23002_s.i.bytes",
+      "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/23002_l.i.bytes"
+    },
+    "23003": {
+      "code": 23003,
+      "group": 23001,
+      "localeName": 10000110,
+      "birthday": 10050110,
+      "artistType": 1,
+      "name": "Go Won",
+      "analyticsData": "beauty&thebeat_Go Won",
+      "orderIndex": 2,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1010.i.bytes",
+      "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/23003_s.i.bytes",
+      "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/23003_l.i.bytes"
+    },
+    "23004": {
+      "code": 23004,
+      "group": 23001,
+      "localeName": 10000111,
+      "birthday": 10050111,
+      "artistType": 1,
+      "name": "Olivia Hye",
+      "analyticsData": "beauty&thebeat_Olivia Hye",
+      "orderIndex": 3,
+      "nameImagePath": "asiudgasg/asodhsg/vhydigygvd/1011.i.bytes",
+      "emptyImageSmall": "asiudgasg/asodhsg/sdhgauwehdnu/23004_s.i.bytes",
+      "emptyImageLarge": "asiudgasg/asodhsg/sdhgauwehdnu/23004_l.i.bytes"
     }
   },
   "themes": {
@@ -3186,6 +3256,18 @@
       "themePercentage": 20,
       "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/22001_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/22001_l.i.bytes",
+      "cardbookMarkCode": "[904]"
+    },
+    "23001": {
+      "code": 23001,
+      "name": "love4eva",
+      "analyticsData": "beauty&thebeat_love4eva",
+      "limitedType": 0,
+      "themeTypeCode": 0,
+      "effectType": 0,
+      "themePercentage": 20,
+      "smallImagePath": "asiudgasg/asodhsg/agewfcbxhaa/23001_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/agewfcbxhaa/23001_l.i.bytes",
       "cardbookMarkCode": "[904]"
     }
   },
@@ -20774,6 +20856,94 @@
       "intensifyPercentage": 0,
       "smallImagePath": "asiudgasg/asodhsg/wadceg/22006_s.i.bytes",
       "largeImagePath": "asiudgasg/asodhsg/wadceg/22006_l.i.bytes"
+    },
+    "23001": {
+      "code": 23001,
+      "groupID": 23001,
+      "artistID": 23001,
+      "theme": 23001,
+      "type": 0,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23001_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23001_l.i.bytes"
+    },
+    "23002": {
+      "code": 23002,
+      "groupID": 23001,
+      "artistID": 23002,
+      "theme": 23001,
+      "type": 0,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23002_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23002_l.i.bytes"
+    },
+    "23003": {
+      "code": 23003,
+      "groupID": 23001,
+      "artistID": 23003,
+      "theme": 23001,
+      "type": 0,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23003_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23003_l.i.bytes"
+    },
+    "23004": {
+      "code": 23004,
+      "groupID": 23001,
+      "artistID": 23004,
+      "theme": 23001,
+      "type": 0,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23004_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23004_l.i.bytes"
+    },
+    "23005": {
+      "code": 23005,
+      "groupID": 23001,
+      "artistID": 23001,
+      "theme": 23001,
+      "type": 1,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23005_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23005_l.i.bytes"
+    },
+    "23006": {
+      "code": 23006,
+      "groupID": 23001,
+      "artistID": 23002,
+      "theme": 23001,
+      "type": 1,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23006_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23006_l.i.bytes"
+    },
+    "23007": {
+      "code": 23007,
+      "groupID": 23001,
+      "artistID": 23003,
+      "theme": 23001,
+      "type": 1,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23007_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23007_l.i.bytes"
+    },
+    "23008": {
+      "code": 23008,
+      "groupID": 23001,
+      "artistID": 23004,
+      "theme": 23001,
+      "type": 1,
+      "material": 0,
+      "intensifyPercentage": 0,
+      "smallImagePath": "asiudgasg/asodhsg/wadceg/23008_s.i.bytes",
+      "largeImagePath": "asiudgasg/asodhsg/wadceg/23008_l.i.bytes"
     }
   }
 }

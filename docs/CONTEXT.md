@@ -6329,3 +6329,42 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
   - Perfil final: `rhythmPoint: 300000`, `diamond: 2000`, `tutorialStep: -1`, `welcomeBonusClaimed: true`, `welcomePackClaimed: true`, `cardCount: 5`, `corruptCards: 0`, CardBook `ALL CARDS COLLECTION: P 5 / 200`.
 * **Reinicio en frío (Pass 2):** **0** repeticiones del pop-up Revival ni del sobre de bienvenida; balances (`300,000 RP`, `2,000 Diamantes`) y `5` cartas intactas; PID vivo sin crashes.
 * **Live Theme WIP (Inglés `enUS` + Español `esES`):** clic en `Live Book` desde `CardBookScene` bloqueado limpiamente con pop-up localizado (`"Live Theme is currently under construction and will be available in the next release."` / `"Live Theme está en construcción y saldrá en la siguiente release."`), permaneciendo en la escena actual sin cargar `LiveThemeBookScene`.
+
+---
+
+### ✅ CHECKPOINT 74 — Integración Completa de LOONA yyxy (`beauty&thebeat`, Grupo `23001`, 4 Integrantes) + Fix de Emblemas en `PROFILE SELECT` / `SelectMusic` (2026-12-19)
+
+#### 1. Texturas, Cartas, EmptyCards, Profile Pictures y Portada Oficial
+* **Cartas reordenadas (`wadceg/23001..23008_{l,s}.i.bytes.png`):** reordenadas desde `22007..220014` al orden oficial LOONA (**Normal `type=0`:** `23001` Yves, `23002` Chuu, `23003` Go Won, `23004` Olivia Hye; **Prism `type=1`:** `23005` Yves, `23006` Chuu, `23007` Go Won, `23008` Olivia Hye) y eliminados los archivos mal numerados `22007..220014`.
+* **4 EmptyCards (`sdhgauwehdnu/23001..23004_{l,s}.i.bytes.png`, `226×318` / `85×120` RGBA):** generadas al estilo oficial (retrato desaturado/oscurecido con bordes redondeados, emblema `aweoijs/23001` arriba-izquierda y nombre de miembro abajo-derecha, incluyendo recorte limpio de `vhydigygvd/23002.i.bytes.png` para Chuu).
+* **4 Profile Pictures (`halwuiefjs/23001..23004.i.bytes.png`, `122×122` RGBA circular):** recortadas desde las 4 fotos oficiales (Yves, Chuu, Go Won, Olivia Hye) y registradas en `prd.json` (`total=760`).
+* **Emblema, Logos de Tema, Best CardBook, Fondos Ingame y Portada Oficial:**
+  - Logos de tema `agewfcbxhaa/23001_{s,l}.i.bytes.png` (`149×22`, `233×45` RGBA) adaptados desde `aweoijs/23001`.
+  - Best CardBook `foewghkc/23001.i.bytes.png` (`480×264`) e Ingame backgrounds `hcxjx/{23001,23002}.i.bytes.png` (`1024×1024`) desde `foewghkc/22002`.
+  - Portada oficial del álbum `beauty&thebeat` (`256×256` RGB) integrada como `woeiurty/23001.i.bytes.png` y `woeiurty/23002.i.bytes.png` (eliminando las portadas temporales).
+
+#### 2. Audio, Beatmaps y Tablas JSON (`app/src/files/asiudgasg/`)
+* **Canciones desplegadas desde `app/src/files/unused/`:**
+  - **`23001` — `love4eva (Feat. Grimes) [Verse 1]`:** audio completo + preview (`dslkjfsdalhh/23001.a.bytes`, `asdlkasdqoweirypqwier/23001.a.bytes`) y beatmaps `aweid/23001_{4,7,13}.seq` (**306 / 438 / 858 notas**).
+  - **`23002` — `one way [Verse 1]`:** audio completo + preview (`dslkjfsdalhh/23002.a.bytes`, `asdlkasdqoweirypqwier/23002.a.bytes`) y beatmaps `aweid/23002_{4,7,13}.seq` (**145 / 261 / 437 notas**).
+* **Tablas actualizadas:** `grd.json` (grupo `23001`, `equipableSlot=4`, `orderIndex=22`), `atd.json` (4 miembros `23001..23004`), `tmd.json` (tema Normal `23001`), `cdd.json` (8 cartas `23001..23008`), `msd.json` (2 canciones `23001..23002`, `cardRotation=2.0`, `artistCode="[23001,23002,23003,23004]"`), `prd.json` (4 perfiles `23001..23004`), `lcd.json`, `url_shared_map.json`, `url_version.json` y regeneración de `app/src/main/assets/data/card_metadata_map.json` (**1,481 cartas, 101 temas, 23 grupos, 118 artistas**).
+
+#### 3. Fix en `libscript.js` (Grupo `23001` + Bug de Emblema `[+ +] LOONA` en `PROFILE SELECT` y `SelectMusic`)
+* Registrado grupo `23001` en `PLAYABLE_GROUP_CODES`, `cardbookBgMap`, `cardbookEmblemMap`, `cardbookThemeLogoMap` y `getBaseGroupCode`.
+* **Root cause fix en `InventoryControl.GroupItem` (`0xB56E40`, `0xB56E7C`, `0xB56EB8`):** los getters leían `thisPtr.add(0x50)` (`ThemeCode`, que vale `0` sin tema equipado) en vez de leer `thisPtr.add(0x10)` (`GroupControl.Data`) → `0x10` (`GroupData`) → `0x10` (`code`), lo que causaba que todos los grupos mostraran `[+ +] LOONA` en **`PROFILE SELECT`** y en el carrusel izquierdo de **`SelectMusicScene`**. Reemplazado por `getGroupCodeFromGroupItem(thisPtr)` con callbacks blindados con `keepCb(...)`.
+
+#### 4. Empaquetado y QA Visual Completo en `emulator-5554` (`PASS ✅`)
+* `node --check`, `cmp -s` en `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`, `standalone_files.zip` (**8,937 archivos, 751.32 MB**, digest `69f7d9a5e3ddd4a6`), `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2) → **PASS**.
+* **QA visual verificado con capturas en vivo:**
+  - **CardBook (Página 3 + Detalle + Best CardBook):** 23 grupos, `beauty&thebeat` visible con emblema, Normal/Prism (`Yves R1`, `Chuu A Prism`) y las 4 EmptyCards limpias.
+  - **Inventory (`23 / 23`):** mazo de 4 slots (`Yves`, `Chuu`, `Go Won`, `Olivia Hye`) con `Group Theme: RAVE Lv 1 Beauty & The Beat`.
+  - **`PROFILE SELECT` (`ChangeGroupPopup` + `ChangeProfileNewPopup`):** todos los 23 grupos muestran ahora su emblema y nombre reales (sin `[+ +] LOONA`), y al entrar a **`beauty&thebeat`** aparecen los **4 avatares circulares nuevos** (`Yves 1997.05.24`, `Chuu 1999.10.20`, `Go Won 2000.11.19`, `Olivia Hye 2001.11.13`).
+  - **`SelectMusicScene`:** carrusel izquierdo con emblemas reales (`Max & Match`, `Chuu`, `Beauty & The Beat`) y ambas canciones (**`love4eva (Feat. Grimes)`** y **`one way`**) con la **portada oficial del disco `beauty&thebeat`**.
+  - **`IngameScene` (`love4eva` Easy):** fondo `1024×1024` con las 4 integrantes visible y nítido detrás de la pista, HUD de 4 cartas en rotación, BGM `23001.a.bytes` cargado por MiniAudio y notas de `23001_4.seq` cayendo sin errores ni crashes.
+* **Fix EmptyCards en barra inferior de `SelectMusicScene` (`ViewControl.GetSmallCardViewData` `0xABEB30` y `GetLargeCardViewData` `0xABE5FC`):**
+  - Agregado `allocCardSmallViewParams()` directo (`il2cpp_object_new` + `0xE49E98`) eliminando la llamada recursiva interna a `0xABEB30` en `createMockSmallCardParams` y `createMockEmptySmallCardParams`, y propagando `isStencil` (`0x55`).
+  - Cuando `cardItem` es `NULL` (slot sin carta equipada), `0xABEB30` ahora extrae `artistCode` y `smallEmptyImagePath` (`artistData + 0x38`) y devuelve `createMockEmptySmallCardParams(...)` en lugar del fallback hardcodeado `HeeJin R Lv50`, con ambos hooks (`0xABEB30` y `0xABE5FC`) blindados con `keepCb(...)`.
+  - **QA visual (`emulator-5554`, `PASS ✅`):** verificado en `SelectMusicScene` para **`beauty&thebeat`** (`Yves R1` + `Chuu A Prism` + `EmptyCard Go Won` + `EmptyCard Olivia Hye`), **`Chuu`** (3 EmptyCards oficiales), **`Love & Live`** (4 EmptyCards oficiales: HeeJin, HyunJin, HaSeul, ViVi) e `InventoryScene` sin regresiones ni crashes (`PID 17552` vivo).
+* **Mejora de fondo Ingame YYXY (`hcxjx/23001.i.bytes.png` y `23002.i.bytes.png`, `v=26121902`):**
+  - Reemplazado el fondo anterior (derivado de `foewghkc/22002`) por la foto completa `1000×1000` reescalada a `1024×1024` RGB PNG (Lanczos) con desplazamiento vertical óptimo `+62 px` y extensión difuminada de cielo fuera de cámara (`y = 0..62`), actualizando `msd.json`, `url_shared_map.json`, `url_version.json` y `standalone_files.zip`.
+  - **QA visual (`emulator-5554`, `PASS ✅`):** verificado en vivo en `IngameScene` (`love4eva`, `PID 19060` vivo): **Yves** queda 100% visible debajo del HUD `SCORE` y las 4 integrantes (**Yves, Chuu, Go Won, Olivia Hye**) se visualizan nítidas y balanceadas detrás de la pista.
