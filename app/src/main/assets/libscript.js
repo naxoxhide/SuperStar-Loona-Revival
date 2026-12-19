@@ -1877,7 +1877,7 @@ function initIl2Cpp(module) {
                     var hadInvalidBg = false;
                     for (var sbi = 0; sbi < profile.equipedLobbyBgList.length; sbi++) {
                         var sbVal = parseInt(profile.equipedLobbyBgList[sbi], 10);
-                        if (!isNaN(sbVal) && sbVal >= 1001 && sbVal <= 1076) {
+                        if (!isNaN(sbVal) && sbVal >= 1001 && sbVal <= 1099) {
                             if (sanitizedBgList.indexOf(sbVal) === -1) sanitizedBgList.push(sbVal);
                         } else {
                             hadInvalidBg = true;
@@ -1887,7 +1887,7 @@ function initIl2Cpp(module) {
                         profile.equipedLobbyBgList = sanitizedBgList;
                     }
                 } else {
-                    profile.equipedLobbyBgList = (profile.repLobbyBgCode && profile.repLobbyBgCode >= 1001 && profile.repLobbyBgCode <= 1076)
+                    profile.equipedLobbyBgList = (profile.repLobbyBgCode && profile.repLobbyBgCode >= 1001 && profile.repLobbyBgCode <= 1099)
                         ? [parseInt(profile.repLobbyBgCode, 10)]
                         : [1007];
                 }
@@ -1895,7 +1895,7 @@ function initIl2Cpp(module) {
                     var defBg = (profile.equipedLobbyBgList.length > 0) ? profile.equipedLobbyBgList[0] : -1;
                     if (defBg < 1001 && profile.equipedLobbyBgList.length > 0) defBg = 1007;
                     profile.repLobbyBgCode = defBg;
-                } else if (profile.repLobbyBgCode > 0 && (profile.repLobbyBgCode < 1001 || profile.repLobbyBgCode > 1076)) {
+                } else if (profile.repLobbyBgCode > 0 && (profile.repLobbyBgCode < 1001 || profile.repLobbyBgCode > 1099)) {
                     profile.repLobbyBgCode = (profile.equipedLobbyBgList.length > 0) ? profile.equipedLobbyBgList[0] : -1;
                 }
                 if (!Array.isArray(profile.ownedProfiles)) profile.ownedProfiles = [];
@@ -2559,6 +2559,12 @@ function initIl2Cpp(module) {
             function deliverOfflineWelcomePack(onCompleteFn) {
                 try {
                     var p2 = loadPlayerProfile() || createDefaultProfile("Orbit");
+                    var _wpPrevCbSnap = null;
+                    try {
+                        if (typeof globalThis._snapshotCardBookGroupProgress === "function") {
+                            _wpPrevCbSnap = globalThis._snapshotCardBookGroupProgress();
+                        }
+                    } catch (eWpSnap) {}
                     var welcomeCards = [];
                     if (!p2.welcomePackClaimed) {
                         var genFn = globalThis.__generateOfflineRewardCards;
@@ -2581,7 +2587,7 @@ function initIl2Cpp(module) {
                     p2.inGameTutorialDone = true;
                     savePlayerProfile(p2);
                     try { setupUserControl(p2); } catch (eSuWp) {}
-                    try { if (typeof syncAccountOwnedCards === "function") syncAccountOwnedCards(); } catch (eScWp) {}
+                    try { if (typeof globalThis._syncAccountOwnedCards === "function") globalThis._syncAccountOwnedCards(); } catch (eScWp) {}
                     try { isCardBookDataEnsured = false; } catch (eCbWp) {}
 
                     if (welcomeCards.length > 0) {
@@ -2673,7 +2679,14 @@ function initIl2Cpp(module) {
                             cgp.add(0xD8).writeS32(2); // CardGetPopup.TYPE.Premium
                             cgp.add(0xDC).writeU8(0); // preEquip = false
 
-                            log("[🃏 WELCOME PACK] Opening native animated 5-Card Welcome Pack (Custom/Popup_Card_Get)!");
+                            var _wpUpgradedCnt = 0;
+                            try {
+                                if (typeof globalThis._syncAccountOwnedCards === "function") globalThis._syncAccountOwnedCards();
+                                if (_wpPrevCbSnap && typeof globalThis._markCardBookUpgradesAndRebuild === "function") {
+                                    _wpUpgradedCnt = globalThis._markCardBookUpgradesAndRebuild(_wpPrevCbSnap);
+                                }
+                            } catch (eWpGu) {}
+                            log("[🃏 WELCOME PACK] Opening native animated 5-Card Welcome Pack (Custom/Popup_Card_Get, cardbookUpgrades=" + _wpUpgradedCnt + ")!");
                             new NativeFunction(baseAddr.add(0xAAA0D0), "pointer", ["pointer", "pointer", "pointer", "pointer", "pointer", "bool", "bool", "pointer"])(
                                 createIl2CppString("Custom/Popup_Card_Get"), cgp, NULL, NULL, NULL, 1, 0, NULL
                             );
@@ -5306,11 +5319,24 @@ function initIl2Cpp(module) {
                                 if (typeof globalThis._hydrateEtapa2NativeControlsDirect === "function") {
                                     globalThis._hydrateEtapa2NativeControlsDirect(profTut);
                                 }
+                                var _skipTutStayOnTitle = function () {
+                                    try {
+                                        var pSkip = loadPlayerProfile() || profTut;
+                                        pSkip.inGameTutorialDone = true;
+                                        pSkip.tutorialStep = 0; // <= 0 -> enables native Profile -> SELECT WALLPAPER -> SELECT PROFILE & WALLPAPER / EQUIPAR
+                                        savePlayerProfile(pSkip);
+                                        setTimeout(function () {
+                                            hasTriggeredLobbyTransition = false;
+                                            isAtTouchToStart = true;
+                                        }, 350);
+                                        log("[🎓 TUTORIAL] User selected 'Skip' -> staying on TOUCH TO START (inGameTutorialDone=true, tutorialStep=0)!");
+                                    } catch (eSkT) { log("[-] [TUTORIAL] Skip stay-on-title error: " + eSkT.message); }
+                                };
                                 var _goToLobbyAfterTut = function () {
                                     try {
                                         var pSkip = loadPlayerProfile() || profTut;
                                         pSkip.inGameTutorialDone = true;
-                                        if (pSkip.tutorialStep === undefined) pSkip.tutorialStep = 0;
+                                        pSkip.tutorialStep = 0; // <= 0 -> Profile + Wallpaper
                                         savePlayerProfile(pSkip);
                                         if (globalTitleScene && !globalTitleScene.isNull()) {
                                             new NativeFunction(baseAddr.add(0xB23F38), "void", ["pointer"])(globalTitleScene);
@@ -5359,7 +5385,7 @@ function initIl2Cpp(module) {
                                     "Start tutorial",
                                     "Skip",
                                     _startOfficialTut,
-                                    _goToLobbyAfterTut
+                                    _skipTutStayOnTitle
                                 );
                                 return;
                             } catch (ePlayTut) {
@@ -5922,7 +5948,7 @@ function initIl2Cpp(module) {
                             var pEnd = loadPlayerProfile();
                             if (pEnd) {
                                 pEnd.inGameTutorialDone = true;
-                                if (pEnd.tutorialStep === undefined) pEnd.tutorialStep = 0;
+                                pEnd.tutorialStep = 0; // <= 0 -> Profile + Wallpaper
                                 savePlayerProfile(pEnd);
                             }
                             new NativeFunction(baseAddr.add(0xD41204), "void", ["int", "pointer"])(0, NULL); // GameControl.set_PlayMode(NORMAL=0)
@@ -6005,7 +6031,7 @@ function initIl2Cpp(module) {
                         if (!memberImg || memberImg.isNull()) return false;
                         var memberImgGo = getGoFn(memberImg);
 
-                        if (chosenBgId < 1001 || chosenBgId > 1076) {
+                        if (chosenBgId < 1001 || chosenBgId > 1099) {
                             if (memberImgGo && !memberImgGo.isNull()) setActiveFn(memberImgGo, 0);
                             try { new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 0, NULL); } catch (eDisImg) {}
                             try { ensureMainVideoPlayingAndVisible(); } catch (eVidShow) {}
@@ -6079,7 +6105,7 @@ function initIl2Cpp(module) {
                         var eqList = [];
                         for (var ei = 0; ei < rawEq.length; ei++) {
                             var cid = parseInt(rawEq[ei], 10);
-                            if (!isNaN(cid) && cid >= 1001 && cid <= 1076 && eqList.indexOf(cid) === -1) {
+                            if (!isNaN(cid) && cid >= 1001 && cid <= 1099 && eqList.indexOf(cid) === -1) {
                                 eqList.push(cid);
                             }
                         }
@@ -6089,7 +6115,7 @@ function initIl2Cpp(module) {
                         var chosenBgId = -1;
                         if (eqList.length > 0) {
                             var rep = (p && p.repLobbyBgCode !== undefined && p.repLobbyBgCode !== null) ? parseInt(p.repLobbyBgCode, 10) : -1;
-                            var repIdx = (!isNaN(rep) && rep >= 1001 && rep <= 1076) ? eqList.indexOf(rep) : -1;
+                            var repIdx = (!isNaN(rep) && rep >= 1001 && rep <= 1099) ? eqList.indexOf(rep) : -1;
                             if (repIdx !== -1) {
                                 lobbySlideshowIndex = repIdx;
                                 chosenBgId = rep;
@@ -6677,16 +6703,19 @@ function initIl2Cpp(module) {
                                 }
                             }
                             log("[🗃️ OWNED CARDS] Synced " + prof.inventoryCards.length + " cards (" + Object.keys(accountOwnedCards).length + " unique, " + Object.keys(accountOwnedPrismCards).length + " prism)!");
-                        } else {
+                        } else if (!prof) {
                             // Default starter fallback only before profile creation
                             for (var di = 1001; di <= 1011; di++) {
                                 accountOwnedCards[di] = { grade: 4, level: 50, isPrism: false };
                             }
+                        } else {
+                            log("[🗃️ OWNED CARDS] Synced 0 cards for brand-new profile!");
                         }
                     } catch (eSc) {
                         log("[-] Error in syncAccountOwnedCards: " + eSc.message);
                     }
                 }
+                globalThis._syncAccountOwnedCards = syncAccountOwnedCards;
                 syncAccountOwnedCards();
 
                 // grade: 0=C, 1=B, 2=A, 3=S, 4=R
@@ -18255,6 +18284,7 @@ function initIl2Cpp(module) {
                     return cachedDglInstance;
                 };
 
+                globalThis._ensureDisplayGroupList = ensureDisplayGroupList;
                 // Hook InventoryControl.get_DisplayGroupList (0xF2770C) to never return null
                 try {
                     Interceptor.replace(baseAddr.add(0xF2770C), keepCb(new NativeCallback(function (methodInfo) {
@@ -24078,39 +24108,135 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     log("[-] Error attaching CardIntensifyPopup monitoring: " + ePopMon.message);
                 }
 
-                // CommonPopupControl.OpenCardBookGradeupPopup (0xACB070) - Safe stub to prevent null reference crash on intensify complete
-                try {
-                    Interceptor.replace(baseAddr.add(0xACB070), keepCb(new NativeCallback(function(callback, showGradeUp, methodInfo) {
-                        log("[📖 CARDBOOK] OpenCardBookGradeupPopup intercepted offline! Invoking completion callback...");
-                        if (!callback.isNull()) {
-                            try {
-                                var methodPtr = callback.add(0x18).readPointer();
-                                var target = callback.add(0x10).readPointer();
-                                if (!methodPtr.isNull()) {
-                                    var rawCallbackFn = new NativeFunction(methodPtr, "void", ["pointer", "pointer"]);
-                                    rawCallbackFn(target, NULL);
-                                    log("[✅ CARDBOOK] Callback invoked directly via delegate.method_ptr!");
-                                } else {
-                                    var invokeFn = new NativeFunction(baseAddr.add(0x1DEBE44), "void", ["pointer", "pointer"]);
-                                    invokeFn(callback, NULL);
-                                    log("[✅ CARDBOOK] Callback invoked via Action.Invoke!");
-                                }
-                            } catch (eCb) {
-                                log("[-] Error invoking OpenCardBookGradeupPopup callback: " + eCb.message);
+                // Helpers for native ÁLBUM DE CARTAS (GradeUpPopup) when packs add new Collect Book cards
+                function snapshotCardBookGroupProgress() {
+                    var snap = {};
+                    try {
+                        var metaAll = getGlobalMetadata();
+                        var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
+                        for (var i = 0; i < playables.length; i++) {
+                            var gc = playables[i];
+                            var m = calculateOfflineGroupCardBookMetrics(gc);
+                            snap[gc] = {
+                                obtainedCards: m.obtainedCards || 0,
+                                currentPoint: m.currentPoint || 0,
+                                grade: m.grade || 0,
+                                level: m.level || 0
+                            };
+                        }
+                    } catch (eSnap) {}
+                    return snap;
+                }
+                globalThis._snapshotCardBookGroupProgress = snapshotCardBookGroupProgress;
+
+                function markCardBookUpgradesAndRebuild(prevSnap) {
+                    var upgraded = 0;
+                    try {
+                        ensureCardBookControlData(true);
+                        if (!prevSnap || typeof prevSnap !== "object") return 0;
+                        var metaAll = getGlobalMetadata();
+                        var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
+                        for (var i = 0; i < playables.length; i++) {
+                            var gc = playables[i];
+                            var prev = prevSnap[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0 };
+                            var cur = calculateOfflineGroupCardBookMetrics(gc);
+                            var improved = (cur.obtainedCards > prev.obtainedCards) ||
+                                           (cur.currentPoint > prev.currentPoint) ||
+                                           (cur.grade > prev.grade) ||
+                                           (cur.level > prev.level);
+                            var cbItem = allCbGroupItemMap[gc];
+                            if (improved && cbItem && !cbItem.isNull()) {
+                                cbItem.add(0x61).writeU8(1); // IsGradeup = true -> triggers native GradeUpPopup!
+                                upgraded++;
                             }
                         }
-                        try {
-                            var scClsGu = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "SceneControl");
-                            var scSfGu = (scClsGu && !scClsGu.isNull()) ? scClsGu.add(0xB8).readPointer() : NULL;
-                            if (!scSfGu.isNull() && scSfGu.add(0x78).readS32() <= 0) {
-                                showSceneGlobalFn();
-                                log("[👁️ CARDBOOK] Re-ensured active scene visibility after OpenCardBookGradeupPopup!");
+                        if (upgraded > 0) {
+                            log("[📖 CARDBOOK] Marked " + upgraded + " group(s) with IsGradeup=true for native GradeUpPopup!");
+                        }
+                    } catch (eMkGu) {
+                        log("[-] markCardBookUpgradesAndRebuild error: " + eMkGu.message);
+                    }
+                    return upgraded;
+                }
+                globalThis._markCardBookUpgradesAndRebuild = markCardBookUpgradesAndRebuild;
+
+                function hasAnyCardBookGradeupPending() {
+                    try {
+                        for (var i = 0; i < allCbGroupItemList.length; i++) {
+                            var item = allCbGroupItemList[i];
+                            if (item && !item.isNull() && item.add(0x61).readU8() === 1) return true;
+                        }
+                    } catch (eChkGu) {}
+                    return false;
+                }
+
+                // CommonPopupControl.OpenCardBookGradeupPopup (0xACB070) -> allow native GradeUpPopup when new cards updated CardBook, safe callback fallback otherwise
+                var origOpenCardBookGradeupPopup = null;
+                try {
+                    var origGuPtr = baseAddr.add(0xACB070);
+                    origOpenCardBookGradeupPopup = new NativeFunction(origGuPtr, "void", ["pointer", "bool", "pointer"]);
+                    Interceptor.replace(origGuPtr, keepCb(new NativeCallback(function(callback, showGradeUp, methodInfo) {
+                        var invokeCbFallback = function () {
+                            if (callback && !callback.isNull()) {
+                                try {
+                                    var methodPtr = callback.add(0x18).readPointer();
+                                    var target = callback.add(0x10).readPointer();
+                                    if (!methodPtr.isNull()) {
+                                        new NativeFunction(methodPtr, "void", ["pointer", "pointer"])(target, NULL);
+                                    } else {
+                                        new NativeFunction(baseAddr.add(0x1DEBE44), "void", ["pointer", "pointer"])(callback, NULL);
+                                    }
+                                } catch (eCb) {
+                                    log("[-] Error invoking OpenCardBookGradeupPopup callback: " + eCb.message);
+                                }
                             }
-                        } catch (eGuShw) {}
+                            try {
+                                var scClsGu = getClass("Assembly-CSharp", "com.dalcomsoft.project.app.control", "SceneControl");
+                                var scSfGu = (scClsGu && !scClsGu.isNull()) ? scClsGu.add(0xB8).readPointer() : NULL;
+                                if (!scSfGu.isNull() && scSfGu.add(0x78).readS32() <= 0) showSceneGlobalFn();
+                            } catch (eGuShw) {}
+                        };
+                        try {
+                            if (hasAnyCardBookGradeupPending()) {
+                                var myInfoPtr = new NativeFunction(baseAddr.add(0x11C53D4), "pointer", ["pointer"])(NULL);
+                                if (myInfoPtr && !myInfoPtr.isNull()) {
+                                    log("[📖 CARDBOOK] Opening native ÁLBUM DE CARTAS (GradeUpPopup) via OpenCardBookGradeupPopup!");
+                                    origOpenCardBookGradeupPopup(callback, 1, methodInfo);
+                                    return;
+                                }
+                            }
+                        } catch (eNativeGu) {
+                            log("[-] Native OpenCardBookGradeupPopup error (falling back): " + eNativeGu.message);
+                        }
+                        invokeCbFallback();
                     }, "void", ["pointer", "bool", "pointer"])));
-                    log("[+] Interceptor.replace installed on CommonPopupControl.OpenCardBookGradeupPopup (0xACB070)!");
+                    // Track active CardGetPopup via OnBuild (0x11D9B1C) and trigger native ÁLBUM DE CARTAS (GradeUpPopup) when Popup.Close (0x114B6C8) closes it
+                    var activeCardGetPopupPtr = NULL;
+                    Interceptor.attach(baseAddr.add(0x11D9B1C), {
+                        onEnter: function (args) {
+                            activeCardGetPopupPtr = args[0];
+                        }
+                    });
+                    Interceptor.attach(baseAddr.add(0x114B6C8), {
+                        onEnter: function (args) {
+                            try {
+                                if (activeCardGetPopupPtr && !activeCardGetPopupPtr.isNull() && args[0] && args[0].equals(activeCardGetPopupPtr)) {
+                                    activeCardGetPopupPtr = NULL;
+                                    if (hasAnyCardBookGradeupPending()) {
+                                        log("[📖 CARDBOOK] CardGetPopup closed -> scheduling native ÁLBUM DE CARTAS (GradeUpPopup)!");
+                                        setTimeout(function () {
+                                            if (hasAnyCardBookGradeupPending()) {
+                                                pendingSceneCommand = "eval:try{ new NativeFunction(baseAddr.add(0xACB070), 'void', ['pointer', 'bool', 'pointer'])(NULL, 1, NULL); }catch(eGuNe){ log('[-] CardGetPopup Close GradeUpPopup err: ' + eGuNe.message); }";
+                                            }
+                                        }, 350);
+                                    }
+                                }
+                            } catch (ePcGu) {}
+                        }
+                    });
+                    log("[+] Native-passthrough hook installed on CommonPopupControl.OpenCardBookGradeupPopup (0xACB070) + CardGetPopup close (0x11D9B1C/0x114B6C8)!");
                 } catch (eCbg) {
-                    log("[-] Error replacing OpenCardBookGradeupPopup: " + eCbg.message);
+                    log("[-] Error hooking OpenCardBookGradeupPopup: " + eCbg.message);
                 }
 
                 // InventoryControl.CheckIntensifyEvent (0xF2C14C) already replaced above (line 9112)
@@ -24707,7 +24833,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         for (var si = 0; si < lbsArr.length; si++) {
                             var lbsRow = lbsArr[si];
                             if (lbsRow && parseInt(lbsRow.sellType, 10) === 3) {
-                                lobbyBgFreeSet[parseInt(lbsRow.lobbyBgID || lbsRow.code, 10)] = true;
+                                var fBgId = parseInt(lbsRow.lobbyBgID || lbsRow.code, 10);
+                                lobbyBgFreeSet[fBgId] = parseInt(lbsRow.orderIndex, 10) || fBgId;
                             }
                         }
 
@@ -24915,7 +25042,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             if (clearDbgInfo && !clearDbgInfo.isNull()) {
                                                 new NativeFunction(baseAddr.add(0x23CE81C), "void", ["pointer", "pointer"])(defBgListPtr, clearDbgInfo);
                                             }
-                                            var freeCodes = Object.keys(lobbyBgFreeSet).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return a - b; });
+                                            var freeCodes = Object.keys(lobbyBgFreeSet).map(function (k) { return parseInt(k, 10); }).sort(function (a, b) { return (lobbyBgFreeSet[a] || a) - (lobbyBgFreeSet[b] || b); });
                                             if (addDbgInfo && !addDbgInfo.isNull()) {
                                                 var addDbgFn = new NativeFunction(baseAddr.add(0x23CE41C), "void", ["pointer", "pointer", "pointer"]);
                                                 for (var fbi = 0; fbi < freeCodes.length; fbi++) {
@@ -25603,6 +25730,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                             ensureProfileUserFields(p);
                             p.profileCode = parseInt(newCode, 10) || 1001;
+                            if (p.ownedProfiles.indexOf(p.profileCode) === -1) p.ownedProfiles.push(p.profileCode);
                             savePlayerProfile(p);
                             if (globalPlayerObj && !globalPlayerObj.isNull()) {
                                 globalPlayerObj.add(0x28).writeInt(p.profileCode);
@@ -25941,6 +26069,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 if (p.equipedLobbyBgList.indexOf(bgCode) === -1) {
                                     p.equipedLobbyBgList.push(bgCode);
                                 }
+                                if (p.ownedLobbyBgs.indexOf(bgCode) === -1) {
+                                    p.ownedLobbyBgs.push(bgCode);
+                                }
                                 log("[🖼️ LOBBY BG] Set leader wallpaper repLobbyBgCode=" + bgCode + " (equipped=" + JSON.stringify(p.equipedLobbyBgList) + ")");
                             }
                             savePlayerProfile(p);
@@ -26035,7 +26166,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                             var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                             ensureProfileUserFields(p);
-                            if (bgCode <= 1011 || p.ownedLobbyBgs.indexOf(bgCode) !== -1 || p.ownedLobbyBgs.indexOf(bgId) !== -1) {
+                            if (bgCode <= 1011 || lobbyBgFreeSet[bgCode] || p.ownedLobbyBgs.indexOf(bgCode) !== -1 || p.ownedLobbyBgs.indexOf(bgId) !== -1) {
                                 log("[🖼️ SHOP BUY BG] Already owned code=" + bgCode + " bgId=" + bgId);
                                 safeInvokeActionInt(cbPtr, 1000);
                                 return;
@@ -27966,9 +28097,21 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     }
                                 }
                                 if (synced > 0) {
+                                    var _prevCbSnap = null;
+                                    try {
+                                        if (typeof globalThis._snapshotCardBookGroupProgress === "function") {
+                                            _prevCbSnap = globalThis._snapshotCardBookGroupProgress();
+                                        }
+                                    } catch (eCbPre) {}
                                     sortLoonaCardItems();
                                     try { syncAccountOwnedCards(); } catch (eSyncOwned) {}
-                                    try { isCardBookDataEnsured = false; } catch (eCbInv) {}
+                                    try {
+                                        if (_prevCbSnap && typeof globalThis._markCardBookUpgradesAndRebuild === "function") {
+                                            globalThis._markCardBookUpgradesAndRebuild(_prevCbSnap);
+                                        } else {
+                                            isCardBookDataEnsured = false;
+                                        }
+                                    } catch (eCbInv) {}
                                     shopInventoryDirty = true;
                                     try { refreshActiveInventoryAfterShopChange(); } catch (eSyncNow) {}
                                     log("[🃏 SHOP SYNC] AddCardList registered " + synced + " new pack CardItems into live Inventory!");
@@ -28327,7 +28470,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         // 3c. MyLobbyControl.IsHaveBgState (0xFF4880) -> Own all 11 Free Wallpapers + persisted Event Wallpapers
                         Interceptor.replace(baseAddr.add(0xFF4880), keepCb(new NativeCallback(function (code, methodInfo) {
                             var bgCode = (code & 0xFFFF);
-                            if (bgCode <= 1011) return 1;
+                            if (bgCode <= 1011 || lobbyBgFreeSet[bgCode]) return 1;
                             try {
                                 var p = loadPlayerProfile();
                                 if (p && Array.isArray(p.ownedLobbyBgs) && p.ownedLobbyBgs.indexOf(bgCode) !== -1) {
@@ -33508,12 +33651,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             // New-user Revival Welcome Popup (+300,000 RP & +2,000 Diamonds) -> Native 5-Card Welcome Pack
                             try {
                                 var welProf = loadPlayerProfile();
-                                if (welProf && !welProf.welcomeBonusClaimed && welProf.inGameTutorialDone && welProf.tutorialStep === 0) {
-                                    log("[🎓 TUTORIAL] New user in Lobby (inGameTutorialDone=true, tutorialStep=0) -> scheduling native Profile Picture + Free Wallpaper selection (ChangeGroupAssist/ChangeProfileNewAssist -> Revival Welcome -> Welcome Pack)!");
+                                if (welProf && !welProf.welcomeBonusClaimed && welProf.inGameTutorialDone && (welProf.tutorialStep === 0 || welProf.tutorialStep === 1)) {
+                                    if (welProf.tutorialStep !== 0) {
+                                        welProf.tutorialStep = 0;
+                                        savePlayerProfile(welProf);
+                                    }
+                                    log("[🎓 TUTORIAL] New user in Lobby (inGameTutorialDone=true, tutorialStep=0) -> scheduling native ChangeGroupAssist -> Profile -> SELECT WALLPAPER -> SELECT PROFILE & WALLPAPER / EQUIPAR -> Revival Welcome -> Welcome Pack!");
                                     globalThis.__pendingOnboardingAfterProfile = true;
                                     setTimeout(function () {
                                         try {
-                                            pendingSceneCommand = "eval:try{ log('[🎓 ONBOARDING] Opening native Profile Picture + Free Wallpaper selector (ChangeGroupAssist.Open isCancellable=false)...'); new NativeFunction(baseAddr.add(0xC3B608), 'void', ['int', 'pointer', 'pointer'])(0, NULL, NULL); }catch(eCpn){ log('[-] ChangeGroupAssist.Open err: ' + eCpn.message + ' -> falling back to Revival Welcome'); globalThis.__pendingOnboardingAfterProfile = false; grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); }); }";
+                                            pendingSceneCommand = "eval:try{ if(typeof globalThis._ensureDisplayGroupList==='function') globalThis._ensureDisplayGroupList(); log('[🎓 ONBOARDING] Opening native ChangeGroupAssist (isCancellable=false, step=0) -> Profile -> SELECT WALLPAPER -> EQUIPAR...'); new NativeFunction(baseAddr.add(0xC3B608), 'void', ['int', 'pointer', 'pointer'])(0, NULL, NULL); }catch(eCpn){ log('[-] ChangeGroupAssist.Open err: ' + eCpn.message + ' -> falling back to Revival Welcome'); globalThis.__pendingOnboardingAfterProfile = false; grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); }); }";
                                         } catch (eWelQ1) {}
                                     }, 1800);
                                 } else if (welProf && !welProf.welcomeBonusClaimed && welProf.tutorialStep === -1) {
