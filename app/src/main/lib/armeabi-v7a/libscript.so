@@ -7406,7 +7406,8 @@ function initIl2Cpp(module) {
                                     analyticsData: gr.analyticsData || gName,
                                     equipableSlot: parseInt(gr.equipableSlot, 10) || aCodes.length || 11,
                                     emblemPath: resolveSharedUrlRelPath(gr.emblemImage, "asiudgasg/asodhsg/aweoijs/" + gCode + ".i.bytes"),
-                                    orderIndex: parseInt(gr.orderIndex, 10) || 0,
+                                    orderIndex: (gr.orderIndex !== undefined && gr.orderIndex !== null) ? (parseInt(gr.orderIndex, 10) || 0) : 0,
+                                    secondOrderIndex: (gr.secondOrderIndex !== undefined && gr.secondOrderIndex !== null) ? (parseInt(gr.secondOrderIndex, 10) || 0) : (parseInt(gr.orderIndex, 10) || 0),
                                     themeCodes: tCodes,
                                     artistCodes: aCodes
                                 };
@@ -7461,8 +7462,25 @@ function initIl2Cpp(module) {
                                 };
                             }
 
+                            var orderedPlayables = pCodesArr.slice().sort(function (a, b) {
+                                var ga = groupsObj[String(a)];
+                                var gb = groupsObj[String(b)];
+                                var oa = (ga && ga.orderIndex !== undefined) ? ga.orderIndex : 9999;
+                                var ob = (gb && gb.orderIndex !== undefined) ? gb.orderIndex : 9999;
+                                return (oa !== ob) ? (oa - ob) : (a - b);
+                            });
+                            var alphaSortedCodes = orderedPlayables.slice().sort(function (a, b) {
+                                var na = String((groupsObj[String(a)] && groupsObj[String(a)].name) || "").toLowerCase();
+                                var nb = String((groupsObj[String(b)] && groupsObj[String(b)].name) || "").toLowerCase();
+                                return (na < nb) ? -1 : (na > nb ? 1 : (a - b));
+                            });
+                            for (var ai = 0; ai < alphaSortedCodes.length; ai++) {
+                                var ag = groupsObj[String(alphaSortedCodes[ai])];
+                                if (ag) ag.alphaOrderIndex = ai;
+                            }
+
                             globalMetadataMap = {
-                                playableGroups: pCodesArr.slice(),
+                                playableGroups: orderedPlayables,
                                 groups: groupsObj,
                                 artists: artistsObj,
                                 themes: themesObj,
@@ -7670,7 +7688,8 @@ function initIl2Cpp(module) {
                                         code: g.code,
                                         name: getLocaleNameFromLcd(g.localeName, g.analyticsData || ("Group " + g.code)),
                                         equipableSlot: g.equipableSlot || 11,
-                                        orderIndex: g.orderIndex || 0,
+                                        orderIndex: (g.orderIndex !== undefined && g.orderIndex !== null) ? g.orderIndex : 0,
+                                        secondOrderIndex: (g.secondOrderIndex !== undefined && g.secondOrderIndex !== null) ? g.secondOrderIndex : (g.orderIndex || 0),
                                         integrateCode: g.integrateCode || null,
                                         emblemPath: resolveSharedUrlRelPath(g.emblemImage, "asiudgasg/asodhsg/aweoijs/" + g.code + ".i.bytes")
                                     };
@@ -7748,8 +7767,8 @@ function initIl2Cpp(module) {
 
                 var PLAYABLE_GROUP_CODES = [
                     1001, 2001, 3001, 4001, 5001, 6001,
-                    7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 16001, 17001,
-                    18001, 19001, 20001, 21001, 22001, 23001
+                    7001, 8001, 9001, 10001, 11001, 12001, 13001, 14001, 15001, 22001, 16001, 17001,
+                    18001, 19001, 20001, 21001, 23001
                 ];
 
                 var loonaGroupData = NULL;
@@ -8631,11 +8650,11 @@ function initIl2Cpp(module) {
                         return gMeta ? (gMeta.equipableSlot || (gMeta.artistCodes ? gMeta.artistCodes.length : 11)) : 11;
                     }, "int16", ["pointer", "pointer"]));
 
-                    Interceptor.replace(baseAddr.add(0xCA4E10), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4E10), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
-                        return gMeta ? (gMeta.orderIndex || 1) : 1;
-                    }, "int", ["pointer", "pointer"]));
+                        return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
+                    }, "int", ["pointer", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xCA4C2C), new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
@@ -8667,15 +8686,19 @@ function initIl2Cpp(module) {
                         return gMeta ? (gMeta.majorGroupCode || gc) : gc;
                     }, "int16", ["pointer", "pointer"]));
 
-                    Interceptor.replace(baseAddr.add(0xCA4EA4), new NativeCallback(function (thisPtr, methodInfo) {
+                    Interceptor.replace(baseAddr.add(0xCA4EA4), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);
                         var gMeta = getGroupMetadata(gc);
-                        return gMeta ? (gMeta.isMajorGroup ? 1 : 0) : 1;
-                    }, "int", ["pointer", "pointer"]));
+                        if (gMeta && gMeta.alphaOrderIndex !== undefined && gMeta.alphaOrderIndex !== null) return gMeta.alphaOrderIndex;
+                        return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
+                    }, "int", ["pointer", "pointer"])));
 
-                    Interceptor.replace(baseAddr.add(0xC9A4E8), new NativeCallback(function (thisPtr, methodInfo) {
-                        return 1;
-                    }, "int", ["pointer", "pointer"]));
+                    Interceptor.replace(baseAddr.add(0xC9A4E8), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        var gc = getGroupCodeFromData(thisPtr);
+                        var gMeta = getGroupMetadata(gc);
+                        if (gMeta && gMeta.secondOrderIndex !== undefined && gMeta.secondOrderIndex !== null) return gMeta.secondOrderIndex;
+                        return (gMeta && gMeta.orderIndex !== undefined && gMeta.orderIndex !== null) ? gMeta.orderIndex : 0;
+                    }, "int", ["pointer", "pointer"])));
 
                     Interceptor.replace(baseAddr.add(0xCA5074), new NativeCallback(function (thisPtr, methodInfo) {
                         var gc = getGroupCodeFromData(thisPtr);

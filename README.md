@@ -39,6 +39,7 @@
   - Dynamic multi-slot rendering supporting 12-member (`[X X]`, `[+ +]`), sub-unit (`1/3`, `ODD EYE CIRCLE`, `yyxy`), and soloist groups (3–11 slots), including custom `EmptyCard` placeholders and normalized `_l` (`226x318`) / `_s` (`116x156`) tier frames.
   - Full **Equip**, **Auto Equip**, **Unequip All**, **Card Lock**, **Favorite Card**, **Power Up**, **S5 → R1 Upgrade** (up to `R50`), **Theme Exchanger**, and **Bundle Sell** with persistent **RP** and **Diamond** accounting.
   - Complete **Card Book** browsing, normal & prism views, theme/card collection point tiers (`cac.json`), and up to 5 favorite groups.
+  - **Unified Master Group Ordering & Native Sort Getters:** Synchronized 23-group ordering across **Card Book**, **Inventory**, **Profile Select**, and **Select Music** (OT12 → 12 Soloists in debut order with Chuu between Yves & Go Won → 5 Subunits with `beauty&thebeat`), backed by repaired `GroupControl.Data` native getters (`get_Index`, `get_OrderIndexAlphabet`, `get_OrderIndexDebutDate`) and documented in `docs/GROUPS_ORDERING_GUIDE.md`.
 - **Rhythm Gameplay, First Clear Rewards & Calibration:**
   - Offline playback across **94 tracks** (`SelectMusicScene` → `IngameLoadingScene` → `IngameScene` → `ResultScene`), loading `.a.bytes` Vorbis audio and `.seq` beatmaps natively.
   - **Native First Clear Card Pack Reward (`Custom/Popup_Card_Get`):** Completing any song for the first time at a given difficulty (`Easy`, `Normal`, `Hard`, non-Rehearsal) automatically triggers the native animated card envelope in `ResultScene`, awarding 1 Grade C (`level 1`, non-Prism) card matched to the song's theme/group and persisting it to `player_profile.json`, `InventoryControl`, and `CardBook`.
@@ -112,6 +113,7 @@ Measured on `emulator-5554` before and after removing obsolete global file-open 
 │   ├── CONTEXT.md                    # Cumulative engineering log & reverse-engineering knowledge base
 │   ├── CARDS_INTEGRATION_GUIDE.md    # Step-by-step guide to integrate new groups/themes/cards
 │   ├── SONGS_INTEGRATION_GUIDE.md    # Step-by-step guide to integrate playable songs & .seq charts
+│   ├── GROUPS_ORDERING_GUIDE.md      # Reference & procedure for master/debut/alphabetical group ordering
 │   └── walkthroughs/                 # Chronological milestone reports and screenshots (media/)
 ├── dump/                             # Il2CppDumper outputs (dump.cs, il2cpp.h, script.json, DummyDll/)
 ├── server/                           # Legacy Python mock server (development/research reference)

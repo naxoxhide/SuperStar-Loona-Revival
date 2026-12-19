@@ -15,13 +15,13 @@
     13001,
     14001,
     15001,
+    22001,
     16001,
     17001,
     18001,
     19001,
     20001,
     21001,
-    22001,
     23001
   ],
   "groups": {
@@ -55,7 +55,9 @@
         1009,
         1010,
         1011
-      ]
+      ],
+      "secondOrderIndex": 17,
+      "alphaOrderIndex": 2
     },
     "2001": {
       "code": 2001,
@@ -85,7 +87,9 @@
         2009,
         2010,
         2011
-      ]
+      ],
+      "secondOrderIndex": 18,
+      "alphaOrderIndex": 5
     },
     "3001": {
       "code": 3001,
@@ -115,7 +119,9 @@
         3008,
         3009,
         3010
-      ]
+      ],
+      "secondOrderIndex": 19,
+      "alphaOrderIndex": 0
     },
     "4001": {
       "code": 4001,
@@ -149,7 +155,9 @@
         4008,
         4009,
         4010
-      ]
+      ],
+      "secondOrderIndex": 20,
+      "alphaOrderIndex": 3
     },
     "5001": {
       "code": 5001,
@@ -182,7 +190,9 @@
         5009,
         5010,
         5011
-      ]
+      ],
+      "secondOrderIndex": 21,
+      "alphaOrderIndex": 1
     },
     "6001": {
       "code": 6001,
@@ -215,7 +225,9 @@
         6009,
         6010,
         6011
-      ]
+      ],
+      "secondOrderIndex": 22,
+      "alphaOrderIndex": 4
     },
     "7001": {
       "code": 7001,
@@ -233,7 +245,9 @@
         7001,
         7002,
         7003
-      ]
+      ],
+      "secondOrderIndex": 0,
+      "alphaOrderIndex": 11
     },
     "8001": {
       "code": 8001,
@@ -251,7 +265,9 @@
         8001,
         8002,
         8003
-      ]
+      ],
+      "secondOrderIndex": 1,
+      "alphaOrderIndex": 12
     },
     "9001": {
       "code": 9001,
@@ -269,7 +285,9 @@
         9001,
         9002,
         9003
-      ]
+      ],
+      "secondOrderIndex": 2,
+      "alphaOrderIndex": 10
     },
     "10001": {
       "code": 10001,
@@ -287,7 +305,9 @@
         10001,
         10002,
         10003
-      ]
+      ],
+      "secondOrderIndex": 3,
+      "alphaOrderIndex": 21
     },
     "11001": {
       "code": 11001,
@@ -305,7 +325,9 @@
         11001,
         11002,
         11003
-      ]
+      ],
+      "secondOrderIndex": 5,
+      "alphaOrderIndex": 20
     },
     "12001": {
       "code": 12001,
@@ -323,7 +345,9 @@
         12001,
         12002,
         12003
-      ]
+      ],
+      "secondOrderIndex": 7,
+      "alphaOrderIndex": 14
     },
     "13001": {
       "code": 13001,
@@ -341,7 +365,9 @@
         13001,
         13002,
         13003
-      ]
+      ],
+      "secondOrderIndex": 8,
+      "alphaOrderIndex": 13
     },
     "14001": {
       "code": 14001,
@@ -359,7 +385,9 @@
         14001,
         14002,
         14003
-      ]
+      ],
+      "secondOrderIndex": 9,
+      "alphaOrderIndex": 7
     },
     "15001": {
       "code": 15001,
@@ -377,7 +405,9 @@
         15001,
         15002,
         15003
-      ]
+      ],
+      "secondOrderIndex": 12,
+      "alphaOrderIndex": 22
     },
     "16001": {
       "code": 16001,
@@ -385,7 +415,7 @@
       "analyticsData": "Go Won",
       "equipableSlot": 3,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/16001.i.bytes",
-      "orderIndex": 15,
+      "orderIndex": 16,
       "themeCodes": [
         16001,
         16002,
@@ -395,7 +425,9 @@
         16001,
         16002,
         16003
-      ]
+      ],
+      "secondOrderIndex": 14,
+      "alphaOrderIndex": 9
     },
     "17001": {
       "code": 17001,
@@ -403,7 +435,7 @@
       "analyticsData": "Olivia Hye",
       "equipableSlot": 3,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/17001.i.bytes",
-      "orderIndex": 16,
+      "orderIndex": 17,
       "themeCodes": [
         17001,
         17002,
@@ -413,7 +445,9 @@
         17001,
         17002,
         17003
-      ]
+      ],
+      "secondOrderIndex": 15,
+      "alphaOrderIndex": 19
     },
     "18001": {
       "code": 18001,
@@ -421,7 +455,7 @@
       "analyticsData": "Love&Live",
       "equipableSlot": 4,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/18001.i.bytes",
-      "orderIndex": 17,
+      "orderIndex": 18,
       "themeCodes": [
         18001,
         18002,
@@ -432,7 +466,9 @@
         18002,
         18003,
         18004
-      ]
+      ],
+      "secondOrderIndex": 4,
+      "alphaOrderIndex": 16
     },
     "19001": {
       "code": 19001,
@@ -440,7 +476,7 @@
       "analyticsData": "Love&Evil",
       "equipableSlot": 4,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/19001.i.bytes",
-      "orderIndex": 18,
+      "orderIndex": 19,
       "themeCodes": [
         19001,
         19002,
@@ -451,7 +487,9 @@
         19002,
         19003,
         19004
-      ]
+      ],
+      "secondOrderIndex": 6,
+      "alphaOrderIndex": 15
     },
     "20001": {
       "code": 20001,
@@ -459,7 +497,7 @@
       "analyticsData": "Mix&Match",
       "equipableSlot": 3,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/20001.i.bytes",
-      "orderIndex": 19,
+      "orderIndex": 20,
       "themeCodes": [
         20001,
         20002
@@ -468,7 +506,9 @@
         20001,
         20002,
         20003
-      ]
+      ],
+      "secondOrderIndex": 10,
+      "alphaOrderIndex": 18
     },
     "21001": {
       "code": 21001,
@@ -476,7 +516,7 @@
       "analyticsData": "Max&Match",
       "equipableSlot": 3,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/21001.i.bytes",
-      "orderIndex": 20,
+      "orderIndex": 21,
       "themeCodes": [
         21001,
         21002
@@ -485,7 +525,9 @@
         21001,
         21002,
         21003
-      ]
+      ],
+      "secondOrderIndex": 11,
+      "alphaOrderIndex": 17
     },
     "22001": {
       "code": 22001,
@@ -493,7 +535,7 @@
       "analyticsData": "Chuu",
       "equipableSlot": 3,
       "emblemPath": "asiudgasg/asodhsg/aweoijs/22001.i.bytes",
-      "orderIndex": 21,
+      "orderIndex": 15,
       "themeCodes": [
         22001
       ],
@@ -501,7 +543,9 @@
         22001,
         22002,
         22003
-      ]
+      ],
+      "secondOrderIndex": 13,
+      "alphaOrderIndex": 8
     },
     "23001": {
       "code": 23001,
@@ -518,7 +562,9 @@
         23002,
         23003,
         23004
-      ]
+      ],
+      "secondOrderIndex": 16,
+      "alphaOrderIndex": 6
     }
   },
   "artists": {

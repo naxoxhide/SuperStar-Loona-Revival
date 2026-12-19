@@ -6368,3 +6368,24 @@ Para blindar el binario contra cualquier desbordamiento o puntero corrupto de Sc
 * **Mejora de fondo Ingame YYXY (`hcxjx/23001.i.bytes.png` y `23002.i.bytes.png`, `v=26121902`):**
   - Reemplazado el fondo anterior (derivado de `foewghkc/22002`) por la foto completa `1000×1000` reescalada a `1024×1024` RGB PNG (Lanczos) con desplazamiento vertical óptimo `+62 px` y extensión difuminada de cielo fuera de cámara (`y = 0..62`), actualizando `msd.json`, `url_shared_map.json`, `url_version.json` y `standalone_files.zip`.
   - **QA visual (`emulator-5554`, `PASS ✅`):** verificado en vivo en `IngameScene` (`love4eva`, `PID 19060` vivo): **Yves** queda 100% visible debajo del HUD `SCORE` y las 4 integrantes (**Yves, Chuu, Go Won, Olivia Hye**) se visualizan nítidas y balanceadas detrás de la pista.
+
+---
+
+### CHECKPOINT 75 (2026-12-19) — Reordenamiento Maestro de los 23 Grupos + Reparación de Getters de Ordenamiento (`GroupControl.Data`)
+
+* **Orden maestro oficial Dalcomsoft corregido (`orderIndex` `0..22`) y cronológico debut (`secondOrderIndex` `0..22`):**
+  - Actualizados `app/src/files/asiudgasg/sdisgkdc/grd.json`, `data/tables/grd.json` y `app/src/main/assets/data/card_metadata_map.json` sin alterar ningún `groupCode` (`1001..23001`), preservando 100% retrocompatibilidad de `player_profile.json`:
+    - `orderIndex` (`0..22`): OT12 (`[+ +]`..`[Flip That]`) → 12 Solistas en orden de debut con **`Chuu` (`22001`) en índice `15`** entre **Yves** (`14`) y **Go Won** (`16`) → 5 Subunidades (`Love & Live` → `Love & Evil` → `Mix & Match` → `Max & Match` → **`beauty&thebeat` (`23001`) en índice `22`**).
+    - `secondOrderIndex` (`0..22`): orden cronológico real de debut 2016→2022 sin colisiones (`HeeJin=0` → ... → `Love&Live=4` → `ViVi=5` → `Love&Evil=6` → ... → `Yves=12` → `Chuu=13` → `Go Won=14` → `Olivia Hye=15` → `beauty&thebeat=16` → `[+ +]=17` → ... → `[Flip That]=22`).
+    - `alphaOrderIndex` (`0..22`): orden alfabético determinista por nombre visible.
+* **Runtime (`app/src/main/assets/libscript.js`):**
+  - Actualizado `PLAYABLE_GROUP_CODES` y ordenada dinámicamente la síntesis offline de `globalMetadataMap.playableGroups` por `orderIndex`.
+  - Reparados y blindados con `keepCb(...)` los 3 getters de `GroupControl.Data`:
+    - `get_Index` (`0xCA4E10`): respeta `orderIndex = 0` para `[+ +]` (eliminado `|| 1`).
+    - `get_OrderIndexAlphabet` (`0xCA4EA4`): devuelve `alphaOrderIndex` real (antes devolvía `isMajorGroup ? 1 : 0`).
+    - `get_OrderIndexDebutDate` (`0xC9A4E8`): devuelve `secondOrderIndex` real (antes estaba hardcodeado a `1`).
+* **Build & QA visual en vivo (`emulator-5554`, `PASS ✅`):**
+  - `node --check`, `cmp -s` en `arm64-v8a/libscript.so` y `armeabi-v7a/libscript.so`, `build_standalone_assets.py` (digest `a899a20dd94b981a`), `gradle :app:assembleDevDebug` y `apksigner verify` (Scheme v2): **PASS**.
+  - **CardBook (`2/3` y `3/3`):** `... JinSoul → Choerry → Yves → Chuu` y `Go Won → Olivia Hye → Love & Live → Love & Evil → Mix & Match → Max & Match → beauty&thebeat`.
+  - **`PROFILE SELECT`:** fila de solistas `JinSoul | Choerry | Yves | Chuu | Go Won | Olivia Hye` y fila de subunidades `Love & Live | Love & Evil | Mix & Match | Max & Match | beauty&thebeat`.
+  - **`SelectMusicScene`:** carrusel izquierdo `Mix & Match → Max & Match → Beauty & The Beat`, inventario inferior intacto (`Yves R1`, `Chuu A Prism`, `EmptyCard Go Won`, `EmptyCard Olivia Hye`), `PID 22039` vivo sin crashes.
