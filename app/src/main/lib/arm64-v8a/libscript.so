@@ -27406,7 +27406,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
 
                         var isLimited = (recCode >= 1865 && recCode <= 1884);
-                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode === 1908) ? 23 : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1));
+                        var grpPrefix = isLimited ? ((recCode - 1865) + 1) : ((recCode === 1908) ? 23 : ((recCode === 1909) ? 22 : ((recCode >= 1885 && recCode <= 1905) ? ((recCode - 1885) + 1) : 1)));
                         var pool = isLimited
                             ? ((offlineShopCardPoolLimitedByGroup && offlineShopCardPoolLimitedByGroup[grpPrefix] && offlineShopCardPoolLimitedByGroup[grpPrefix].length > 0)
                                 ? offlineShopCardPoolLimitedByGroup[grpPrefix]
