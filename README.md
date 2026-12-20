@@ -22,7 +22,7 @@
    - ARM64 / ARMv7 symbol analysis via `dump/dump.cs` (`il2cpp_runtime_invoke`, native RVA trampolines, GOT metadata patching, `libunity.so` TLS/crash shields, `libminiaudio.so` Vorbis audio sample-rate & EOF shields).
 4. **Dual-Flavor Android Build (`dev` & `standalone`):**
    - Fast iterative `dev` APK (~161 MB) for emulator/ADB workflows.
-   - Self-contained `standalone` release APK (~887 MB) bundling **8,937** actively used game assets (`standalone_files.zip`, 753 MB) with automatic first-launch extraction (`StandaloneSetupActivity`)—ready to install directly on physical Android phones without `adb push`.
+   - Self-contained `standalone` release APK (~901 MB) bundling actively used game assets (`standalone_files.zip`) with automatic first-launch extraction (`StandaloneSetupActivity`)—ready to install directly on physical Android phones without `adb push`.
 
 ---
 
@@ -34,11 +34,12 @@
   - **Offline Shop, Weekly League, Missions & Lobby Systems:**
     - Full **Shop** with Card Packs, Special, and Recommend tabs plus native animated card pack opening (`OpenCardPackView`) and persistent RP/Diamond balances.
     - **Weekly League** (`Custom/Popup_League_Weekly`) with live countdown, 20 ranked players, `Reward Info`, and rival `User Info` popups.
-    - **Daily & Weekly Missions**, **Events** (with genuine `tgnbf` artwork), **Star Pass**, **Attendance**, **Notice (`WHAT'S NEW`)**, and **Help Guide** (all 17 `gde.json` chapters with `lkjoiulkj` illustrated guides).
+    - **Daily & Weekly Missions**, **Events** (with genuine `tgnbf` artwork), **Star Pass**, **Monthly/Event/Play Time Attendance** (`1.00×` continuous tracking across Lobby and Select Music with native reward popups and RP crediting), **Notice (`WHAT'S NEW`)**, and **Help Guide** (all 17 `gde.json` chapters with `lkjoiulkj` illustrated guides).
+  - **Offline Onboarding & Resilience:** Restored first-run tutorial/profile setup flow, **14 offline HTTP/session/restart popup shields** preventing random `"Please relaunch the application."` dialogs, and individually guarded controller hydration.
 - **Inventory, Power Up & Card Book:**
-  - Dynamic multi-slot rendering supporting 12-member (`[X X]`, `[+ +]`), sub-unit (`1/3`, `ODD EYE CIRCLE`, `yyxy`), and soloist groups (3–11 slots), including custom `EmptyCard` placeholders and normalized `_l` (`226x318`) / `_s` (`116x156`) tier frames.
+  - Dynamic multi-slot rendering supporting 12-member (`[X X]`, `[+ +]`), sub-unit (`1/3`, `ODD EYE CIRCLE`, `yyxy`), and soloist groups (3–11 slots), including regenerated `_s`/Rosy `EmptyCard` placeholders, unified `HyeJu` naming, canonical `CardSmallView.tier` (`116x156`) frame geometry preventing recycled-cell distortion, and smoother `CardIntensifyPopup` upgrade animations (`240`-frame watchdog).
   - Full **Equip**, **Auto Equip**, **Unequip All**, **Card Lock**, **Favorite Card**, **Power Up**, **S5 → R1 Upgrade** (up to `R50`), **Theme Exchanger**, and **Bundle Sell** with persistent **RP** and **Diamond** accounting.
-  - Complete **Card Book** browsing, normal & prism views, theme/card collection point tiers (`cac.json`), and up to 5 favorite groups.
+  - Complete **Card Book** browsing, normal & prism views, theme/card collection point tiers (`cac.json`), up to 5 favorite groups, and native **`GradeUpPopup`** (`Custom/Popup_CardBook_GradeUp`) triggers unified across all card acquisition paths—including **Limited Theme Packages** (Normal & Prism).
   - **Unified Master Group Ordering & Native Sort Getters:** Synchronized 23-group ordering across **Card Book**, **Inventory**, **Profile Select**, and **Select Music** (OT12 → 12 Soloists in debut order with Chuu between Yves & Go Won → 5 Subunits with `beauty&thebeat`), backed by repaired `GroupControl.Data` native getters (`get_Index`, `get_OrderIndexAlphabet`, `get_OrderIndexDebutDate`) and documented in `docs/GROUPS_ORDERING_GUIDE.md`.
 - **Rhythm Gameplay, First Clear Rewards & Calibration:**
   - Offline playback across **94 tracks** (`SelectMusicScene` → `IngameLoadingScene` → `IngameScene` → `ResultScene`), loading `.a.bytes` Vorbis audio and `.seq` beatmaps natively.
@@ -46,9 +47,11 @@
   - **Settings → Check Timing (`TouchSync` / `AutoSync`):** Full offline timing calibration with local background and `sync.a.bytes` / `sync.seq` beatmap.
   - **Chuu Integration:** Added Chuu (`22001..22006`) across `lcd.json`, `grd.json`, `atd.json`, `tmd.json`, `cdd.json`, `prd.json`, and `msd.json`, making ***Heart Attack (츄) [Verse 1]*** playable end-to-end with Vocal/Dance/Rhythm cards, handwritten/regular logos, album cover, in-game background, and result cards.
   - **LOONA yyxy (`beauty&thebeat`) Integration:** Added the 4-member subunit (`23001`: Yves, Chuu, Go Won, Olivia Hye) with Normal & Prism cards (`23001..23008`), official album cover (`woeiurty/`), full-resolution framed gameplay background (`hcxjx/`), custom `EmptyCard`s, 4 profile avatars (`prd.json`), and 2 playable tracks (***love4eva (Feat. Grimes)*** and ***one way***) across Easy/Normal/Hard.
-  - Persistent high scores, rainbow clear stars, RP rewards, and authentic headphone consumption (`20/20` max, `20-minute` recharge timer persisted offline).
+  - Persistent high scores, rainbow clear stars, RP rewards, offline **Favorite Song Hearts (`♥`)** with hydrated world favorite counts, and authentic headphone consumption (`20/20` max, `20-minute` recharge timer persisted offline).
+  - **Artist Pack Audio & UI Polish:** Single-voice enforcement (`StopSoundFx` / `mina_stop` on scene changes, `OnReady`, and new clips) preventing overlapping voice lines, plus aspect-preserving `330x72` handwriting layout on `Start` and `Ready` buttons.
+  - **Gameplay & Low-RAM Stability:** Zero synchronous disk I/O during `IngameScene` (deferred compact profile saves flushed on scene exit) to prevent mid-song freezes on eMMC devices, a bounded **LRU texture cache (`MAX = 110`)** with safe scene-transition eviction (`Object.Destroy` + `il2cpp_gchandle_free`) for 4 GB RAM phones, and 4-argument `SceneControl.OpenScene` IL2CPP ABI fixes.
 - **User Profile & Lobby Wallpapers:**
-  - Full `My Info` and `Edit My Info` flows: nickname, status message, profile colors, Favorite Card/Theme, `76` Lobby wallpapers (`11` free base), and all **760/760** disk-backed profile avatars (`halwuiefjs/` + `xcvzbnsdosi/`, including Chuu and yyxy) with zero missing silhouettes.
+  - Full `My Info` and `Edit My Info` flows: nickname, status message, profile colors, Favorite Card/Theme, `77` Lobby wallpapers (`12` free base, including `[Free] Chuu Wallpaper` `1077`) with cached smooth fade transitions, and all **760/760** disk-backed profile avatars (`halwuiefjs/` + `xcvzbnsdosi/`, including Chuu and yyxy) with zero missing silhouettes.
 
 ---
 
@@ -137,7 +140,7 @@ Measured on `emulator-5554` before and after removing obsolete global file-open 
 - **Android SDK & Build Tools** (`adb`, `zipalign`, `apksigner` configured in `local.properties`)
 - **Gradle 8.7** & **JDK 17+**
 - **Python 3.10+** (for asset sync and packaging scripts)
-- **Supported Android ABIs:** `arm64-v8a` & `armeabi-v7a` (`minSdk 24` / Android 7.0+)
+- **Supported Android Devices:** `arm64-v8a` (64-bit Android 7.0+ / `minSdk 24`), **4 GB RAM** minimum (**6 GB+** recommended), and **~2.5 GB** free storage *(32-bit `armeabi-v7a` OS devices are not supported by the ARM64 IL2CPP hooks)*
 
 ### Option A: Self-Contained Mobile APK (`standalone` — No `adb push` Needed)
 
@@ -148,7 +151,7 @@ python3 tools/deploy/build_standalone_assets.py
 gradle :app:assembleStandaloneRelease
 ```
 
-Output: `app/build/outputs/apk/standalone/release/app-standalone-release.apk` (~887 MB).  
+Output: `app/build/outputs/apk/standalone/release/app-standalone-release.apk` (~901 MB).  
 Install directly on a physical device or emulator—on first launch, `StandaloneSetupActivity` extracts assets once into `Android/data/com.dalcomsoft.sslo/files/` while preserving any existing `player_profile.json`.
 
 ### Option B: Fast Developer Workflow (`dev` + ADB Asset Sync)
