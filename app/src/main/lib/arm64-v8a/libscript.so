@@ -2594,7 +2594,7 @@ function initIl2Cpp(module) {
                     if (!p2.welcomePackClaimed) {
                         var genFn = globalThis.__generateOfflineRewardCards;
                         if (typeof genFn === "function") {
-                            welcomeCards = genFn(5, 0, 2, p2);
+                            welcomeCards = genFn(15, 0, 2, p2);
                         }
                         if (welcomeCards.length > 0) {
                             welcomeCards[0].grade = 2;
@@ -2711,7 +2711,7 @@ function initIl2Cpp(module) {
                                     _wpUpgradedCnt = globalThis._markCardBookUpgradesAndRebuild(_wpPrevCbSnap);
                                 }
                             } catch (eWpGu) {}
-                            log("[🃏 WELCOME PACK] Opening native animated 5-Card Welcome Pack (Custom/Popup_Card_Get, cardbookUpgrades=" + _wpUpgradedCnt + ")!");
+                            log("[🃏 WELCOME PACK] Opening native animated " + welcomeCards.length + "-Card Welcome Pack (Custom/Popup_Card_Get, cardbookUpgrades=" + _wpUpgradedCnt + ")!");
                             new NativeFunction(baseAddr.add(0xAAA0D0), "pointer", ["pointer", "pointer", "pointer", "pointer", "pointer", "bool", "bool", "pointer"])(
                                 createIl2CppString("Custom/Popup_Card_Get"), cgp, NULL, NULL, NULL, 1, 0, NULL
                             );
@@ -3404,6 +3404,13 @@ function initIl2Cpp(module) {
                         return (p && p.stats) ? (parseInt(p.stats.monthlyAttendance, 10) || 0) : 0;
                     }, "int", ["pointer"])));
                     Interceptor.replace(baseAddr.add(0xAB58BC), keepCb(new NativeCallback(function (methodInfo) {
+                        try {
+                            if (typeof globalThis._computeBestCardBookGroup === "function") {
+                                var bRes = globalThis._computeBestCardBookGroup();
+                                if (bRes && bRes.groupCode) return bRes.groupCode;
+                            }
+                        } catch (eUcb) {}
+                        if (globalThis._bestCardBookGroupCode) return globalThis._bestCardBookGroupCode;
                         var p = loadPlayerProfile();
                         return (p && p.stats) ? (parseInt(p.stats.bestCardbook, 10) || 0) : 0;
                     }, "int", ["pointer"])));
@@ -3647,6 +3654,16 @@ function initIl2Cpp(module) {
                             } catch (eParam) {
                                 log("[-] Error injecting Popup.Params: " + eParam.message);
                             }
+                        } else if (this.pName === "Custom/Popup_ChangeGroup" && !args[1].isNull()) {
+                            try {
+                                var cgTitlePtr = args[1].add(0x18).readPointer();
+                                var cgTitleStr = cgTitlePtr.isNull() ? "" : readIl2CppString(cgTitlePtr);
+                                if (!cgTitleStr || cgTitleStr.trim().length === 0) {
+                                    var cgFallbackTitle = (typeof getLcdFallbackString === "function" && getLcdFallbackString(40504004)) || "PROFILE SELECT";
+                                    args[1].add(0x18).writePointer(createIl2CppString(cgFallbackTitle));
+                                    log("[✨ POPUP PARAMS] Injected missing title='" + cgFallbackTitle + "' into Custom/Popup_ChangeGroup!");
+                                }
+                            } catch (eCgT) {}
                         } else if ((this.pName === "Custom/Popup_Card_Intensify" || this.pName === "Custom/Popup_Card_Intensify_R") && !args[1].isNull()) {
                             var pParams = args[1];
                             try {
@@ -5350,12 +5367,14 @@ function initIl2Cpp(module) {
                                         pSkip.inGameTutorialDone = true;
                                         pSkip.tutorialStep = 0; // <= 0 -> enables native Profile -> SELECT WALLPAPER -> SELECT PROFILE & WALLPAPER / EQUIPAR
                                         savePlayerProfile(pSkip);
-                                        setTimeout(function () {
-                                            hasTriggeredLobbyTransition = false;
-                                            isAtTouchToStart = true;
-                                        }, 350);
-                                        log("[🎓 TUTORIAL] User selected 'Skip' -> staying on TOUCH TO START (inGameTutorialDone=true, tutorialStep=0)!");
-                                    } catch (eSkT) { log("[-] [TUTORIAL] Skip stay-on-title error: " + eSkT.message); }
+                                        globalThis.__onboardingScheduledInLobby = false;
+                                        log("[🎓 TUTORIAL] User selected 'Skip' -> advancing directly to LobbyScene for Profile Picture -> Wallpaper -> Revival Welcome -> Welcome Pack!");
+                                        if (globalTitleScene && !globalTitleScene.isNull()) {
+                                            new NativeFunction(baseAddr.add(0xB23F38), "void", ["pointer"])(globalTitleScene);
+                                        } else {
+                                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"])(3, NULL, NULL, NULL);
+                                        }
+                                    } catch (eSkT) { log("[-] [TUTORIAL] Skip -> Lobby error: " + eSkT.message); }
                                 };
                                 var _goToLobbyAfterTut = function () {
                                     try {
@@ -5997,17 +6016,35 @@ function initIl2Cpp(module) {
 
                     // Hook IngameTutorial.OnEnd (0x149FD18), <OnSkipClick>b__32_0/1, IngameScene.SetStateLobby/FireLeave so completing/skipping the playable tutorial transitions DIRECTLY on UnityMain to LobbyScene (3)
                     var _tutExitScheduled = false;
+                    function _ensure2DSystemActive(tag) {
+                        try {
+                            new NativeFunction(baseAddr.add(0x114C0FC), "void", ["int", "pointer"])(1, NULL); // Popup.set_IsActive(true) — IngameScene.OnOpen sets this to false!
+                            new NativeFunction(baseAddr.add(0xCE385C), "void", ["int", "pointer"])(1, NULL); // _2DSystem.set_Active(true)
+                            var cam2d = new NativeFunction(baseAddr.add(0xCE3504), "pointer", ["pointer"])(NULL); // _2DSystem.get_Camera()
+                            if (cam2d && !cam2d.isNull()) {
+                                new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(cam2d, 1, NULL); // Behaviour.set_enabled(true)
+                            }
+                            log("[📷 2DSYSTEM] Restored Popup.IsActive=true, _2DSystem.Active=true & Camera.enabled=true (" + (tag || "ok") + ", cam=" + cam2d + ")");
+                        } catch (e2d) {
+                            log("[-] [2DSYSTEM] restore warn: " + e2d.message);
+                        }
+                    }
+                    globalThis._ensure2DSystemActive = _ensure2DSystemActive;
                     function _finishInGameTutorialToLobby(sourceTag) {
                         if (_tutExitScheduled) return;
                         _tutExitScheduled = true;
-                        log("[🎓 TUTORIAL] " + sourceTag + " -> marking inGameTutorialDone=true, tutorialStep=1, PlayMode=0 and opening LobbyScene (3) on UnityMain!");
+                        log("[🎓 TUTORIAL] " + sourceTag + " -> marking inGameTutorialDone=true, tutorialStep=0, PlayMode=0 and opening LobbyScene (3) on UnityMain!");
                         try {
+                            var prevSceneId = globalSceneId;
+                            globalSceneId = 3; // allow immediate disk flush outside IngameScene deferred-I/O guard
                             var pEnd = loadPlayerProfile();
                             if (pEnd) {
                                 pEnd.inGameTutorialDone = true;
                                 pEnd.tutorialStep = 0; // <= 0 -> Profile + Wallpaper
                                 savePlayerProfile(pEnd);
                             }
+                            globalSceneId = prevSceneId;
+                            _ensure2DSystemActive(sourceTag);
                             new NativeFunction(baseAddr.add(0xD41204), "void", ["int", "pointer"])(0, NULL); // GameControl.set_PlayMode(NORMAL=0)
                             new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"])(3, NULL, NULL, NULL); // SceneControl.OpenScene(Lobby=3)
                         } catch (eTe) {
@@ -6015,9 +6052,9 @@ function initIl2Cpp(module) {
                         }
                     }
                     try {
-                        Interceptor.attach(baseAddr.add(0x149FD18), {
-                            onEnter: function () { _finishInGameTutorialToLobby("IngameTutorial.OnEnd"); }
-                        });
+                        Interceptor.replace(baseAddr.add(0x149FD18), keepCb(new NativeCallback(function (thisPtr, goPtr, methodInfo) {
+                            _finishInGameTutorialToLobby("IngameTutorial.OnEnd");
+                        }, "void", ["pointer", "pointer", "pointer"])));
                         Interceptor.replace(baseAddr.add(0x14A0018), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                             _finishInGameTutorialToLobby("IngameTutorial.OnSkipClick");
                         }, "void", ["pointer", "pointer"])));
@@ -9638,7 +9675,13 @@ function initIl2Cpp(module) {
                     try {
                         if (!cachedEachThemeDictKlass || cachedEachThemeDictKlass.isNull()) {
                             cachedEachThemeDictKlass = readGotMetadata(0x30F77E8);
+                            if ((!cachedEachThemeDictKlass || cachedEachThemeDictKlass.isNull()) && typeof resolveMetadataSlot === "function") {
+                                cachedEachThemeDictKlass = resolveMetadataSlot(0x30F77E8);
+                            }
                             cachedEachThemeDictCtor = readGotMetadata(0x314BCD0);
+                            if ((!cachedEachThemeDictCtor || cachedEachThemeDictCtor.isNull()) && typeof resolveMetadataSlot === "function") {
+                                cachedEachThemeDictCtor = resolveMetadataSlot(0x314BCD0);
+                            }
                             if (cachedEachThemeDictKlass && !cachedEachThemeDictKlass.isNull()) {
                                 ensureIl2CppClassInit(cachedEachThemeDictKlass);
                                 cachedEachThemeDictAdd = il2cpp_class_get_method_from_name
@@ -9674,8 +9717,9 @@ function initIl2Cpp(module) {
                                     var prev = byThemeArtist[tId][aId];
                                     var gr = raw.add(0x24).readS32();
                                     var lv = raw.add(0x1C).readS16();
+                                    var isPr = (cMeta.type === 1) ? 1 : 0;
                                     var isEq = raw.add(0x28).readU8() === 1 ? 1 : 0;
-                                    var scoreRank = isEq * 1000000 + gr * 1000 + lv;
+                                    var scoreRank = gr * 100000 + isPr * 10000 + lv * 10 + isEq;
                                     if (!prev || scoreRank > prev.rank) {
                                         byThemeArtist[tId][aId] = { item: itm, rank: scoreRank };
                                     }
@@ -9697,14 +9741,35 @@ function initIl2Cpp(module) {
                                     try { addFn(dictObj, tCode, faTheme, cachedEachThemeDictAdd); } catch (eAddT) {}
                                 }
                             }
-                            if (gCode === 1001) {
-                                log("[🃏 INVENTORY] Built EachThemeBestCardItemList for gCode=" + gCode + " themes=" + tKeys.length + " dict=" + dictObj);
-                            }
+                            log("[🃏 INVENTORY] Built EachThemeBestCardItemList for gCode=" + gCode + " themes=" + tKeys.length + " cardsScanned=" + loonaCardItems.length + " dict=" + dictObj);
                         }
                         return dictObj;
                     } catch (eBtd) {
                         log("[-] Error in buildGroupEachThemeBestDict(" + gCode + "): " + eBtd.message);
                         return NULL;
+                    }
+                }
+                function refreshGroupEachThemeBestDict(targetGroupCode) {
+                    try {
+                        if (typeof allInvenGroupItems === "undefined" || !allInvenGroupItems) return;
+                        var codes = [];
+                        if (targetGroupCode && targetGroupCode > 0) {
+                            codes.push(targetGroupCode);
+                        } else {
+                            var ks = Object.keys(allInvenGroupItems);
+                            for (var k = 0; k < ks.length; k++) codes.push(parseInt(ks[k], 10));
+                        }
+                        for (var i = 0; i < codes.length; i++) {
+                            var gc = codes[i];
+                            var gItem = allInvenGroupItems[gc];
+                            if (!gItem || gItem.isNull()) continue;
+                            var etDict = buildGroupEachThemeBestDict(gc);
+                            if (etDict && !etDict.isNull()) {
+                                gItem.add(0x30).writePointer(etDict);
+                            }
+                        }
+                    } catch (eRefEt) {
+                        log("[-] Error in refreshGroupEachThemeBestDict: " + eRefEt.message);
                     }
                 }
 
@@ -16002,21 +16067,10 @@ function initIl2Cpp(module) {
                     var artistCodes = gMeta.artistCodes || [gCode];
                     var slotCount = artistCodes.length;
 
-                    var regularThemes = [];
-                    var limitedThemes = [];
-                    for (var t = 0; t < themeCodes.length; t++) {
-                        var tCode = themeCodes[t];
-                        var tMeta = (metaAll && metaAll.themes) ? metaAll.themes[tCode] : null;
-                        var isLimited = (tMeta && tMeta.limitedType !== undefined) ? (tMeta.limitedType !== 0) : false;
-                        if (!isLimited) {
-                            regularThemes.push(tCode);
-                        } else {
-                            limitedThemes.push(tCode);
-                        }
-                    }
-
-                    var totalSlots = regularThemes.length * slotCount;
-                    var themeCount = regularThemes.length;
+                    // Include all CardBook-enabled themes (Regular + Limited) so completing any theme with S/R/Prism cards updates Theme Points, Grade, Level & Gauge
+                    var activeThemes = themeCodes.slice();
+                    var totalSlots = activeThemes.length * slotCount;
+                    var themeCount = activeThemes.length;
                     var obtainedCards = 0;
                     var rCardCount = 0;
                     var nonRPoints = 0;
@@ -16024,28 +16078,13 @@ function initIl2Cpp(module) {
                     var limitedObtainedCards = 0;
                     var limitedPoints = 0;
                     var maxThemePoints = themeCount * 15;
-                    var cardBookValues = { 0: 1, 1: 2, 2: 3, 3: 4 }; // C=1, B=2, A=3, S=4
+                    var cardBookValues = { 0: 1, 1: 2, 2: 3, 3: 4 }; // cgd.json: C=1, B=2, A=3, S=4
                     var capThemePts = [3, 5, 7, 10, 15]; // cap.json: C=3, B=5, A=7, S=10, R=15
 
-                    for (var li = 0; li < limitedThemes.length; li++) {
-                        var ltCode = limitedThemes[li];
-                        for (var ls = 0; ls < slotCount; ls++) {
-                            var laCode = artistCodes[ls];
-                            var lCid = (typeof themeArtistCardMap !== "undefined" && themeArtistCardMap[ltCode + "_" + laCode]) ? themeArtistCardMap[ltCode + "_" + laCode] : 0;
-                            var lPCid = (typeof themeArtistPrismCardMap !== "undefined" && themeArtistPrismCardMap[ltCode + "_" + laCode]) ? themeArtistPrismCardMap[ltCode + "_" + laCode] : 0;
-                            var lNorm = (lCid > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[lCid]) ? accountOwnedCards[lCid] : null;
-                            var lPrism = (lPCid > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[lPCid]) ? accountOwnedCards[lPCid] : null;
-                            if (lNorm || lPrism) {
-                                limitedObtainedCards++;
-                                var lgN = lNorm ? ((lNorm.grade !== undefined) ? lNorm.grade : 4) : -1;
-                                var lgP = lPrism ? ((lPrism.grade !== undefined) ? lPrism.grade : 4) : -1;
-                                limitedPoints += (Math.max(lgN, lgP) + 1);
-                            }
-                        }
-                    }
-
-                    for (var i = 0; i < regularThemes.length; i++) {
-                        var tCode = regularThemes[i];
+                    for (var i = 0; i < activeThemes.length; i++) {
+                        var tCode = activeThemes[i];
+                        var tMeta = (metaAll && metaAll.themes) ? metaAll.themes[tCode] : null;
+                        var isLimited = (tMeta && tMeta.limitedType !== undefined) ? (tMeta.limitedType !== 0) : false;
                         var tOwned = 0;
                         var tMinGrade = 99;
                         for (var s = 0; s < slotCount; s++) {
@@ -16065,6 +16104,10 @@ function initIl2Cpp(module) {
                                 var gPrism = prismOwned ? ((prismOwned.grade !== undefined) ? prismOwned.grade : 4) : -1;
                                 var g = Math.max(gNorm, gPrism);
                                 if (g < tMinGrade) tMinGrade = g;
+                                if (isLimited) {
+                                    limitedObtainedCards++;
+                                    limitedPoints += (g + 1);
+                                }
                                 if (g === 4) {
                                     rCardCount++;
                                 } else {
@@ -16087,7 +16130,7 @@ function initIl2Cpp(module) {
                             maxLevel: Math.max(1, themeCount),
                             gauge: 0.0,
                             currentPoint: 0,
-                            nextPoint: Math.max(1, totalSlots),
+                            nextPoint: Math.max(1, Math.ceil(totalSlots * 0.5)),
                             themePoints: 0,
                             maxThemePoints: maxThemePoints,
                             points: 0,
@@ -16103,12 +16146,14 @@ function initIl2Cpp(module) {
                     if (rCardCount > 0) {
                         var isMaxLevel = (rCardCount === totalSlots && totalSlots > 0);
                         var level = 0;
+                        var prevLevelThreshold = 0;
                         var nextLevelThreshold = totalSlots;
                         if (themeCount > 0) {
                             for (var th = 1; th <= themeCount; th++) {
                                 var threshold = Math.round((totalSlots / themeCount) * th);
                                 if (threshold <= rCardCount) {
                                     level = th;
+                                    prevLevelThreshold = threshold;
                                 } else {
                                     nextLevelThreshold = threshold;
                                     break;
@@ -16117,10 +16162,12 @@ function initIl2Cpp(module) {
                         }
                         if (isMaxLevel) {
                             level = themeCount;
+                            prevLevelThreshold = totalSlots;
                             nextLevelThreshold = totalSlots;
                         }
                         if (level >= 1) {
-                            var gauge = nextLevelThreshold > 0 ? Math.min(1.0, rCardCount / nextLevelThreshold) : 1.0;
+                            var lvlSpan = Math.max(1, nextLevelThreshold - prevLevelThreshold);
+                            var gauge = isMaxLevel ? 1.0 : Math.max(0.0, Math.min(1.0, (rCardCount - prevLevelThreshold) / lvlSpan));
                             return {
                                 grade: 4, // R
                                 nextGrade: 4,
@@ -16143,28 +16190,28 @@ function initIl2Cpp(module) {
                         }
                     }
 
-                    // CASE 2: Group is in C / B / A / S progression (including partial R cards below R1 threshold, weighted 5)
+                    // CASE 2: Group is in C / B / A / S progression using official cgd.json thresholds (0.5 / 1.5 / 2.5 / 4.0)
                     var totalCardBookPts = nonRPoints + rCardCount * 5;
                     var avg = totalCardBookPts / totalSlots;
                     var grade = 0;
-                    var nextPoint = totalSlots;
+                    var nextPoint = Math.max(1, Math.ceil(totalSlots * 0.5));
                     var gauge = 0.0;
-                    if (avg >= 3.0) {
-                        grade = 3; // S -> next is R
-                        nextPoint = 4 * totalSlots;
-                        gauge = Math.min(1.0, totalCardBookPts / nextPoint);
-                    } else if (avg >= 2.0) {
-                        grade = 2; // A
-                        nextPoint = 3 * totalSlots;
-                        gauge = Math.min(1.0, (avg - 2.0) / 1.0);
-                    } else if (avg >= 1.0) {
-                        grade = 1; // B
-                        nextPoint = 2 * totalSlots;
-                        gauge = Math.min(1.0, (avg - 1.0) / 1.0);
+                    if (avg >= 2.5) {
+                        grade = 3; // S (cgd.json: min=2.5, max=4.0 -> next is R)
+                        nextPoint = Math.max(1, Math.ceil(4.0 * totalSlots));
+                        gauge = Math.max(0.0, Math.min(1.0, (avg - 2.5) / 1.5));
+                    } else if (avg >= 1.5) {
+                        grade = 2; // A (cgd.json: min=1.5, max=2.5)
+                        nextPoint = Math.max(1, Math.ceil(2.5 * totalSlots));
+                        gauge = Math.max(0.0, Math.min(1.0, (avg - 1.5) / 1.0));
+                    } else if (avg >= 0.5) {
+                        grade = 1; // B (cgd.json: min=0.5, max=1.5)
+                        nextPoint = Math.max(1, Math.ceil(1.5 * totalSlots));
+                        gauge = Math.max(0.0, Math.min(1.0, (avg - 0.5) / 1.0));
                     } else {
-                        grade = 0; // C
-                        nextPoint = totalSlots;
-                        gauge = Math.min(1.0, avg / 1.0);
+                        grade = 0; // C (cgd.json: min=0.0, max=0.5)
+                        nextPoint = Math.max(1, Math.ceil(0.5 * totalSlots));
+                        gauge = Math.max(0.0, Math.min(1.0, avg / 0.5));
                     }
 
                     return {
@@ -16188,6 +16235,44 @@ function initIl2Cpp(module) {
                     };
                 };
 
+                // Matches native CardBookControl.Info.RefreshBestCard (0xB990E4):
+                // 1) groups with >= 1 card beat 0-card groups (CardGrade.None = 5)
+                // 2) higher grade wins (R=4 > S=3 > A=2 > B=1 > C=0)
+                // 3) higher (level * 10000 + gauge) wins
+                // 4) tie-break: higher themePoints, then higher obtainedCards
+                var isBetterCardBookMetrics = function (cand, best) {
+                    if (!best) return true;
+                    var candHas = (cand.obtainedCards || 0) > 0;
+                    var bestHas = (best.obtainedCards || 0) > 0;
+                    if (candHas !== bestHas) return candHas;
+                    if (!candHas) return false;
+                    if ((cand.grade || 0) !== (best.grade || 0)) return (cand.grade || 0) > (best.grade || 0);
+                    var candRank = (cand.level || 0) * 10000 + (cand.gauge || 0);
+                    var bestRank = (best.level || 0) * 10000 + (best.gauge || 0);
+                    if (Math.abs(candRank - bestRank) > 1e-6) return candRank > bestRank;
+                    if ((cand.themePoints || 0) !== (best.themePoints || 0)) return (cand.themePoints || 0) > (best.themePoints || 0);
+                    return (cand.obtainedCards || 0) > (best.obtainedCards || 0);
+                };
+
+                var computeBestCardBookGroup = function () {
+                    var metaAll = getGlobalMetadata();
+                    var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
+                    var bestGCode = playables.length > 0 ? playables[0] : 1001;
+                    var bestMetrics = null;
+                    for (var b = 0; b < playables.length; b++) {
+                        var checkGc = playables[b];
+                        var m = calculateOfflineGroupCardBookMetrics(checkGc);
+                        if (isBetterCardBookMetrics(m, bestMetrics)) {
+                            bestGCode = checkGc;
+                            bestMetrics = m;
+                        }
+                    }
+                    if (!bestMetrics) bestMetrics = calculateOfflineGroupCardBookMetrics(bestGCode);
+                    globalThis._bestCardBookGroupCode = bestGCode;
+                    return { groupCode: bestGCode, metrics: bestMetrics };
+                };
+                globalThis._computeBestCardBookGroup = computeBestCardBookGroup;
+
                 var populateBestCardBookBanner = function (sceneThis) {
                     try {
                         if (!sceneThis || sceneThis.isNull()) return;
@@ -16197,24 +16282,11 @@ function initIl2Cpp(module) {
                         var statusParamKlass = resolveMetadataSlot(0x31F0FD0);
                         if (!statusParamKlass || statusParamKlass.isNull()) return;
 
-                        // Dynamically find best group among playable groups
+                        // Dynamically find best group among playable groups (exact native RefreshBestCard 0xB990E4 order)
                         var metaAll = getGlobalMetadata();
-                        var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
-                        var bestGCode = 1001;
-                        var bestMetrics = null;
-                        var bestScore = -1;
-
-                        for (var b = 0; b < playables.length; b++) {
-                            var checkGc = playables[b];
-                            var m = calculateOfflineGroupCardBookMetrics(checkGc);
-                            var compositeScore = m.grade * 1000000 + m.points;
-                            if (compositeScore > bestScore) {
-                                bestScore = compositeScore;
-                                bestGCode = checkGc;
-                                bestMetrics = m;
-                            }
-                        }
-                        if (!bestMetrics) bestMetrics = calculateOfflineGroupCardBookMetrics(bestGCode);
+                        var bestRes = computeBestCardBookGroup();
+                        var bestGCode = bestRes.groupCode;
+                        var bestMetrics = bestRes.metrics;
 
                         var spObj = il2cpp_object_new(statusParamKlass);
                         if (il2cpp_gchandle_new && !spObj.isNull()) il2cpp_gchandle_new(spObj, 2);
@@ -16835,8 +16907,7 @@ function initIl2Cpp(module) {
                                                 if (!spGraph.isNull()) setSpFn(gauge, spGraph, NULL);
 
                                                 try {
-                                                    var setFillAmountFn = new NativeFunction(baseAddr.add(0x1ECBD4C), "void", ["pointer", "float", "pointer"]);
-                                                    setFillAmountFn(gauge, gMetrics.gauge, NULL);
+                                                    applyCardBookStatusGauge(st, gMetrics.gauge);
                                                 } catch(eSg) {
                                                     try { gauge.add(0x164).writeFloat(gMetrics.gauge); } catch(eFa) {}
                                                 }
@@ -17246,17 +17317,35 @@ function initIl2Cpp(module) {
                     log("[-] Error patching CardBookDetailCellView.RefreshCellView: " + eCbdcv.message);
                 }
 
-                // 3g5. CardBookStatusView.SetGauge (0x11D3EB0) -> Safe gauge fill amount setter (avoids missing tailStart/tailEnd NullReferenceException)
+                // Shared helper: set circular gauge fillAmount and hide uncolored prefab tailStart (+0x50) / tailEnd (+0x58) dots
+                var applyCardBookStatusGauge = function (statusView, gaugeVal) {
+                    try {
+                        if (!statusView || statusView.isNull()) return;
+                        var gClamped = isNaN(gaugeVal) ? 0.0 : Math.max(0.0, Math.min(1.0, gaugeVal));
+                        var gaugeImg = statusView.add(0x48).readPointer();
+                        if (gaugeImg && !gaugeImg.isNull()) {
+                            var setFillAmountFn = new NativeFunction(baseAddr.add(0x1ECBD4C), "void", ["pointer", "float", "pointer"]);
+                            setFillAmountFn(gaugeImg, gClamped, NULL);
+                        }
+                        var getGoFnG = new NativeFunction(baseAddr.add(0x1DB6AD4), "pointer", ["pointer", "pointer"]);
+                        var setActFnG = new NativeFunction(baseAddr.add(0x1DBADF4), "void", ["pointer", "int", "pointer"]);
+                        var tailStart = statusView.add(0x50).readPointer();
+                        if (tailStart && !tailStart.isNull()) {
+                            var tsGo = getGoFnG(tailStart, NULL);
+                            if (tsGo && !tsGo.isNull()) setActFnG(tsGo, 0, NULL);
+                        }
+                        var tailEnd = statusView.add(0x58).readPointer();
+                        if (tailEnd && !tailEnd.isNull()) {
+                            var teGo = getGoFnG(tailEnd, NULL);
+                            if (teGo && !teGo.isNull()) setActFnG(teGo, 0, NULL);
+                        }
+                    } catch (eAsg) {}
+                };
+
+                // 3g5. CardBookStatusView.SetGauge (0x11D3EB0) -> Safe gauge fill amount setter + hide prefab tailStart/tailEnd dots
                 try {
                     Interceptor.replace(baseAddr.add(0x11D3EB0), keepCb(new NativeCallback(function (statusView, gaugeVal, methodInfo) {
-                        try {
-                            if (!statusView || statusView.isNull()) return;
-                            var gaugeImg = statusView.add(0x48).readPointer();
-                            if (!gaugeImg.isNull()) {
-                                var setFillAmountFn = new NativeFunction(baseAddr.add(0x1ECBD4C), "void", ["pointer", "float", "pointer"]);
-                                setFillAmountFn(gaugeImg, gaugeVal, NULL);
-                            }
-                        } catch (eSg) {}
+                        applyCardBookStatusGauge(statusView, gaugeVal);
                     }, "void", ["pointer", "float", "pointer"])));
                     log("[+] Interceptor.replace installed on CardBookStatusView.SetGauge (0x11D3EB0)!");
                 } catch (eHsg) {
@@ -17291,13 +17380,13 @@ function initIl2Cpp(module) {
                                 if (!sp.isNull()) setSpFn(gradeImg, sp, NULL);
                             }
 
-                            // 2. Gauge Sprite & FillAmount
+                            // 2. Gauge Sprite & FillAmount (+ clean tailStart/tailEnd)
                             var gaugeSpComp = statusView.add(0x40).readPointer();
                             var gaugeImg = statusView.add(0x48).readPointer();
                             if (!gaugeSpComp.isNull() && !gaugeImg.isNull()) {
                                 var spG = getSpFn(gaugeSpComp, gradeVal, NULL);
                                 if (!spG.isNull()) setSpFn(gaugeImg, spG, NULL);
-                                setFillAmountFn(gaugeImg, gaugeVal, NULL);
+                                applyCardBookStatusGauge(statusView, gaugeVal);
                             }
 
                             // 3. MAX badge vs Level NumberBox
@@ -17559,13 +17648,10 @@ function initIl2Cpp(module) {
                             if (!themePtTxt.isNull()) {
                                 var tpGo = getGoFn(themePtTxt, NULL);
                                 if (tpGo && !tpGo.isNull()) setActFn(tpGo, 1, NULL);
-                                var curTpStr = readIl2CppString(getTextFn(themePtTxt, NULL));
-                                if (!curTpStr || curTpStr.length === 0 || /\/\s*0\s*$/.test(curTpStr)) {
-                                    var pObj = popup.add(0x38).readPointer();
-                                    var gCode = (!pObj.isNull()) ? pObj.add(0x8C).readS32() : 1001;
-                                    var gm = calculateOfflineGroupCardBookMetrics(gCode);
-                                    setTextFn(themePtTxt, createIl2CppString(gm.themePoints + " / " + gm.maxThemePoints), NULL);
-                                }
+                                var pObj = popup.add(0x38).readPointer();
+                                var gCode = (!pObj.isNull()) ? pObj.add(0x8C).readS32() : 1001;
+                                var gm = calculateOfflineGroupCardBookMetrics(gCode);
+                                setTextFn(themePtTxt, createIl2CppString(gm.themePoints + " / " + gm.maxThemePoints), NULL);
                             }
                         }
                     });
@@ -24644,7 +24730,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         allCbGroupItemList = [];
                         allCbGroupItemToCodeMap = {};
                         var bestCbGroupItem = NULL;
-                        var bestCbScore = -1;
+                        var bestCbMetrics = null;
+                        var bestCbGCode = 1001;
                         var capThemePts = [3, 5, 7, 10, 15]; // cap.json: C=3, B=5, A=7, S=10, R=15
 
                         // Reset offline inventory collection metrics
@@ -24711,16 +24798,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             var cardId = themeArtistCardMap[tCode + "_" + aCode] || 0;
                                             var isOwned = (cardId > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[cardId]);
 
-                                            if (!isLimited) {
-                                                offlineTotalCardsPossible++;
-                                            }
+                                            offlineTotalCardsPossible++;
 
                                             var pCardIdSlot = themeArtistPrismCardMap[tCode + "_" + aCode] || 0;
                                             var isPrismSlotOwned = (pCardIdSlot > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[pCardIdSlot]);
                                             var slotRes = createCardBookSlotItem(gCode, tCode, cardId, aCode, isOwned, false);
                                             if (isOwned || isPrismSlotOwned) {
                                                 themeOwnedSlots++;
-                                                if (!isLimited) offlineTotalCardsOwned++;
+                                                offlineTotalCardsOwned++;
                                                 var bestSlotG = isOwned ? slotRes.grade : -1;
                                                 if (isPrismSlotOwned) {
                                                     var pGrSlot = (accountOwnedCards[pCardIdSlot].grade !== undefined) ? accountOwnedCards[pCardIdSlot].grade : 4;
@@ -24749,19 +24834,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 }
 
                                 var themeGradePoint = 0;
-                                if (isLimited) {
-                                    themeGradePoint = 0;
+                                offlineTotalThemesPossible++;
+                                offlineTotalThemePointsPossible += 15;
+                                if (themeOwnedSlots === slotCount && slotCount > 0 && minGradeInTheme >= 0 && minGradeInTheme <= 4) {
+                                    offlineTotalThemesCompleted++;
+                                    themeGradePoint = capThemePts[minGradeInTheme] || 0;
+                                    offlineTotalThemePointsEarned += themeGradePoint;
                                 } else {
-                                    offlineTotalThemesPossible++;
-                                    offlineTotalThemePointsPossible += 15;
-
-                                    if (themeOwnedSlots === slotCount && slotCount > 0 && minGradeInTheme >= 0 && minGradeInTheme <= 4) {
-                                        offlineTotalThemesCompleted++;
-                                        themeGradePoint = capThemePts[minGradeInTheme] || 0;
-                                        offlineTotalThemePointsEarned += themeGradePoint;
-                                    } else {
-                                        themeGradePoint = 0;
-                                    }
+                                    themeGradePoint = 0;
                                 }
 
                                 tItem.add(0x28).writeS32(themeGradePoint); // themeGradePoint (cap.json)
@@ -24811,10 +24891,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             allCbGroupItemList.push(cbGroupItem);
                             allCbGroupItemToCodeMap[cbGroupItem.toString()] = gCode;
 
-                            var gBestScore = gMetrics.grade * 1000000 + gMetrics.points;
-                            if (gBestScore > bestCbScore) {
-                                bestCbScore = gBestScore;
+                            if (isBetterCardBookMetrics(gMetrics, bestCbMetrics)) {
+                                bestCbMetrics = gMetrics;
                                 bestCbGroupItem = cbGroupItem;
+                                bestCbGCode = gCode;
                             }
 
                             if (gCode === 1001) {
@@ -24825,6 +24905,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         // 5. Wrap GroupList in genuine managed list structure
                         var groupListManaged = createManagedList(allCbGroupItemList, 'cardbook_group');
 
+                        globalThis._bestCardBookGroupCode = bestCbGCode;
                         // 6. Populate CardBookControl.Info fields (BestCardBook matches populateBestCardBookBanner)
                         info.add(0x10).writePointer((bestCbGroupItem && !bestCbGroupItem.isNull()) ? bestCbGroupItem : (cachedLoonaCbGroupItem || allCbGroupItemList[0]));
                         info.add(0x18).writePointer(groupListManaged);
@@ -25963,12 +26044,44 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                     log("[-] Error setting offline LeagueControl/Ranking hooks: " + eRank.message);
                 }
 
-                // InfoAssist.OpenInfoPopup guard -> ensure offlineMyRanking & profile/bg controls initialized before opening
+                // InfoAssist.OpenInfoPopup & GetInfoBasicParams guard -> ensure offlineMyRanking, profile/bg controls & EachThemeBestCardItemList are up to date
+                var refreshActiveLeaderThemeBestDict = function () {
+                    try {
+                        var p = loadPlayerProfile();
+                        var lt = (p && p.repThemeCode && p.repThemeCode > 0) ? parseInt(p.repThemeCode, 10) : 0;
+                        if (lt > 0) {
+                            var metaAll = getGlobalMetadata();
+                            var tMeta = (metaAll && metaAll.themes) ? metaAll.themes[lt] : null;
+                            var gCode = (tMeta && (tMeta.group || tMeta.groupID)) ? parseInt(tMeta.group || tMeta.groupID, 10) : 0;
+                            if (!gCode && metaAll && metaAll.groups) {
+                                var gks = Object.keys(metaAll.groups);
+                                for (var gi = 0; gi < gks.length; gi++) {
+                                    var gm = metaAll.groups[gks[gi]];
+                                    if (gm && gm.themeCodes && gm.themeCodes.indexOf(lt) !== -1) {
+                                        gCode = parseInt(gks[gi], 10);
+                                        break;
+                                    }
+                                }
+                            }
+                            if (typeof refreshGroupEachThemeBestDict === "function") {
+                                refreshGroupEachThemeBestDict(gCode || 0);
+                            }
+                        } else if (typeof refreshGroupEachThemeBestDict === "function") {
+                            refreshGroupEachThemeBestDict(0);
+                        }
+                    } catch (eRlt) {}
+                };
                 try {
                     Interceptor.attach(baseAddr.add(0xBAFCE4), {
                         onEnter: function (args) {
                             ensureOfflineProfileAndBgControl();
                             ensureOfflineLeagueRanking();
+                            refreshActiveLeaderThemeBestDict();
+                        }
+                    });
+                    Interceptor.attach(baseAddr.add(0xBB0A30), {
+                        onEnter: function (args) {
+                            refreshActiveLeaderThemeBestDict();
                         }
                     });
                 } catch (eIaOp) {}
@@ -26039,6 +26152,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 }
                             } else if (category === 3) {
                                 p.repThemeCode = (numVal > 0) ? numVal : -1;
+                                try { savePlayerProfile(p); } catch (eSvLt) {}
+                                if (typeof refreshActiveLeaderThemeBestDict === "function") refreshActiveLeaderThemeBestDict();
                             } else if (category === 4) {
                                 p.repLobbyBgCode = (numVal > 0) ? numVal : -1;
                             } else if (category === 5) {
@@ -34094,28 +34209,39 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 activateLobbyUIAndVideo(curLobbyInstance);
                             }
 
-                            // New-user Revival Welcome Popup (+300,000 RP & +2,000 Diamonds) -> Native 5-Card Welcome Pack
+                            // New-user Onboarding: Profile Picture -> Wallpaper -> Revival Welcome Popup (+300,000 RP & +2,000 Diamonds) -> Native 5-Card Welcome Pack
                             try {
+                                if (typeof globalThis._ensure2DSystemActive === "function") globalThis._ensure2DSystemActive("LobbyScene.OnOpen");
+                                if (typeof ensureOfflineProfileAndBgControl === "function") ensureOfflineProfileAndBgControl();
+                                if (typeof globalThis._ensureDisplayGroupList === "function") globalThis._ensureDisplayGroupList();
                                 var welProf = loadPlayerProfile();
-                                if (welProf && !welProf.welcomeBonusClaimed && welProf.inGameTutorialDone && (welProf.tutorialStep === 0 || welProf.tutorialStep === 1)) {
-                                    if (welProf.tutorialStep !== 0) {
-                                        welProf.tutorialStep = 0;
+                                if (welProf && !welProf.welcomeBonusClaimed && !globalThis.__onboardingScheduledInLobby) {
+                                    if (!welProf.inGameTutorialDone && (welProf.tutorialStep === 0 || welProf.tutorialStep === 1)) {
+                                        welProf.inGameTutorialDone = true;
                                         savePlayerProfile(welProf);
                                     }
-                                    log("[🎓 TUTORIAL] New user in Lobby (inGameTutorialDone=true, tutorialStep=0) -> scheduling native ChangeGroupAssist -> Profile -> SELECT WALLPAPER -> SELECT PROFILE & WALLPAPER / EQUIPAR -> Revival Welcome -> Welcome Pack!");
-                                    globalThis.__pendingOnboardingAfterProfile = true;
-                                    setTimeout(function () {
-                                        try {
-                                            pendingSceneCommand = "eval:try{ if(typeof globalThis._ensureDisplayGroupList==='function') globalThis._ensureDisplayGroupList(); log('[🎓 ONBOARDING] Opening native ChangeGroupAssist (isCancellable=false, step=0) -> Profile -> SELECT WALLPAPER -> EQUIPAR...'); new NativeFunction(baseAddr.add(0xC3B608), 'void', ['int', 'pointer', 'pointer'])(0, NULL, NULL); }catch(eCpn){ log('[-] ChangeGroupAssist.Open err: ' + eCpn.message + ' -> falling back to Revival Welcome'); globalThis.__pendingOnboardingAfterProfile = false; grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); }); }";
-                                        } catch (eWelQ1) {}
-                                    }, 1800);
-                                } else if (welProf && !welProf.welcomeBonusClaimed && welProf.tutorialStep === -1) {
-                                    log("[🎁 REVIVAL WELCOME] New user past profile/wallpaper step -> scheduling Revival Welcome Popup before Welcome Card Pack!");
-                                    setTimeout(function () {
-                                        try {
-                                            pendingSceneCommand = "eval:grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); });";
-                                        } catch (eWelQ) {}
-                                    }, 1200);
+                                    if (welProf.tutorialStep === 0 || welProf.tutorialStep === 1) {
+                                        globalThis.__onboardingScheduledInLobby = true;
+                                        if (welProf.tutorialStep !== 0) {
+                                            welProf.tutorialStep = 0;
+                                            savePlayerProfile(welProf);
+                                        }
+                                        log("[🎓 TUTORIAL] New user in Lobby (inGameTutorialDone=true, tutorialStep=0) -> scheduling native ChangeGroupAssist -> Profile -> SELECT WALLPAPER -> EQUIPAR -> Revival Welcome -> Welcome Pack!");
+                                        globalThis.__pendingOnboardingAfterProfile = true;
+                                        setTimeout(function () {
+                                            try {
+                                                pendingSceneCommand = "eval:try{ if(typeof globalThis._ensure2DSystemActive==='function') globalThis._ensure2DSystemActive('OnboardingPopup'); if(typeof ensureOfflineProfileAndBgControl==='function') ensureOfflineProfileAndBgControl(); if(typeof globalThis._ensureDisplayGroupList==='function') globalThis._ensureDisplayGroupList(); log('[🎓 ONBOARDING] Opening native ChangeGroupAssist (isCancellable=false, step=0) -> Profile -> SELECT WALLPAPER -> EQUIPAR...'); new NativeFunction(baseAddr.add(0xC3B608), 'void', ['int', 'pointer', 'pointer'])(0, NULL, NULL); }catch(eCpn){ log('[-] ChangeGroupAssist.Open err: ' + eCpn.message + ' -> falling back to ChangeProfileNewAssist'); try { new NativeFunction(baseAddr.add(0xC43C0C), 'void', ['int', 'int', 'pointer', 'pointer'])(1001, 0, NULL, NULL); } catch(eCpn2) { log('[-] ChangeProfileNewAssist.Open err: ' + eCpn2.message + ' -> falling back to Revival Welcome'); globalThis.__pendingOnboardingAfterProfile = false; grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); }); } }";
+                                            } catch (eWelQ1) {}
+                                        }, 1200);
+                                    } else if (welProf.tutorialStep === -1) {
+                                        globalThis.__onboardingScheduledInLobby = true;
+                                        log("[🎁 REVIVAL WELCOME] New user past profile/wallpaper step -> scheduling Revival Welcome Popup before Welcome Card Pack!");
+                                        setTimeout(function () {
+                                            try {
+                                                pendingSceneCommand = "eval:grantRevivalWelcomeBonusAndShowPopup(function(){ setTimeout(function(){ pendingSceneCommand = \"eval:deliverOfflineWelcomePack();\"; }, 350); });";
+                                            } catch (eWelQ) {}
+                                        }, 1000);
+                                    }
                                 }
                             } catch (eWelChk) {}
 
