@@ -1586,16 +1586,35 @@ function initIl2Cpp(module) {
                         }, "pointer", ["pointer", "pointer", "pointer"])));
                     } catch (eVp2) {}
                 });
-                [0xAC57CC, 0xAC5A5C].forEach(function (off) {
+                [0xAC57CC, 0xAC5A5C, 0xAC8978, 0xACA8DC].forEach(function (off) {
                     try {
                         Interceptor.replace(baseAddr.add(off), keepCb(new NativeCallback(function (code, cb, comment, methodInfo) {
                             completeLoadingSafe();
-                            log("[🛡️ SUPPRESSED] ViewControl network failed popup 0x" + off.toString(16) + " (code=" + code + ") blocked offline");
+                            log("[🛡️ SUPPRESSED] ViewControl network/session popup 0x" + off.toString(16) + " (code=" + code + ") blocked offline");
                             return NULL;
                         }, "pointer", ["int", "pointer", "pointer", "pointer"])));
                     } catch (eVp3) {}
                 });
-                log("[🛡️ API EXCEPT] ApiExceptControl + 9 ViewControl network popup shields installed!");
+                try {
+                    Interceptor.replace(baseAddr.add(0xCF6534), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
+                        completeLoadingSafe();
+                        log("[🛡️ SUPPRESSED] LoginAssist.OpenRestartWithSyncPopup blocked offline");
+                        return NULL;
+                    }, "pointer", ["pointer", "pointer"])));
+                } catch (eVp4) {}
+                try {
+                    Interceptor.replace(baseAddr.add(0xB16074), keepCb(new NativeCallback(function (methodInfo) {
+                        return 0; // Never trigger forced restart offline
+                    }, "bool", ["pointer"])));
+                } catch (eVp5) {}
+                try {
+                    Interceptor.replace(baseAddr.add(0xD4FE94), keepCb(new NativeCallback(function (thisPtr, msgPtr, methodInfo) {
+                        completeLoadingSafe();
+                        var m = (msgPtr && !msgPtr.isNull()) ? (readIl2CppString(msgPtr) || "") : "";
+                        log("[🛡️ SUPPRESSED] SSP.OnError (msg='" + m + "') blocked offline");
+                    }, "void", ["pointer", "pointer", "pointer"])));
+                } catch (eVp6) {}
+                log("[🛡️ API EXCEPT] ApiExceptControl + 14 ViewControl/Session/Restart/SSP popup shields installed!");
             } catch (eApiEx) {
                 log("[-] Error hooking ApiExceptControl/ViewControl: " + eApiEx.message);
             }
@@ -2198,19 +2217,25 @@ function initIl2Cpp(module) {
             }
 
             var PROFILE_BAK_PATH = PROFILE_PATH + ".bak";
-            function savePlayerProfile(profile) {
+            var pendingDeferredProfileSave = false;
+            function savePlayerProfile(profile, skipBak) {
                 ensureProfileUserFields(profile);
                 cachedProfile = profile;
-                var jsonStr = JSON.stringify(profile, null, 2);
+                var jsonStr = JSON.stringify(profile);
                 if (!jsonStr || jsonStr.length < 20) {
                     log("[-] Refusing to save invalid/empty profile JSON!");
                     return false;
                 }
-                // Crash-safe write: persist backup copy first so mid-write crashes never corrupt the save
-                try { writeTextFile(PROFILE_BAK_PATH, jsonStr); } catch (eBak) {}
+                // Crash-safe write: persist backup copy on full saves; skip .bak on routine playtime ticks
+                if (!skipBak) {
+                    try { writeTextFile(PROFILE_BAK_PATH, jsonStr); } catch (eBak) {}
+                }
                 var ok = writeTextFile(PROFILE_PATH, jsonStr);
                 if (ok) {
-                    log("[💾 PROFILE] Player profile saved successfully to " + PROFILE_PATH + " (" + profile.nickname + ")");
+                    pendingDeferredProfileSave = false;
+                    if (!skipBak) {
+                        log("[💾 PROFILE] Player profile saved successfully to " + PROFILE_PATH + " (" + profile.nickname + ")");
+                    }
                 } else {
                     writeTextFile(FALLBACK_PATH, jsonStr);
                     log("[-] Warning: Failed to write to " + PROFILE_PATH + ", saved to fallback path");
@@ -5341,7 +5366,7 @@ function initIl2Cpp(module) {
                                         if (globalTitleScene && !globalTitleScene.isNull()) {
                                             new NativeFunction(baseAddr.add(0xB23F38), "void", ["pointer"])(globalTitleScene);
                                         } else {
-                                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"])(3, NULL, NULL);
+                                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"])(3, NULL, NULL, NULL);
                                         }
                                     } catch (eSkL) { log("[-] [TUTORIAL] Skip -> Lobby error: " + eSkL.message); }
                                 };
@@ -5399,8 +5424,8 @@ function initIl2Cpp(module) {
                             log("[🌟 SUCCESS] TitleScene.SetStateNextScene dispatched cleanly!");
                         } else {
                             log("[-] globalTitleScene is null, dispatching directly to SceneControl.OpenScene(3)...");
-                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), 'void', ['int', 'pointer', 'pointer']);
-                            openSceneFn(3, NULL, NULL);
+                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), 'void', ['int', 'pointer', 'pointer', 'pointer']);
+                            openSceneFn(3, NULL, NULL, NULL);
                             log("[🌟 SUCCESS] SceneControl.OpenScene(3) dispatched directly!");
                         }
                     } catch (e) {
@@ -5514,6 +5539,24 @@ function initIl2Cpp(module) {
                 var globalMemberView = NULL;
                 var globalLobbyView = NULL;
                 var voiceClipCycleIdx = 0;
+                var lastPlayedVoiceId = -1;
+                var sceneTransitionGen = 0;
+
+                function stopActiveArtistVoice(reason) {
+                    if (globalSceneId < 3) return;
+                    try {
+                        var isVcOpen = new NativeFunction(baseAddr.add(0xCCFA14), "bool", ["pointer"])(NULL); // VoiceControl.get_IsOpened
+                        if (isVcOpen) {
+                            new NativeFunction(baseAddr.add(0xCD0908), "void", ["pointer"])(NULL); // VoiceControl.StopSoundFx
+                        }
+                    } catch (eSv1) {}
+                    try {
+                        if (lastPlayedVoiceId >= 0) {
+                            new NativeFunction(baseAddr.add(0xCBF2B4), "int", ["int", "pointer"])(lastPlayedVoiceId, NULL); // MiniAudioCS.mina_stop
+                            lastPlayedVoiceId = -1;
+                        }
+                    } catch (eSv2) {}
+                }
 
                 function isAnyPopupOpen() {
                     try {
@@ -5645,8 +5688,22 @@ function initIl2Cpp(module) {
 
                 Interceptor.attach(baseAddr.add(0xD534BC), {
                     onEnter: function (args) {
+                        var prevSid = globalSceneId;
                         var targetSid = args[0].toInt32();
                         log("[🎬 SCENE] SceneControl.OpenScene -> sceneId: " + targetSid);
+                        if (targetSid !== prevSid) {
+                            sceneTransitionGen++;
+                            stopActiveArtistVoice("OpenScene");
+                            if (prevSid === 10 && pendingDeferredProfileSave) {
+                                try {
+                                    var pFlush = loadPlayerProfile();
+                                    if (pFlush) savePlayerProfile(pFlush, true);
+                                } catch (eFl) {}
+                            }
+                            if (typeof evictTextureCacheOnSceneChange === "function") {
+                                try { evictTextureCacheOnSceneChange(); } catch (eEv) {}
+                            }
+                        }
                         globalSceneId = targetSid;
                         if (targetSid !== 5) {
                             isCardBookDetailOpen = false;
@@ -5952,7 +6009,7 @@ function initIl2Cpp(module) {
                                 savePlayerProfile(pEnd);
                             }
                             new NativeFunction(baseAddr.add(0xD41204), "void", ["int", "pointer"])(0, NULL); // GameControl.set_PlayMode(NORMAL=0)
-                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"])(3, NULL, NULL); // SceneControl.OpenScene(Lobby=3)
+                            new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"])(3, NULL, NULL, NULL); // SceneControl.OpenScene(Lobby=3)
                         } catch (eTe) {
                             log("[-] [TUTORIAL] _finishInGameTutorialToLobby error: " + eTe.message);
                         }
@@ -6020,8 +6077,43 @@ function initIl2Cpp(module) {
                 var lobbySlideshowLastSwitchMs = 0;
                 var LOBBY_SLIDESHOW_INTERVAL_MS = 8000;
                 var pendingLobbyBadgeRefresh = false;
+                var lobbyBgFadeState = { active: false, phase: "in", alpha: 1.0, targetBgId: -1, memberView: NULL };
 
-                function applyLobbyWallpaperById(chosenBgId, memberViewOpt) {
+                function stepLobbyWallpaperFade() {
+                    if (!lobbyBgFadeState.active) return;
+                    try {
+                        var mv = lobbyBgFadeState.memberView || globalMemberView;
+                        if (!mv || mv.isNull() || globalSceneId !== 3) {
+                            lobbyBgFadeState.active = false;
+                            return;
+                        }
+                        var memberImg = mv.add(0x50).readPointer();
+                        if (!memberImg || memberImg.isNull()) {
+                            lobbyBgFadeState.active = false;
+                            return;
+                        }
+                        var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
+                        if (lobbyBgFadeState.phase === "out") {
+                            lobbyBgFadeState.alpha = Math.max(0.15, lobbyBgFadeState.alpha - 0.085);
+                            setColorFn(memberImg, 1.0, 1.0, 1.0, lobbyBgFadeState.alpha, NULL);
+                            if (lobbyBgFadeState.alpha <= 0.16) {
+                                applyLobbyWallpaperById(lobbyBgFadeState.targetBgId, mv, 0.15);
+                                lobbyBgFadeState.phase = "in";
+                            }
+                        } else {
+                            lobbyBgFadeState.alpha = Math.min(1.0, lobbyBgFadeState.alpha + 0.085);
+                            setColorFn(memberImg, 1.0, 1.0, 1.0, lobbyBgFadeState.alpha, NULL);
+                            if (lobbyBgFadeState.alpha >= 0.99) {
+                                setColorFn(memberImg, 1.0, 1.0, 1.0, 1.0, NULL);
+                                lobbyBgFadeState.active = false;
+                            }
+                        }
+                    } catch (eFade) {
+                        lobbyBgFadeState.active = false;
+                    }
+                }
+
+                function applyLobbyWallpaperById(chosenBgId, memberViewOpt, initialAlphaOpt) {
                     try {
                         var mv = memberViewOpt || globalMemberView;
                         if (!mv || mv.isNull()) return false;
@@ -6032,6 +6124,7 @@ function initIl2Cpp(module) {
                         var memberImgGo = getGoFn(memberImg);
 
                         if (chosenBgId < 1001 || chosenBgId > 1099) {
+                            lobbyBgFadeState.active = false;
                             if (memberImgGo && !memberImgGo.isNull()) setActiveFn(memberImgGo, 0);
                             try { new NativeFunction(baseAddr.add(0x1DB3CFC), "void", ["pointer", "int", "pointer"])(memberImg, 0, NULL); } catch (eDisImg) {}
                             try { ensureMainVideoPlayingAndVisible(); } catch (eVidShow) {}
@@ -6039,32 +6132,18 @@ function initIl2Cpp(module) {
                             return true;
                         }
 
-                        var weoihxdDir = "/storage/emulated/0/Android/data/com.dalcomsoft.sslo/files/asiudgasg/asodhsg/weoihxd/";
-                        var bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes";
-                        if (!fileExists(bgFilePath)) {
-                            bgFilePath = weoihxdDir + chosenBgId + "_l.i.bytes.png";
-                        }
-                        if (!fileExists(bgFilePath)) return false;
-
-                        var readAllBytesMethod = findMethod("mscorlib", "System.IO", "File", "ReadAllBytes", 1);
-                        var pathIl2cppStr = createIl2CppString(bgFilePath);
-                        var argsRead = Memory.alloc(Process.pointerSize);
-                        argsRead.writePointer(pathIl2cppStr);
-                        var exc = Memory.alloc(Process.pointerSize);
-                        exc.writePointer(NULL);
-                        var bytesObj = il2cpp_runtime_invoke(readAllBytesMethod, NULL, argsRead, exc);
-
-                        if (bytesObj && !bytesObj.isNull()) {
-                            var texObj = createCrispTextureFromBytes(bytesObj, true);
-                            var loadSuccess = (texObj && !texObj.isNull()) ? 1 : 0;
-                            log("[🎨 LOBBY BG] Official weoihxd background (" + chosenBgId + ") loaded: " + loadSuccess + " (tex: " + texObj + ", mipChain=false, Aniso=8)");
-                            if (loadSuccess) {
+                        var bgRelPath = "asiudgasg/asodhsg/weoihxd/" + chosenBgId + "_l.i.bytes";
+                        var texObj = (typeof loadLocalTexture2D === "function") ? loadLocalTexture2D(bgRelPath) : NULL;
+                        var loadSuccess = (texObj && !texObj.isNull()) ? 1 : 0;
+                        if (loadSuccess) {
+                            var targetAlpha = (typeof initialAlphaOpt === "number") ? initialAlphaOpt : 1.0;
+                            if (true) {
                                 var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
                                 setTextureFn(memberImg, texObj, NULL);
                                 memberImg.add(0xD0).writePointer(texObj);
                                 try {
                                     var setColorFn = new NativeFunction(baseAddr.add(0x161476C), "void", ["pointer", "float", "float", "float", "float", "pointer"]);
-                                    setColorFn(memberImg, 1.0, 1.0, 1.0, 1.0, NULL);
+                                    setColorFn(memberImg, 1.0, 1.0, 1.0, targetAlpha, NULL);
                                 } catch (ce) {}
                                 try {
                                     var setRaycastTargetFn = new NativeFunction(baseAddr.add(0x16147BC), "void", ["pointer", "int", "pointer"]);
@@ -6135,6 +6214,60 @@ function initIl2Cpp(module) {
                     }
                 }
 
+                function fitAutographRectPreservingAspect(rawImg, texObj, maxW, maxH) {
+                    if (!rawImg || rawImg.isNull()) return;
+                    try {
+                        var mPtr = rawImg.add(0x10).readPointer();
+                        if (!mPtr || mPtr.isNull()) return;
+                        var texW = 330.0, texH = 72.0;
+                        if (texObj && !texObj.isNull()) {
+                            try {
+                                var w = new NativeFunction(baseAddr.add(0x181A1C0), "int", ["pointer", "pointer"])(texObj, NULL);
+                                var h = new NativeFunction(baseAddr.add(0x181A240), "int", ["pointer", "pointer"])(texObj, NULL);
+                                if (w > 16 && h > 8) { texW = w; texH = h; }
+                            } catch (eDim) {}
+                        }
+                        var scale = Math.min((maxW || 240.0) / texW, (maxH || 54.0) / texH);
+                        var outW = texW * scale;
+                        var outH = texH * scale;
+                        var rt = new NativeFunction(baseAddr.add(0x1DB6A94), "pointer", ["pointer", "pointer"])(rawImg, NULL);
+                        if (!rt || rt.isNull()) return;
+                        var v2 = Memory.alloc(8);
+                        v2.writeFloat(0.5); v2.add(4).writeFloat(0.5);
+                        new NativeFunction(baseAddr.add(0x180D834), "void", ["pointer", "pointer", "pointer"])(rt, v2, NULL); // anchorMin
+                        new NativeFunction(baseAddr.add(0x180D980), "void", ["pointer", "pointer", "pointer"])(rt, v2, NULL); // anchorMax
+                        new NativeFunction(baseAddr.add(0x180DD64), "void", ["pointer", "pointer", "pointer"])(rt, v2, NULL); // pivot
+                        v2.writeFloat(0.0); v2.add(4).writeFloat(0.0);
+                        new NativeFunction(baseAddr.add(0x180DB20), "void", ["pointer", "pointer", "pointer"])(rt, v2, NULL); // anchoredPosition
+                        v2.writeFloat(outW); v2.add(4).writeFloat(outH);
+                        new NativeFunction(baseAddr.add(0x180DC6C), "void", ["pointer", "pointer", "pointer"])(rt, v2, NULL); // sizeDelta
+                        var v3 = Memory.alloc(12);
+                        v3.writeFloat(1.0); v3.add(4).writeFloat(1.0); v3.add(8).writeFloat(1.0);
+                        new NativeFunction(baseAddr.add(0x181E028), "void", ["pointer", "pointer", "pointer"])(rt, v3, NULL); // localScale
+                        var r4 = Memory.alloc(16);
+                        r4.writeFloat(0.0); r4.add(4).writeFloat(0.0); r4.add(8).writeFloat(1.0); r4.add(12).writeFloat(1.0);
+                        new NativeFunction(baseAddr.add(0x194C138), "void", ["pointer", "pointer", "pointer"])(rawImg, r4, NULL); // uvRect
+                    } catch (eFitAuto) {}
+                }
+
+                // Preserve 330x72 aspect ratio for Artist Pack handwriting on SelectMusicView Start button (+0x1D8)
+                try {
+                    Interceptor.attach(baseAddr.add(0x1042350), {
+                        onEnter: function (args) { this._smv = args[0]; },
+                        onLeave: function () {
+                            try {
+                                if (this._smv && !this._smv.isNull()) {
+                                    var startAuto = this._smv.add(0x1D8).readPointer();
+                                    if (startAuto && !startAuto.isNull()) {
+                                        var stTex = startAuto.add(0xD0).readPointer();
+                                        fitAutographRectPreservingAspect(startAuto, stTex, 240.0, 54.0);
+                                    }
+                                }
+                            } catch (eSmAuto) {}
+                        }
+                    });
+                } catch (eHookSmAuto) {}
+
                 function refreshLobbyReadyButton(lobbyViewOpt) {
                     try {
                         var lv = lobbyViewOpt || globalLobbyView;
@@ -6188,6 +6321,7 @@ function initIl2Cpp(module) {
                                 var setTextureFn = new NativeFunction(baseAddr.add(0x194C074), "void", ["pointer", "pointer", "pointer"]);
                                 setTextureFn(readyAuto, autographTex, NULL);
                                 readyAuto.add(0xD0).writePointer(autographTex);
+                                try { fitAutographRectPreservingAspect(readyAuto, autographTex, 240.0, 54.0); } catch (eFitR) {}
                                 try { setColorFn(readyAuto, 1.0, 1.0, 1.0, 1.0, NULL); } catch (ce3) {}
                                 if (raGo && !raGo.isNull()) setActiveFn(raGo, 1);
                                 log("[✍️ READY BUTTON] Loaded Artist Pack autograph: holkjb/" + apCode + "_rb.i.bytes");
@@ -6850,6 +6984,25 @@ function initIl2Cpp(module) {
                     var g = (gr === 4) ? "r" : (gr === 3) ? "s" : (gr === 2) ? "a" : (gr === 1) ? "b" : "c";
                     var fb = "asiudgasg/asodhsg/aoeiwhslc/uhex/" + ((g === "b") ? "0b_s.i.bytes" : ("0_" + g + "_s.i.bytes"));
                     return loadLocalTexture2D(fb) || NULL;
+                }
+
+                // Enforce canonical 116x156 centered geometry on CardSmallView.tier RawImage so recycled cells
+                // never collapse horizontally into a narrow vertical bar or inherit stretched anchors/scale.
+                function applyCanonicalSmallTierRect(tierRawImg) {
+                    if (!tierRawImg || tierRawImg.isNull()) return;
+                    try {
+                        var getRtFn = new NativeFunction(baseAddr.add(0x1614EF0), "pointer", ["pointer", "pointer"]);
+                        var rt = getRtFn(tierRawImg, NULL);
+                        if (rt && !rt.isNull()) {
+                            new NativeFunction(baseAddr.add(0x180D834), "void", ["pointer", "float", "float", "pointer"])(rt, 0.5, 0.5, NULL); // set_anchorMin
+                            new NativeFunction(baseAddr.add(0x180D980), "void", ["pointer", "float", "float", "pointer"])(rt, 0.5, 0.5, NULL); // set_anchorMax
+                            new NativeFunction(baseAddr.add(0x180DD64), "void", ["pointer", "float", "float", "pointer"])(rt, 0.5, 0.5, NULL); // set_pivot
+                            new NativeFunction(baseAddr.add(0x180DC18), "void", ["pointer", "float", "float", "pointer"])(rt, 116.0, 156.0, NULL); // set_sizeDelta
+                            new NativeFunction(baseAddr.add(0x180DACC), "void", ["pointer", "float", "float", "pointer"])(rt, 0.0, 0.0, NULL); // set_anchoredPosition
+                            new NativeFunction(baseAddr.add(0x181E028), "void", ["pointer", "float", "float", "float", "pointer"])(rt, 1.0, 1.0, 1.0, NULL); // set_localScale
+                        }
+                        new NativeFunction(baseAddr.add(0x194C138), "void", ["pointer", "float", "float", "float", "float", "pointer"])(tierRawImg, 0.0, 0.0, 1.0, 1.0, NULL); // RawImage.set_uvRect
+                    } catch (eCanonTier) {}
                 }
 
                 // Shared Power Up Material Card helpers (IDs 30001..30005: 100%, 70%, 50%, 30%, 10%)
@@ -11787,11 +11940,8 @@ function initIl2Cpp(module) {
                                         var tGo = getGoFnBase(tierRawImg, NULL);
                                         if (!tGo.isNull()) setActFnBase(tGo, 1, NULL);
 
-                                        // Set native size (116x156) for tier frame
-                                        try {
-                                            var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
-                                            setNativeSizeFn(tierRawImg, NULL);
-                                        } catch (eSns) {}
+                                        // Canonical 116x156 centered rect for tier frame (prevents vertical collapse on cell recycle)
+                                        applyCanonicalSmallTierRect(tierRawImg);
                                     }
                                 }
                             }
@@ -12868,7 +13018,7 @@ function initIl2Cpp(module) {
                                                 setEnabledFn(tierRawImg, 1, NULL);
                                                 var tGo = getGameObjectFn(tierRawImg, NULL);
                                                 if (!tGo.isNull()) setActiveFn(tGo, 1, NULL);
-                                                setNativeSizeFn(tierRawImg, NULL);
+                                                applyCanonicalSmallTierRect(tierRawImg);
                                             }
                                         }
                                     }
@@ -13775,8 +13925,8 @@ function initIl2Cpp(module) {
                             } catch (eOpen) {
                                 log("[-] Error returning to LobbyScene via SetStateOpenScene: " + eOpen.message);
                                 try {
-                                    var openSceneDirectFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
-                                    openSceneDirectFn(3, NULL, NULL);
+                                    var openSceneDirectFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
+                                    openSceneDirectFn(3, NULL, NULL, NULL);
                                 } catch (eOsd) {}
                             }
                         }
@@ -13975,6 +14125,63 @@ function initIl2Cpp(module) {
                     return tex;
                 }
 
+                var loadedTextureMeta = {};
+                var textureLruClock = 0;
+                var MAX_CACHED_TEXTURES = 110;
+
+                function isEssentialCachedTexture(relPath) {
+                    if (!relPath) return false;
+                    return relPath.indexOf("00_common_LoadingIcon") !== -1 ||
+                           relPath.indexOf("pedestal_watermark") !== -1 ||
+                           relPath.indexOf("/uhex/") !== -1 ||
+                           relPath.indexOf("/bhfbfhbf/") !== -1 ||
+                           relPath.indexOf("/holkjb/") !== -1;
+                }
+
+                function evictTextureCacheOnSceneChange() {
+                    try {
+                        var keys = Object.keys(loadedTextureMeta);
+                        if (keys.length <= MAX_CACHED_TEXTURES) return;
+                        var candidates = [];
+                        for (var i = 0; i < keys.length; i++) {
+                            var k = keys[i];
+                            var m = loadedTextureMeta[k];
+                            if (m && !m.isEssential) {
+                                candidates.push({ k: k, lastUsed: m.lastUsed || 0 });
+                            }
+                        }
+                        if (candidates.length === 0) return;
+                        candidates.sort(function (a, b) { return a.lastUsed - b.lastUsed; });
+                        var targetKeep = Math.floor(MAX_CACHED_TEXTURES * 0.7);
+                        var toEvict = Math.max(0, keys.length - targetKeep);
+                        var destroyFn = new NativeFunction(baseAddr.add(0x1DC7D88), "void", ["pointer", "pointer"]);
+                        var evicted = 0;
+                        for (var j = 0; j < candidates.length && evicted < toEvict; j++) {
+                            var ek = candidates[j].k;
+                            var em = loadedTextureMeta[ek];
+                            if (em) {
+                                try {
+                                    if (em.tex && !em.tex.isNull()) {
+                                        var mp = em.tex.add(0x10).readPointer();
+                                        if (mp && !mp.isNull()) destroyFn(em.tex, NULL);
+                                    }
+                                } catch (eDst) {}
+                                try {
+                                    if (em.gcHandle && typeof il2cpp_gchandle_free === "function") {
+                                        il2cpp_gchandle_free(em.gcHandle);
+                                    }
+                                } catch (eGcf) {}
+                            }
+                            delete loadedTextureMeta[ek];
+                            delete loadedTextureCache[ek];
+                            evicted++;
+                        }
+                        if (evicted > 0) {
+                            log("[🧹 TEXTURE LRU] Evicted " + evicted + " old texture(s) on scene change (remaining=" + Object.keys(loadedTextureMeta).length + ")");
+                        }
+                    } catch (eEvict) {}
+                }
+
                 function loadLocalTexture2D(relPath) {
                     if (!relPath) return NULL;
                     if (loadedTextureCache[relPath]) {
@@ -13983,11 +14190,13 @@ function initIl2Cpp(module) {
                             if (cached && typeof cached.isNull === "function" && !cached.isNull()) {
                                 var m_CachedPtr = cached.add(0x10).readPointer();
                                 if (!m_CachedPtr.isNull()) {
+                                    if (loadedTextureMeta[relPath]) loadedTextureMeta[relPath].lastUsed = ++textureLruClock;
                                     return cached;
                                 }
                             }
                         } catch (eCheck) {}
                         delete loadedTextureCache[relPath];
+                        delete loadedTextureMeta[relPath];
                     }
                     var step = "init";
                     try {
@@ -14069,9 +14278,10 @@ function initIl2Cpp(module) {
                             } catch (eFm) {}
 
                             step = "pin";
+                            var texGcHandle = 0;
                             try {
                                 if (il2cpp_gchandle_new) {
-                                    il2cpp_gchandle_new(texObj, 2);
+                                    texGcHandle = il2cpp_gchandle_new(texObj, 2);
                                 }
                                 var dontDestroyOnLoadFn = new NativeFunction(baseAddr.add(0x1DC7FB4), "void", ["pointer", "pointer"]);
                                 dontDestroyOnLoadFn(texObj, NULL);
@@ -14080,6 +14290,12 @@ function initIl2Cpp(module) {
                             } catch (ePin) {}
 
                             loadedTextureCache[relPath] = texObj;
+                            loadedTextureMeta[relPath] = {
+                                tex: texObj,
+                                gcHandle: texGcHandle,
+                                lastUsed: ++textureLruClock,
+                                isEssential: isEssentialCachedTexture(relPath)
+                            };
                             log("[🖼️ TEXTURE] Loaded and cached: " + relPath + " (from " + foundPath + ")");
                             return texObj;
                         } else {
@@ -14201,11 +14417,8 @@ function initIl2Cpp(module) {
                                                 var tGo = getGoFn2(tierRawImg, NULL);
                                                 if (!tGo.isNull()) setActFn2(tGo, 1, NULL);
 
-                                                // Set native size (116x156) for tier frame
-                                                try {
-                                                    var setNativeSizeFn = new NativeFunction(baseAddr.add(0x194C1C8), "void", ["pointer", "pointer"]);
-                                                    setNativeSizeFn(tierRawImg, NULL);
-                                                } catch (eSns) {}
+                                                // Canonical 116x156 centered rect for tier frame
+                                                applyCanonicalSmallTierRect(tierRawImg);
                                             }
                                         }
                                     }
@@ -15301,7 +15514,10 @@ function initIl2Cpp(module) {
                                 if (!curTex || curTex.isNull()) return;
                                 var tw = smallTierTexWidthFn(curTex, NULL);
                                 var th = smallTierTexHeightFn(curTex, NULL);
-                                if (tw !== 226 || th !== 318) return;
+                                if (tw >= 80 && tw <= 140 && th >= 110 && th <= 180) {
+                                    applyCanonicalSmallTierRect(this.smallTierImg);
+                                    return;
+                                }
 
                                 var candidates = [];
                                 if (this.smallParamCardId > 0 && this.smallParamGrade >= 0) {
@@ -15345,8 +15561,8 @@ function initIl2Cpp(module) {
                                 }
                                 if (smallTex && !smallTex.isNull()) {
                                     smallTierSetTexFn(this.smallTierImg, smallTex, NULL);
-                                    smallTierSetNativeFn(this.smallTierImg, NULL);
-                                    log("[🛡️ SMALL_TIER_FIX] Normalized 226x318 async frame -> 116x156 (" + candidates[0] + ")");
+                                    applyCanonicalSmallTierRect(this.smallTierImg);
+                                    log("[🛡️ SMALL_TIER_FIX] Normalized " + tw + "x" + th + " async frame -> 116x156 (" + candidates[0] + ")");
                                 }
                             } catch (eSmLv) {}
                         }
@@ -15787,12 +16003,15 @@ function initIl2Cpp(module) {
                     var slotCount = artistCodes.length;
 
                     var regularThemes = [];
+                    var limitedThemes = [];
                     for (var t = 0; t < themeCodes.length; t++) {
                         var tCode = themeCodes[t];
                         var tMeta = (metaAll && metaAll.themes) ? metaAll.themes[tCode] : null;
                         var isLimited = (tMeta && tMeta.limitedType !== undefined) ? (tMeta.limitedType !== 0) : false;
                         if (!isLimited) {
                             regularThemes.push(tCode);
+                        } else {
+                            limitedThemes.push(tCode);
                         }
                     }
 
@@ -15802,9 +16021,28 @@ function initIl2Cpp(module) {
                     var rCardCount = 0;
                     var nonRPoints = 0;
                     var themePoints = 0;
+                    var limitedObtainedCards = 0;
+                    var limitedPoints = 0;
                     var maxThemePoints = themeCount * 15;
                     var cardBookValues = { 0: 1, 1: 2, 2: 3, 3: 4 }; // C=1, B=2, A=3, S=4
                     var capThemePts = [3, 5, 7, 10, 15]; // cap.json: C=3, B=5, A=7, S=10, R=15
+
+                    for (var li = 0; li < limitedThemes.length; li++) {
+                        var ltCode = limitedThemes[li];
+                        for (var ls = 0; ls < slotCount; ls++) {
+                            var laCode = artistCodes[ls];
+                            var lCid = (typeof themeArtistCardMap !== "undefined" && themeArtistCardMap[ltCode + "_" + laCode]) ? themeArtistCardMap[ltCode + "_" + laCode] : 0;
+                            var lPCid = (typeof themeArtistPrismCardMap !== "undefined" && themeArtistPrismCardMap[ltCode + "_" + laCode]) ? themeArtistPrismCardMap[ltCode + "_" + laCode] : 0;
+                            var lNorm = (lCid > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[lCid]) ? accountOwnedCards[lCid] : null;
+                            var lPrism = (lPCid > 0 && typeof accountOwnedCards !== "undefined" && accountOwnedCards[lPCid]) ? accountOwnedCards[lPCid] : null;
+                            if (lNorm || lPrism) {
+                                limitedObtainedCards++;
+                                var lgN = lNorm ? ((lNorm.grade !== undefined) ? lNorm.grade : 4) : -1;
+                                var lgP = lPrism ? ((lPrism.grade !== undefined) ? lPrism.grade : 4) : -1;
+                                limitedPoints += (Math.max(lgN, lgP) + 1);
+                            }
+                        }
+                    }
 
                     for (var i = 0; i < regularThemes.length; i++) {
                         var tCode = regularThemes[i];
@@ -15855,7 +16093,9 @@ function initIl2Cpp(module) {
                             points: 0,
                             totalSlots: totalSlots,
                             obtainedCards: 0,
-                            rCardCount: 0
+                            rCardCount: 0,
+                            limitedObtainedCards: limitedObtainedCards,
+                            limitedPoints: limitedPoints
                         };
                     }
 
@@ -15896,7 +16136,9 @@ function initIl2Cpp(module) {
                                 points: themePoints * 100 + rCardCount * 10 + nonRPoints,
                                 totalSlots: totalSlots,
                                 obtainedCards: obtainedCards,
-                                rCardCount: rCardCount
+                                rCardCount: rCardCount,
+                                limitedObtainedCards: limitedObtainedCards,
+                                limitedPoints: limitedPoints
                             };
                         }
                     }
@@ -15940,7 +16182,9 @@ function initIl2Cpp(module) {
                         points: themePoints * 100 + rCardCount * 10 + totalCardBookPts,
                         totalSlots: totalSlots,
                         obtainedCards: obtainedCards,
-                        rCardCount: rCardCount
+                        rCardCount: rCardCount,
+                        limitedObtainedCards: limitedObtainedCards,
+                        limitedPoints: limitedPoints
                     };
                 };
 
@@ -17926,8 +18170,8 @@ function initIl2Cpp(module) {
                     Interceptor.replace(baseAddr.add(0xC2FF50), keepCb(new NativeCallback(function (viewPtr, goPtr, methodInfo) {
                         log("[📖 LIVE THEME VIEW] LiveThemeBookView.OnCardBook triggered, returning to CardBookScene (5)...");
                         try {
-                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
-                            openSceneFn(5, NULL, NULL);
+                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
+                            openSceneFn(5, NULL, NULL, NULL);
                         } catch (eCb) {
                             log("[-] Error in LiveThemeBookView.OnCardBook: " + eCb.message);
                         }
@@ -17938,8 +18182,8 @@ function initIl2Cpp(module) {
                     Interceptor.replace(baseAddr.add(0xC2CBBC), keepCb(new NativeCallback(function (thisPtr, methodInfo) {
                         log("[🔙 LIVE THEME] OnExit triggered, returning to CardBookScene (5)...");
                         try {
-                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
-                            openSceneFn(5, NULL, NULL);
+                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
+                            openSceneFn(5, NULL, NULL, NULL);
                         } catch (eOe) {
                             log("[-] Error in LiveThemeBookScene.OnExit: " + eOe.message);
                         }
@@ -17949,8 +18193,8 @@ function initIl2Cpp(module) {
                     Interceptor.replace(baseAddr.add(0xC2FE30), keepCb(new NativeCallback(function (viewPtr, goPtr, methodInfo) {
                         log("[🔙 LIVE THEME VIEW] LiveThemeBookView.OnExit triggered, returning to CardBookScene (5)...");
                         try {
-                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer"]);
-                            openSceneFn(5, NULL, NULL);
+                            var openSceneFn = new NativeFunction(baseAddr.add(0xD534BC), "void", ["int", "pointer", "pointer", "pointer"]);
+                            openSceneFn(5, NULL, NULL, NULL);
                         } catch (eOe) {
                             log("[-] Error in LiveThemeBookView.OnExit: " + eOe.message);
                         }
@@ -23571,8 +23815,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     if (!nCard.isNull()) applyPopupCardLargeState(nCard, step0.after, "IntensifyResult.newCard[0]");
                                 }
                             } catch (eIrVis) {}
-                            // Schedule safety watchdog on Unity Main Thread in ~75 frames (~1250ms)
-                            popupResultWatchdogCountdown = 75;
+                            // Schedule safety watchdog on Unity Main Thread in ~240 frames (~4s) so native animation completes naturally
+                            popupResultWatchdogCountdown = 240;
                         }
                     });
                     // CardIntensifyPopup.OpenResultLayout (0x13841D4) - Result Layout & Visual Refinement
@@ -24168,7 +24412,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 currentPoint: m.currentPoint || 0,
                                 grade: m.grade || 0,
                                 level: m.level || 0,
-                                themePoints: m.themePoints || 0
+                                themePoints: m.themePoints || 0,
+                                limitedObtainedCards: m.limitedObtainedCards || 0,
+                                limitedPoints: m.limitedPoints || 0
                             };
                         }
                     } catch (eSnap) {}
@@ -24191,13 +24437,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
                         for (var i = 0; i < playables.length; i++) {
                             var gc = playables[i];
-                            var prev = lastKnownCardBookGroupMetrics[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0, themePoints: 0 };
+                            var prev = lastKnownCardBookGroupMetrics[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0, themePoints: 0, limitedObtainedCards: 0, limitedPoints: 0 };
                             var cur = curSnap[gc] || prev;
                             var improved = (cur.obtainedCards > prev.obtainedCards) ||
                                            (cur.currentPoint > prev.currentPoint) ||
                                            (cur.grade > prev.grade) ||
                                            (cur.level > prev.level) ||
-                                           (cur.themePoints > prev.themePoints);
+                                           (cur.themePoints > prev.themePoints) ||
+                                           ((cur.limitedObtainedCards || 0) > (prev.limitedObtainedCards || 0)) ||
+                                           ((cur.limitedPoints || 0) > (prev.limitedPoints || 0));
                             if (improved) {
                                 pendingCardBookGradeupGroups[gc] = true;
                                 var cbItem = allCbGroupItemMap[gc];
@@ -24227,13 +24475,15 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var playables = (metaAll && metaAll.playableGroups) ? metaAll.playableGroups : PLAYABLE_GROUP_CODES;
                             for (var i = 0; i < playables.length; i++) {
                                 var gc = playables[i];
-                                var prev = prevSnap[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0, themePoints: 0 };
+                                var prev = prevSnap[gc] || { obtainedCards: 0, currentPoint: 0, grade: 0, level: 0, themePoints: 0, limitedObtainedCards: 0, limitedPoints: 0 };
                                 var cur = calculateOfflineGroupCardBookMetrics(gc);
                                 var improved = (cur.obtainedCards > prev.obtainedCards) ||
                                                (cur.currentPoint > prev.currentPoint) ||
                                                (cur.grade > prev.grade) ||
                                                (cur.level > prev.level) ||
-                                               ((cur.themePoints || 0) > (prev.themePoints || 0));
+                                               ((cur.themePoints || 0) > (prev.themePoints || 0)) ||
+                                               ((cur.limitedObtainedCards || 0) > (prev.limitedObtainedCards || 0)) ||
+                                               ((cur.limitedPoints || 0) > (prev.limitedPoints || 0));
                                 if (improved) {
                                     pendingCardBookGradeupGroups[gc] = true;
                                     upgraded++;
@@ -24501,7 +24751,6 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                 var themeGradePoint = 0;
                                 if (isLimited) {
                                     themeGradePoint = 0;
-                                    themeOwnedSlots = 0;
                                 } else {
                                     offlineTotalThemesPossible++;
                                     offlineTotalThemePointsPossible += 15;
@@ -28725,12 +28974,13 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             playLoonaLobbyVoice("preview", idx);
                         }, "void", ["pointer", "int", "pointer"])));
 
-                        // Normalize local .a.bytes paths for native VoiceControl.PlayVoice -> MiniAudioCS.PlayVoice (0xD0A16C)
+                        // Normalize local .a.bytes paths & prevent overlapping voices in SoundFx.PlayVoice (0xD0A16C)
                         try {
                             Interceptor.attach(baseAddr.add(0xD0A16C), {
                                 onEnter: function (args) {
                                     this._voicePath = "";
                                     try {
+                                        stopActiveArtistVoice("PlayVoice");
                                         var rawPath = readIl2CppString(args[0]) || "";
                                         if (rawPath) {
                                             var norm = rawPath.replace(/^file:\/\//i, "");
@@ -28744,12 +28994,14 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                             this._voicePath = norm;
                                         }
                                     } catch (ePv) {
-                                        log("[-] [VOICE] MiniAudioCS.PlayVoice warn: " + ePv.message);
+                                        log("[-] [VOICE] SoundFx.PlayVoice warn: " + ePv.message);
                                     }
                                 },
                                 onLeave: function (retval) {
+                                    var vid = retval.toInt32();
+                                    if (vid >= 0) lastPlayedVoiceId = vid;
                                     if (this._voicePath) {
-                                        log("[🎤 VOICE] MiniAudioCS.PlayVoice(" + this._voicePath + ") -> id=" + retval.toInt32());
+                                        log("[🎤 VOICE] SoundFx.PlayVoice(" + this._voicePath + ") -> id=" + vid);
                                     }
                                 }
                             });
@@ -29831,7 +30083,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }
                         var elapsedMs = nowMs - lastPlaytimeClockMs;
                         if (elapsedMs < 1000) return;
-                        var dtSec = Math.min(5, Math.floor(elapsedMs / 1000)); // clamp suspend/pause gaps
+                        var dtSec = (elapsedMs > 60000) ? 1 : Math.floor(elapsedMs / 1000); // preserve scene-load gaps <=60s, ignore long background sleep
                         lastPlaytimeClockMs = nowMs;
                         if (dtSec <= 0) return;
                         try {
@@ -29840,20 +30092,20 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             var lo = ensureLobbyOfflineState(p);
                             if (!lo || !lo.playtime) return;
                             var prevClaimable = hasClaimablePlaytimeStep(p);
-                            var nativePtSec = 0;
-                            if (offlineAttendanceTablesLoaded) {
-                                try { nativePtSec = new NativeFunction(baseAddr.add(0x113F070), "int", ["pointer"])(NULL) || 0; } catch (eGcs) {}
-                            }
-                            lo.playtime.cumulativeSec = Math.min(86400, Math.max((parseInt(lo.playtime.cumulativeSec, 10) || 0) + dtSec, nativePtSec));
+                            lo.playtime.cumulativeSec = Math.min(86400, (parseInt(lo.playtime.cumulativeSec, 10) || 0) + dtSec);
                             if (offlineAttendanceTablesLoaded) {
                                 try { new NativeFunction(baseAddr.add(0x113F008), "void", ["int", "pointer"])(lo.playtime.cumulativeSec, NULL); } catch (ePcs) {}
                             }
+                            var nowClaimable = hasClaimablePlaytimeStep(p);
                             offlinePlaytimeUnsavedTicks += dtSec;
-                            if (offlinePlaytimeUnsavedTicks >= 15) {
+                            if (globalSceneId === 10) {
+                                // Never perform synchronous disk I/O on UnityMain during active gameplay (prevents mid-song freezes on eMMC phones)
+                                pendingDeferredProfileSave = true;
+                            } else if (offlinePlaytimeUnsavedTicks >= 10 || (!prevClaimable && nowClaimable) || pendingDeferredProfileSave) {
                                 offlinePlaytimeUnsavedTicks = 0;
-                                savePlayerProfile(p);
+                                savePlayerProfile(p, true);
                             }
-                            if (!prevClaimable && hasClaimablePlaytimeStep(p)) {
+                            if (!prevClaimable && nowClaimable) {
                                 pendingLobbyBadgeRefresh = true;
                             }
                         } catch (ePtTick) {}
@@ -29871,8 +30123,12 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     lobbySlideshowLastSwitchMs = nowMs;
                                     lobbySlideshowIndex = (lobbySlideshowIndex + 1) % lobbySlideshowList.length;
                                     var nextBg = lobbySlideshowList[lobbySlideshowIndex];
-                                    applyLobbyWallpaperById(nextBg, globalMemberView);
-                                    log("[🎞️ LOBBY SLIDESHOW] Rotated to wallpaper #" + (lobbySlideshowIndex + 1) + "/" + lobbySlideshowList.length + " (code=" + nextBg + ")");
+                                    lobbyBgFadeState.targetBgId = nextBg;
+                                    lobbyBgFadeState.memberView = globalMemberView;
+                                    lobbyBgFadeState.phase = "out";
+                                    lobbyBgFadeState.alpha = 1.0;
+                                    lobbyBgFadeState.active = true;
+                                    log("[🎞️ LOBBY SLIDESHOW] Smooth-fading to wallpaper #" + (lobbySlideshowIndex + 1) + "/" + lobbySlideshowList.length + " (code=" + nextBg + ")");
                                 }
                             }
                         } catch (eSlide) {}
@@ -30160,17 +30416,26 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         }, "void", ["pointer", "pointer", "pointer"]))); // AttendanceSystemControl.CheckAttendance
 
                         // 4d. Playtime Attendance (🕒, KST UTC+9)
-                        // Single source of truth: lo.playtime.cumulativeSec (prevent stale PlayerPrefs / double-counting)
-                        Interceptor.replace(baseAddr.add(0x113FC10), keepCb(new NativeCallback(function (methodInfo) {
+                        // Single source of truth: lo.playtime.cumulativeSec (prevent stale PlayerPrefs / coroutine resets / double-counting)
+                        Interceptor.replace(baseAddr.add(0x113F070), keepCb(new NativeCallback(function (methodInfo) {
                             try {
-                                var pPref = loadPlayerProfile();
-                                if (pPref) {
-                                    var loPref = ensureLobbyOfflineState(pPref);
-                                    if (loPref && loPref.playtime) return parseInt(loPref.playtime.cumulativeSec, 10) || 0;
+                                tickOfflinePlaytime(Date.now());
+                                var pSec = loadPlayerProfile();
+                                if (pSec) {
+                                    var loSec = ensureLobbyOfflineState(pSec);
+                                    if (loSec && loSec.playtime) return parseInt(loSec.playtime.cumulativeSec, 10) || 0;
                                 }
-                            } catch (eCtp) {}
+                            } catch (eGcsOff) {}
+                            return 0;
+                        }, "int", ["pointer"]))); // PlaytimeAttendanceControl.get_CumulativeSec
+                        Interceptor.replace(baseAddr.add(0xEFAD4C), keepCb(new NativeCallback(function (selfPtr, methodInfo) {
+                            return 0; // Neutralize native CumulativeTimeCalc coroutine so it never resets CumulativeSec
+                        }, "bool", ["pointer", "pointer"]))); // PlaytimeAttendanceControl.<CumulativeTimeCalc>d__49.MoveNext
+                        Interceptor.replace(baseAddr.add(0x113FC10), keepCb(new NativeCallback(function (methodInfo) {
+                            // Native UI sums CumulTimePref + CumulativeSec; keep CumulTimePref=0 so CumulativeSec is the exact 1x source of truth
                             return 0;
                         }, "int", ["pointer"]))); // PlaytimeAttendanceControl.get_CumulTimePref
+
                         Interceptor.replace(baseAddr.add(0x113FD90), keepCb(new NativeCallback(function (val, methodInfo) {
                             // No-op: persisted via player_profile.json
                         }, "void", ["int", "pointer"]))); // PlaytimeAttendanceControl.set_CumulTimePref
@@ -30282,19 +30547,22 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                         Interceptor.replace(baseAddr.add(0xE919C0), keepCb(new NativeCallback(function (cbPtr, ptCode, rewardStep, tagPtr, methodInfo) {
                             try {
                                 ensureOfflineAttendanceTablesOpened();
+                                tickOfflinePlaytime(Date.now());
                                 var stepIdx = Math.max(0, Math.min(5, (rewardStep & 0xFFFF) - 1));
                                 var p = loadPlayerProfile() || createDefaultProfile("Orbit");
                                 var lo = ensureLobbyOfflineState(p);
                                 var reqMin = offlinePtaRow ? (parseInt(offlinePtaRow["runningTime" + (stepIdx + 1)], 10) || 5) : [5, 10, 20, 30, 40, 60][stepIdx];
-                                var nativeClaimSec = 0;
-                                try { nativeClaimSec = new NativeFunction(baseAddr.add(0x113F070), "int", ["pointer"])(NULL) || 0; } catch (eNcs) {}
-                                var effectiveSec = Math.max(parseInt(lo.playtime.cumulativeSec, 10) || 0, nativeClaimSec);
-                                lo.playtime.cumulativeSec = Math.min(86400, effectiveSec);
+                                var effectiveSec = Math.min(86400, parseInt(lo.playtime.cumulativeSec, 10) || 0);
+                                lo.playtime.cumulativeSec = effectiveSec;
                                 if (lo.playtime.claimedSteps[stepIdx] || effectiveSec < reqMin * 60) {
                                     safeInvokeActionIntList(cbPtr, -6001, NULL);
                                     return;
                                 }
                                 lo.playtime.claimedSteps[stepIdx] = true;
+                                try {
+                                    var rwArr = new NativeFunction(baseAddr.add(0x113EE6C), "pointer", ["pointer"])(NULL); // get_IsPlaytimeRewardInfo
+                                    if (rwArr && !rwArr.isNull()) rwArr.add(0x20 + stepIdx).writeU8(1);
+                                } catch (eRwArr) {}
                                 var ic = offlinePtaRow ? offlinePtaRow["rewardIcon" + (stepIdx + 1)] : 201;
                                 var qt = offlinePtaRow ? offlinePtaRow["rewardQuantity" + (stepIdx + 1)] : 1000;
                                 var rw = mapIconCodeToReward(ic, qt);
@@ -30480,15 +30748,10 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             } catch (eTvH) {}
                         });
 
-                        // 4h. LobbyScene.OnReady (0xB4D4A4) -> play equipped Artist Pack Ready voice
+                        // 4h. LobbyScene.OnReady (0xB4D4A4) -> stop current Lobby voice cleanly before entering Select Music (prevents overlap)
                         Interceptor.attach(baseAddr.add(0xB4D4A4), {
                             onEnter: function () {
-                                try {
-                                    var p = loadPlayerProfile();
-                                    if (p && p.equippedArtistPack !== undefined && p.equippedArtistPack !== null && parseInt(p.equippedArtistPack, 10) >= 0) {
-                                        playLoonaLobbyVoice("ready");
-                                    }
-                                } catch (eRv) {}
+                                stopActiveArtistVoice("LobbyOnReady");
                             }
                         });
 
@@ -31177,18 +31440,23 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     log("[-] [ETAPA2] LocalePopupControl.Open warn: " + eLpc2.message);
                                 }
 
-                                // Open all Etapa 2 native controllers in dependency order
-                                new NativeFunction(baseAddr.add(0xAF1370), "void", ["pointer"])(NULL); // MissionDetailControl.Open
-                                new NativeFunction(baseAddr.add(0xAF0FA0), "void", ["pointer"])(NULL); // MissionDataControl.Open
-                                new NativeFunction(baseAddr.add(0xAEF9CC), "void", ["pointer"])(NULL); // MissionControl.Open
-                                new NativeFunction(baseAddr.add(0xE32E2C), "void", ["pointer"])(NULL); // EventMissionDataControl.Open
-                                new NativeFunction(baseAddr.add(0xE31B84), "void", ["pointer"])(NULL); // EventMissionControl.Open
-                                new NativeFunction(baseAddr.add(0xE2BE94), "void", ["pointer"])(NULL); // EventManagementControl.Open
-                                new NativeFunction(baseAddr.add(0xD37A2C), "void", ["pointer"])(NULL); // FreePassRewardControl.Open
-                                new NativeFunction(baseAddr.add(0xDEC360), "void", ["pointer"])(NULL); // PremiumPassRewardControl.Open
-                                new NativeFunction(baseAddr.add(0xC15DF0), "void", ["pointer"])(NULL); // PassMissionControl.Open
-                                new NativeFunction(baseAddr.add(0xD1D128), "void", ["pointer"])(NULL); // StarPassStoreControl.Open
-                                new NativeFunction(baseAddr.add(0xD184DC), "void", ["pointer"])(NULL); // StarPassControl.Open
+                                // Open all Etapa 2 native controllers in dependency order (individually guarded)
+                                [
+                                    [0xAF1370, "MissionDetailControl.Open"],
+                                    [0xAF0FA0, "MissionDataControl.Open"],
+                                    [0xAEF9CC, "MissionControl.Open"],
+                                    [0xE32E2C, "EventMissionDataControl.Open"],
+                                    [0xE31B84, "EventMissionControl.Open"],
+                                    [0xE2BE94, "EventManagementControl.Open"],
+                                    [0xD37A2C, "FreePassRewardControl.Open"],
+                                    [0xDEC360, "PremiumPassRewardControl.Open"],
+                                    [0xC15DF0, "PassMissionControl.Open"],
+                                    [0xD1D128, "StarPassStoreControl.Open"],
+                                    [0xD184DC, "StarPassControl.Open"]
+                                ].forEach(function (pair) {
+                                    try { new NativeFunction(baseAddr.add(pair[0]), "void", ["pointer"])(NULL); }
+                                    catch (eOp2) { log("[-] [ETAPA2] " + pair[1] + " warn: " + eOp2.message); }
+                                });
 
                                 offlineEtapa2TablesLoaded = true;
 
@@ -32843,11 +33111,16 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     } catch (eCi3) {}
                                 });
 
-                                new NativeFunction(baseAddr.add(0xC239D8), "void", ["pointer"])(NULL); // LeagueWeeklyInfoControl.Open
-                                new NativeFunction(baseAddr.add(0xC24A70), "void", ["pointer"])(NULL); // LeagueWeeklyRewardControl.Open
-                                new NativeFunction(baseAddr.add(0xC11030), "void", ["pointer"])(NULL); // NpcControl.Open
-                                new NativeFunction(baseAddr.add(0xBA7A90), "void", ["pointer"])(NULL); // HelpControl.Open
-                                new NativeFunction(baseAddr.add(0xBA1F34), "void", ["pointer"])(NULL); // GuideControl.Open (gde.json -> 17 GuidePopup chapters + lkjoiulkj/)
+                                [
+                                    [0xC239D8, "LeagueWeeklyInfoControl.Open"],
+                                    [0xC24A70, "LeagueWeeklyRewardControl.Open"],
+                                    [0xC11030, "NpcControl.Open"],
+                                    [0xBA7A90, "HelpControl.Open"],
+                                    [0xBA1F34, "GuideControl.Open"]
+                                ].forEach(function (pair) {
+                                    try { new NativeFunction(baseAddr.add(pair[0]), "void", ["pointer"])(NULL); }
+                                    catch (eOp3) { log("[-] [ETAPA3] " + pair[1] + " warn: " + eOp3.message); }
+                                });
                                 log("[❓ HELP] Hydrated NpcControl, HelpControl & GuideControl natively from npd.json / gde.json (17 chapters + lkjoiulkj/ illustrated guides ready)!");
 
                                 offlineEtapa3TablesLoaded = true;
@@ -35499,8 +35772,8 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                                     setStateOpenSceneFn(curScene, targetScene, NULL, NULL, NULL);
                                 } else {
                                     log("[🚀 SCENE CMD] curScene is null, invoking SceneControl.OpenScene direct (0xD534BC)");
-                                    var openSceneDirectFn = new NativeFunction(baseAddr.add(0xD534BC), 'void', ['int', 'pointer', 'pointer']);
-                                    openSceneDirectFn(targetScene, NULL, NULL);
+                                    var openSceneDirectFn = new NativeFunction(baseAddr.add(0xD534BC), 'void', ['int', 'pointer', 'pointer', 'pointer']);
+                                    openSceneDirectFn(targetScene, NULL, NULL, NULL);
                                 }
                             }
                         }
@@ -35520,6 +35793,7 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
 
                 setInterval(function () {
                     try {
+                        if (globalSceneId === 10) return; // Zero background FS polling during active gameplay
                         if (accessFn && accessFn(cmdPathCStr, 0) === 0) {
                             var content = null;
                             try {
@@ -35554,6 +35828,9 @@ var handleUnregisterPedestalSlot = function(sceneThis, goOrIdx) {
                             pendingSceneCommand = null;
                             log("[🚀 MAIN THREAD DISPATCH] Executing '" + cmd + "' on active Scene: " + thisPtr);
                             executeSceneCommand(cmd, thisPtr);
+                        }
+                        if (globalSceneId === 3 && lobbyBgFadeState.active) {
+                            stepLobbyWallpaperFade();
                         }
                         if (globalSceneId >= 3) {
                             var nowTickMs = Date.now();
