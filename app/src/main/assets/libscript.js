@@ -68,6 +68,18 @@ function getSafeDisplayClassDummy(playtimeCode) {
     return _pinnedDisplayClassZero;
 }
 
+function isValidNativePtr(p) {
+    if (!p || p.isNull()) return false;
+    try {
+        var clean = (Process.arch === "arm64") ? p.and(ptr("0x00ffffffffffffff")) : p;
+        if (clean.compare(ptr(0x10000)) <= 0) return false;
+        if (Process.arch === "arm64" && clean.compare(ptr("0x0001000000000000")) >= 0) return false;
+        return true;
+    } catch (eVp) {
+        return false;
+    }
+}
+
 function patchArm64Bytes(addr, byteArr) {
     Memory.patchCode(addr, byteArr.length, function (code) {
         code.writeByteArray(byteArr);
@@ -114,30 +126,27 @@ function installNativeStabilityShields(baseAddr) {
         log("[-] Error installing Boehm GC shield: " + eGcs.message);
     }
 
-    // 2. IL2CPP Liveness Check Shield (0x9F8DCC -> 0xF288E0)
+    // 2. IL2CPP Liveness Check Shield (0x9F8DCC -> 0xF288E0) [TBI/MTE/48-bit VA safe]
     try {
-        patchArm64Bytes(baseAddr.add(0xF288E0), [
-            0x80, 0x02, 0x00, 0xb4, // 0xF288E0: cbz x0, #0xf28930
-            0x1f, 0x08, 0x40, 0xf2, // 0xF288E4: tst x0, #7
-            0x41, 0x02, 0x00, 0x54, // 0xF288E8: b.ne #0xf28930
-            0x10, 0xfc, 0x70, 0xd3, // 0xF288EC: lsr x16, x0, #48
-            0x10, 0x02, 0x00, 0xb5, // 0xF288F0: cbnz x16, #0xf28930
-            0x10, 0xfc, 0x5c, 0xd3, // 0xF288F4: lsr x16, x0, #28
-            0xd0, 0x01, 0x00, 0xb4, // 0xF288F8: cbz x16, #0xf28930
-            0x08, 0x00, 0x40, 0xf9, // 0xF288FC: ldr x8, [x0]
-            0xf3, 0x03, 0x00, 0xaa, // 0xF28900: mov x19, x0
-            0x68, 0x01, 0x00, 0x37, // 0xF28904: tbnz w8, #0, #0xf28930
-            0x1f, 0x09, 0x40, 0xf2, // 0xF28908: tst x8, #7
-            0x21, 0x01, 0x00, 0x54, // 0xF2890C: b.ne #0xf28930
-            0x10, 0xdd, 0x60, 0xd3, // 0xF28910: ubfx x16, x8, #32, #24
-            0x10, 0x42, 0x00, 0xd1, // 0xF28914: sub x16, x16, #0x10
-            0x1f, 0xc2, 0x01, 0xf1, // 0xF28918: cmp x16, #0x70
-            0xa2, 0x00, 0x00, 0x54, // 0xF2891C: b.hs #0xf28930
-            0x30, 0x41, 0xeb, 0x17, // 0xF28920: b #0x9f8de0
-            0x1f, 0x20, 0x03, 0xd5,
-            0x1f, 0x20, 0x03, 0xd5,
-            0x1f, 0x20, 0x03, 0xd5,
-            0x56, 0x41, 0xeb, 0x17  // 0xF28930: b #0x9f8e88
+        patchArm64U32s(baseAddr.add(0xF288E0), [
+            0xB4000220, // 0xF288E0: cbz x0, #0xf28924
+            0xF240081F, // 0xF288E4: tst x0, #7
+            0x540001E1, // 0xF288E8: b.ne #0xf28924
+            0xD35CDC10, // 0xF288EC: ubfx x16, x0, #28, #28 (strips TBI/MTE top byte)
+            0xB40001B0, // 0xF288F0: cbz x16, #0xf28924
+            0xF144021F, // 0xF288F4: cmp x16, #0x100, lsl #12 (bits [48..55] == 0)
+            0x54000162, // 0xF288F8: b.hs #0xf28924
+            0xF9400008, // 0xF288FC: ldr x8, [x0]
+            0xAA0003F3, // 0xF28900: mov x19, x0
+            0x37000108, // 0xF28904: tbnz w8, #0, #0xf28924
+            0xF240091F, // 0xF28908: tst x8, #7
+            0x540000C1, // 0xF2890C: b.ne #0xf28924
+            0xD35CDD10, // 0xF28910: ubfx x16, x8, #28, #28
+            0xB4000090, // 0xF28914: cbz x16, #0xf28924
+            0xF144021F, // 0xF28918: cmp x16, #0x100, lsl #12
+            0x54000042, // 0xF2891C: b.hs #0xf28924
+            0x17EB4130, // 0xF28920: b #0x9f8de0
+            0x17EB4159  // 0xF28924: b #0x9f8e88
         ]);
         patchArm64Bytes(baseAddr.add(0x9F8DCC), [
             0xc5, 0xbe, 0x14, 0x14, // 0x9F8DCC: b #0xf288e0
@@ -146,37 +155,34 @@ function installNativeStabilityShields(baseAddr) {
             0x1f, 0x20, 0x03, 0xd5,
             0x1f, 0x20, 0x03, 0xd5
         ]);
-        log("[🛡️ LIVENESS GC SHIELD] Installed early with Memory.patchCode (0x9F8DCC -> 0xF288E0)");
+        log("[🛡️ LIVENESS GC SHIELD] Installed early with Memory.patchCode (0x9F8DCC -> 0xF288E0, TBI/48-bit VA safe)");
     } catch (eLiv) {
         log("[-] Error installing Liveness GC shield: " + eLiv.message);
     }
 
-    // 3. IL2CPP Array Liveness Check Shield (0x9F8A18 -> 0xF28940) + TypeHierarchy NULL Guard (0x9F8A34 -> 0xD62100)
+    // 3. IL2CPP Array Liveness Check Shield (0x9F8A18 -> 0xF28940) + TypeHierarchy NULL Guard (0x9F8A34 -> 0xD62100) [TBI/MTE/48-bit VA safe]
     try {
-        patchArm64Bytes(baseAddr.add(0xF28940), [
-            0xc9, 0x02, 0x00, 0xb4, // 0xF28940: cbz x9, #0xf28998
-            0x3f, 0x09, 0x40, 0xf2, // 0xF28944: tst x9, #7
-            0x81, 0x02, 0x00, 0x54, // 0xF28948: b.ne #0xf28998
-            0x30, 0xfd, 0x70, 0xd3, // 0xF2894C: lsr x16, x9, #48
-            0x50, 0x02, 0x00, 0xb5, // 0xF28950: cbnz x16, #0xf28998
-            0x30, 0xfd, 0x5c, 0xd3, // 0xF28954: lsr x16, x9, #28
-            0x10, 0x02, 0x00, 0xb4, // 0xF28958: cbz x16, #0xf28998
-            0xca, 0x01, 0x00, 0xb4, // 0xF2895C: cbz x10, #0xf28994
-            0x2b, 0x01, 0x40, 0xf9, // 0xF28960: ldr x11, [x9]
-            0x6b, 0xf9, 0x7f, 0x92, // 0xF28964: and x11, x11, #-2
-            0x8b, 0x01, 0x00, 0xb4, // 0xF28968: cbz x11, #0xf28998
-            0x7f, 0x09, 0x40, 0xf2, // 0xF2896C: tst x11, #7
-            0x41, 0x01, 0x00, 0x54, // 0xF28970: b.ne #0xf28998
-            0x70, 0xdd, 0x60, 0xd3, // 0xF28974: ubfx x16, x11, #32, #24
-            0x10, 0x42, 0x00, 0xd1, // 0xF28978: sub x16, x16, #0x10
-            0x1f, 0xc2, 0x01, 0xf1, // 0xF2897C: cmp x16, #0x70
-            0xc2, 0x00, 0x00, 0x54, // 0xF28980: b.hs #0xf28998
-            0x27, 0x40, 0xeb, 0x17, // 0xF28984: b #0x9f8a20
-            0x1f, 0x20, 0x03, 0xd5,
-            0x1f, 0x20, 0x03, 0xd5,
-            0x1f, 0x20, 0x03, 0xd5,
-            0x2d, 0x40, 0xeb, 0x17, // 0xF28994: b #0x9f8a48
-            0x36, 0x40, 0xeb, 0x17  // 0xF28998: b #0x9f8a70
+        patchArm64U32s(baseAddr.add(0xF28940), [
+            0xB4000269, // 0xF28940: cbz x9, #0xf2898c
+            0xF240093F, // 0xF28944: tst x9, #7
+            0x54000221, // 0xF28948: b.ne #0xf2898c
+            0xD35CDD30, // 0xF2894C: ubfx x16, x9, #28, #28
+            0xB40001F0, // 0xF28950: cbz x16, #0xf2898c
+            0xF144021F, // 0xF28954: cmp x16, #0x100, lsl #12
+            0x540001A2, // 0xF28958: b.hs #0xf2898c
+            0xB400016A, // 0xF2895C: cbz x10, #0xf28988
+            0xF940012B, // 0xF28960: ldr x11, [x9]
+            0x927FF96B, // 0xF28964: and x11, x11, #-2
+            0xB400012B, // 0xF28968: cbz x11, #0xf2898c
+            0xF240097F, // 0xF2896C: tst x11, #7
+            0x540000E1, // 0xF28970: b.ne #0xf2898c
+            0xD35CDD70, // 0xF28974: ubfx x16, x11, #28, #28
+            0xB40000B0, // 0xF28978: cbz x16, #0xf2898c
+            0xF144021F, // 0xF2897C: cmp x16, #0x100, lsl #12
+            0x54000062, // 0xF28980: b.hs #0xf2898c
+            0x17EB4027, // 0xF28984: b #0x9f8a20
+            0x17EB4030, // 0xF28988: b #0x9f8a48
+            0x17EB4039  // 0xF2898C: b #0x9f8a70
         ]);
         patchArm64Bytes(baseAddr.add(0x9F8A18), [
             0xca, 0xbf, 0x14, 0x14, // 0x9F8A18: b #0xf28940
@@ -185,56 +191,46 @@ function installNativeStabilityShields(baseAddr) {
         // Guard klass->typeHierarchy ([x11, #0xc8]) at 0x9F8A34 (fixes SIGSEGV at 0x9F8A3C fault addr 0x8)
         patchArm64U32s(baseAddr.add(0xD62100), [
             0xF940656B, // 0xD62100: ldr x11, [x11, #0xc8]
-            0xB400018B, // 0xD62104: cbz x11, #0xD62134
+            0xB400014B, // 0xD62104: cbz x11, #0xD6212C
             0xF240097F, // 0xD62108: tst x11, #7
-            0x54000141, // 0xD6210C: b.ne #0xD62134
-            0xD360DD70, // 0xD62110: ubfx x16, x11, #32, #24
-            0xD1004210, // 0xD62114: sub x16, x16, #0x10
-            0xF101C21F, // 0xD62118: cmp x16, #0x70
-            0x540000C2, // 0xD6211C: b.hs #0xD62134
+            0x54000101, // 0xD6210C: b.ne #0xD6212C
+            0xD35CDD70, // 0xD62110: ubfx x16, x11, #28, #28
+            0xB40000D0, // 0xD62114: cbz x16, #0xD6212C
+            0xF144021F, // 0xD62118: cmp x16, #0x100, lsl #12
+            0x54000082, // 0xD6211C: b.hs #0xD6212C
             0x8B0C0D6B, // 0xD62120: add x11, x11, x12, lsl #3
             0xF85F816B, // 0xD62124: ldur x11, [x11, #-0x8]
             0x17F25A46, // 0xD62128: b #0x9F8A40
-            0xD503201F, // 0xD6212C: nop
-            0xD503201F, // 0xD62130: nop
-            0x17F25A4F  // 0xD62134: b #0x9F8A70
+            0x17F25A51  // 0xD6212C: b #0x9F8A70
         ]);
         patchArm64U32s(baseAddr.add(0x9F8A34), [
             0x140DA5B3, // 0x9F8A34: b #0xD62100
             0xD503201F, // 0x9F8A38: nop
             0xD503201F  // 0x9F8A3C: nop
         ]);
-        log("[🛡️ ARRAY LIVENESS GC SHIELD] Installed early with Memory.patchCode + typeHierarchy guard (0x9F8A34 -> 0xD62100)");
+        log("[🛡️ ARRAY LIVENESS GC SHIELD] Installed early with Memory.patchCode + typeHierarchy guard (0x9F8A34 -> 0xD62100, TBI/48-bit VA safe)");
     } catch (eArrLiv) {
         log("[-] Error installing Array Liveness GC shield: " + eArrLiv.message);
     }
 
-    // 4. IL2CPP Liveness TypeHierarchy GC Shield (0x9F8E04 -> 0xF289A0)
+    // 4. IL2CPP Liveness TypeHierarchy GC Shield (0x9F8E04 -> 0xF289A0) [TBI/MTE/48-bit VA safe]
     try {
-        patchArm64Bytes(baseAddr.add(0xF289A0), [
-            0x08, 0x65, 0x40, 0xf9, // 0xF289A0: ldr x8, [x8, #0xc8]
-            0xa8, 0x02, 0x00, 0xb4, // 0xF289A4: cbz x8, #0xf289f8
-            0x1f, 0x09, 0x40, 0xf2, // 0xF289A8: tst x8, #7
-            0x61, 0x02, 0x00, 0x54, // 0xF289AC: b.ne #0xf289f8
-            0x10, 0xdd, 0x60, 0xd3, // 0xF289B0: ubfx x16, x8, #32, #24
-            0x10, 0x42, 0x00, 0xd1, // 0xF289B4: sub x16, x16, #0x10
-            0x1f, 0xc2, 0x01, 0xf1, // 0xF289B8: cmp x16, #0x70
-            0xe2, 0x01, 0x00, 0x54, // 0xF289BC: b.hs #0xf289f8
-            0x08, 0x0d, 0x2a, 0x8b, // 0xF289C0: add x8, x8, w10, uxtb #3
-            0x08, 0x21, 0x00, 0xd1, // 0xF289C4: sub x8, x8, #8
-            0x1f, 0x09, 0x40, 0xf2, // 0xF289C8: tst x8, #7
-            0x61, 0x01, 0x00, 0x54, // 0xF289CC: b.ne #0xf289f8
-            0x10, 0xdd, 0x60, 0xd3, // 0xF289D0: ubfx x16, x8, #32, #24
-            0x10, 0x42, 0x00, 0xd1, // 0xF289D4: sub x16, x16, #0x10
-            0x1f, 0xc2, 0x01, 0xf1, // 0xF289D8: cmp x16, #0x70
-            0xe2, 0x00, 0x00, 0x54, // 0xF289DC: b.hs #0xf289f8
-            0x08, 0x01, 0x40, 0xf9, // 0xF289E0: ldr x8, [x8]
-            0x1f, 0x01, 0x09, 0xeb, // 0xF289E4: cmp x8, x9
-            0x81, 0x00, 0x00, 0x54, // 0xF289E8: b.ne #0xf289f8
-            0x0b, 0x41, 0xeb, 0x17, // 0xF289EC: b #0x9f8e18
-            0x1f, 0x20, 0x03, 0xd5,
-            0x1f, 0x20, 0x03, 0xd5,
-            0x24, 0x41, 0xeb, 0x17  // 0xF289F8: b #0x9f8e88
+        patchArm64U32s(baseAddr.add(0xF289A0), [
+            0xF9406508, // 0xF289A0: ldr x8, [x8, #0xc8]
+            0xB40001A8, // 0xF289A4: cbz x8, #0xf289d8
+            0xF240091F, // 0xF289A8: tst x8, #7
+            0x54000161, // 0xF289AC: b.ne #0xf289d8
+            0xD35CDD10, // 0xF289B0: ubfx x16, x8, #28, #28
+            0xB4000130, // 0xF289B4: cbz x16, #0xf289d8
+            0xF144021F, // 0xF289B8: cmp x16, #0x100, lsl #12
+            0x540000E2, // 0xF289BC: b.hs #0xf289d8
+            0x8B2A0D08, // 0xF289C0: add x8, x8, w10, uxtb #3
+            0xD1002108, // 0xF289C4: sub x8, x8, #8
+            0xF9400108, // 0xF289C8: ldr x8, [x8]
+            0xEB09011F, // 0xF289CC: cmp x8, x9
+            0x54000041, // 0xF289D0: b.ne #0xf289d8
+            0x17EB4111, // 0xF289D4: b #0x9f8e18
+            0x17EB412C  // 0xF289D8: b #0x9f8e88
         ]);
         patchArm64Bytes(baseAddr.add(0x9F8E04), [
             0xe7, 0xbe, 0x14, 0x14, // 0x9F8E04: b #0xf289a0
@@ -243,27 +239,27 @@ function installNativeStabilityShields(baseAddr) {
             0x1f, 0x20, 0x03, 0xd5,
             0x1f, 0x20, 0x03, 0xd5
         ]);
-        log("[🛡️ LIVENESS TYPEHIERARCHY GC SHIELD] Installed early with Memory.patchCode (0x9F8E04 -> 0xF289A0)");
+        log("[🛡️ LIVENESS TYPEHIERARCHY GC SHIELD] Installed early with Memory.patchCode (0x9F8E04 -> 0xF289A0, TBI/48-bit VA safe)");
     } catch (eLivTh) {
         log("[-] Error installing Liveness TypeHierarchy GC shield: " + eLivTh.message);
     }
 
-    // 5. LivenessState::TraverseObject (0x9F89A4 -> 0xD620B8) + TraverseGCDescriptor bounds mask (0x9F8AC8 -> 0xD62140)
+    // 5. LivenessState::TraverseObject (0x9F89A4 -> 0xD620B8) + TraverseGCDescriptor bounds mask (0x9F8AC8 -> 0xD62140) [TBI/MTE/48-bit VA safe]
     try {
         patchArm64U32s(baseAddr.add(0xD620B8), [
             0xF240081F, // tst x0, #7
             0x54000201, // b.ne #0xD620FC
-            0xD370FC0B, // lsr x11, x0, #48
-            0xB50001CB, // cbnz x11, #0xD620FC
-            0xD35CFC0B, // lsr x11, x0, #28
-            0xB400018B, // cbz x11, #0xD620FC
+            0xD35CDC0B, // ubfx x11, x0, #28, #28
+            0xB40001CB, // cbz x11, #0xD620FC
+            0xF144017F, // cmp x11, #0x100, lsl #12
+            0x54000182, // b.hs #0xD620FC
             0xF9400008, // ldr x8, [x0]
             0x927FF902, // and x2, x8, #-2
             0xF240085F, // tst x2, #7
             0x54000101, // b.ne #0xD620FC
-            0xD360DC4B, // ubfx x11, x2, #32, #24
-            0xD100416B, // sub x11, x11, #0x10
-            0xF101C17F, // cmp x11, #0x70
+            0xD35CDC4B, // ubfx x11, x2, #28, #28
+            0xB40000CB, // cbz x11, #0xD620FC
+            0xF144017F, // cmp x11, #0x100, lsl #12
             0x54000082, // b.hs #0xD620FC
             0xAA0103E3, // mov x3, x1
             0x39402048, // ldrb w8, [x2, #8]
@@ -330,10 +326,15 @@ function installNativeStabilityShields(baseAddr) {
 
 function tryInitAll() {
     if (il2cppInitialized) return;
-    var mod = Process.findModuleByName("libil2cpp.so");
+    if (Process.arch !== "arm64") {
+        il2cppInitialized = true;
+        log("[⚠️ ABI GUARD] Skipping arm64-v8a IL2CPP hooks on unsupported arch: " + Process.arch + " (pointerSize=" + Process.pointerSize + ")");
+        return;
+    }
+    var mod = _findVerifiedModule("libil2cpp.so");
     if (mod) {
         il2cppInitialized = true;
-        log("[🚀 IL2CPP AUTO-INIT] libil2cpp.so detected at: " + mod.base);
+        log("[🚀 IL2CPP AUTO-INIT] libil2cpp.so detected at: " + mod.base + " (arch=" + Process.arch + ")");
         installNativeStabilityShields(mod.base);
         initIl2Cpp(mod);
     }
@@ -385,28 +386,99 @@ try {
     log("[-] Libc shield hook error: " + e.message);
 }
 
+var _pendingLibCallbacks = {};
+var _dlopenHooked = false;
+
+function _findVerifiedModule(libName) {
+    var m = Process.findModuleByName(libName);
+    if (!m) return null;
+    if (libName === "libil2cpp.so") {
+        if (m.size < 0x2000000) return null;
+        var initSym = Module.findExportByName("libil2cpp.so", "il2cpp_init");
+        if (!initSym || initSym.compare(m.base) < 0 || initSym.compare(m.base.add(m.size)) >= 0) return null;
+    }
+    return m;
+}
+
+function _notifyLibraryLoaded(pathStr) {
+    if (!pathStr) return;
+    var keys = Object.keys(_pendingLibCallbacks);
+    for (var i = 0; i < keys.length; i++) {
+        var libName = keys[i];
+        if (pathStr.indexOf(libName) !== -1) {
+            var m = _findVerifiedModule(libName);
+            if (m) {
+                var cb = _pendingLibCallbacks[libName];
+                delete _pendingLibCallbacks[libName];
+                if (typeof cb === "function") cb(m);
+            }
+        }
+    }
+}
+
+function _ensureDlopenHook() {
+    if (_dlopenHooked) return;
+    _dlopenHooked = true;
+    var dlNames = ["android_dlopen_ext", "dlopen"];
+    for (var di = 0; di < dlNames.length; di++) {
+        try {
+            var sym = Module.findExportByName("libdl.so", dlNames[di]) || Module.findExportByName(null, dlNames[di]);
+            if (!sym) continue;
+            Interceptor.attach(sym, {
+                onEnter: function (args) {
+                    this._dlPath = "";
+                    try {
+                        if (args[0] && !args[0].isNull()) this._dlPath = args[0].readUtf8String() || "";
+                    } catch (eDlR) {}
+                },
+                onLeave: function (retval) {
+                    var loadedPath = this._dlPath;
+                    if (loadedPath && retval && !retval.isNull() &&
+                        (loadedPath.indexOf("libil2cpp.so") !== -1 || loadedPath.indexOf("libunity.so") !== -1)) {
+                        setTimeout(function () {
+                            _notifyLibraryLoaded(loadedPath);
+                        }, 0);
+                    }
+                }
+            });
+            log("[+] Fast " + dlNames[di] + " hook installed (triggers immediately after linker finishes mapping)");
+        } catch (eDlH) {
+            log("[-] Failed hooking " + dlNames[di] + ": " + eDlH.message);
+        }
+    }
+}
+
 function onLibraryLoaded(libName, callback) {
     var fired = false;
+    var interval = null;
     function trigger(m) {
         if (fired) return;
         fired = true;
+        if (interval) {
+            clearInterval(interval);
+            interval = null;
+        }
+        delete _pendingLibCallbacks[libName];
         log("[🚀 MODULE DETECTED] " + libName + " loaded at: " + m.base);
         callback(m);
     }
 
-    var mod = Process.findModuleByName(libName);
+    var mod = _findVerifiedModule(libName);
     if (mod) {
         trigger(mod);
         return;
     }
 
-    var interval = setInterval(function () {
-        var m = Process.findModuleByName(libName);
+    _pendingLibCallbacks[libName] = trigger;
+    _ensureDlopenHook();
+
+    // Fallback poll in case library was loaded through a path bypassing dlopen
+    interval = setInterval(function () {
+        var m = _findVerifiedModule(libName);
         if (m) {
-            clearInterval(interval);
             trigger(m);
         }
-    }, 100);
+    }, 50);
 }
 
 onLibraryLoaded("libunity.so", function (module) {
@@ -433,50 +505,7 @@ function initIl2Cpp(module) {
     var il2cppBase = module.base;
     log("[+] libil2cpp.so active at base: " + il2cppBase);
 
-    try {
-        var abortAddr = Module.findExportByName("libc.so", "abort");
-        if (abortAddr) {
-            Interceptor.attach(abortAddr, {
-                onEnter: function() {
-                    log("[🚨 LIBC ABORT TRIGGERED] Backtrace:\n" + Thread.backtrace(this.context, Backtracer.ACCURATE).map(function(addr) {
-                        try {
-                            var mod = Process.findModuleByAddress(addr);
-                            if (mod) return "  " + mod.name + "!" + addr.sub(mod.base);
-                        } catch (e) {}
-                        return "  " + addr;
-                    }).join("\n"));
-                }
-            });
-            log("[+] Interceptor.attach installed on libc.so!abort");
-        }
-    } catch (eAbort) {
-        log("[-] Error hooking libc.so!abort: " + eAbort.message);
-    }
-
-    try {
-        var cxaThrowAddr = Module.findExportByName("libc++abi.so", "__cxa_throw") || Module.findExportByName(null, "__cxa_throw");
-        if (cxaThrowAddr) {
-            Interceptor.attach(cxaThrowAddr, {
-                onEnter: function(args) {
-                    var lr = this.returnAddress;
-                    var mod = Process.findModuleByAddress(lr);
-                    var modName = mod ? mod.name : "unknown";
-                    var offset = mod ? lr.sub(mod.base) : lr;
-                    log("[💥 __cxa_throw] Exception thrown from: " + modName + "!" + offset + " (LR=" + lr + ")");
-                    log("[💥 __cxa_throw Backtrace]:\n" + Thread.backtrace(this.context, Backtracer.ACCURATE).map(function(addr) {
-                        try {
-                            var m = Process.findModuleByAddress(addr);
-                            if (m) return "  " + m.name + "!" + addr.sub(m.base);
-                        } catch (e) {}
-                        return "  " + addr;
-                    }).join("\n"));
-                }
-            });
-            log("[+] Interceptor.attach installed on __cxa_throw");
-        }
-    } catch (eCxa) {
-        log("[-] Error hooking __cxa_throw: " + eCxa.message);
-    }
+    // libc.so!abort already hooked once at script startup; global __cxa_throw backtracing disabled for Android 15 ARM64 unwind stability.
 
     try {
         var raiseExcAddr = Module.findExportByName("libil2cpp.so", "il2cpp_raise_exception") || il2cppBase.add(0x9C4B08);
@@ -1364,31 +1393,7 @@ function initIl2Cpp(module) {
         }
 
         try {
-            var cxaPtr = Module.findExportByName(null, "__cxa_throw");
-            if (cxaPtr && !cxaPtr.isNull()) {
-                Interceptor.attach(cxaPtr, {
-                    onEnter: function(args) {
-                        var lr = this.returnAddress;
-                        var rvaStr = "";
-                        try { rvaStr = " (RVA " + lr.sub(baseAddr) + ")"; } catch(e) {}
-                        log("[💥 LIBC++ __cxa_throw] Called from: " + lr + rvaStr);
-                        try {
-                            var bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(function(addr) {
-                                try { return "  " + addr + " (RVA " + addr.sub(baseAddr) + ")"; }
-                                catch(e) { return "  " + addr; }
-                            }).join("\n");
-                            log("[💥 LIBC++ __cxa_throw] Backtrace:\n" + bt);
-                        } catch(eBt) {}
-                    }
-                });
-                log("[+] Hooked libc++ __cxa_throw successfully!");
-            }
-        } catch(eCxa) {
-            log("[-] Error hooking libc++ __cxa_throw: " + eCxa.message);
-        }
-
-        try {
-            // D. libc.so android_set_abort_message & abort
+            // D. libc.so android_set_abort_message (abort() already hooked once at script startup; global __cxa_throw backtracing disabled for Android 15 ARM64 stability)
             var setAbortMsgPtr = Module.findExportByName("libc.so", "android_set_abort_message");
             if (setAbortMsgPtr) {
                 Interceptor.attach(setAbortMsgPtr, {
@@ -1401,27 +1406,8 @@ function initIl2Cpp(module) {
                 });
                 log("[+] android_set_abort_message monitor attached!");
             }
-            var abortPtr = Module.findExportByName("libc.so", "abort");
-            if (abortPtr) {
-                Interceptor.attach(abortPtr, {
-                    onEnter: function(args) {
-                        log("[🚨 LIBC abort()] Called! ReturnAddress: " + this.returnAddress);
-                        try {
-                            var bt = Thread.backtrace(this.context, Backtracer.ACCURATE).map(function(addr) {
-                                try {
-                                    return "  " + addr + " (RVA " + addr.sub(baseAddr) + ")";
-                                } catch(e) {
-                                    return "  " + addr;
-                                }
-                            }).join("\n");
-                            log("[🚨 LIBC abort()] Backtrace:\n" + bt);
-                        } catch (eBt) {}
-                    }
-                });
-                log("[+] abort() monitor attached!");
-            }
         } catch(e3) {
-            log("[-] Error hooking libc abort: " + e3.message);
+            log("[-] Error hooking android_set_abort_message: " + e3.message);
         }
 
         // 🛡️ Zero-Crash Shield for UnityEngine.UI.LayoutGroup.SetDirty (0x1EDB7DC)
@@ -12336,10 +12322,9 @@ function initIl2Cpp(module) {
                 // Helper to ensure an IL2CPP List<CardItem> has an allocated _items array with at least minCap elements
                 var ensureListBuffer = function(listPtr, minCap) {
                     try {
-                        if (!listPtr || listPtr.isNull() || listPtr.compare(ptr(0x10000)) <= 0) return NULL;
-                        if (Process.arch === "arm64" && listPtr.compare(ptr("0x8000000000")) >= 0) return NULL;
+                        if (!isValidNativePtr(listPtr)) return NULL;
                         var itemsPtr = listPtr.add(0x10).readPointer();
-                        if (!itemsPtr.isNull() && (itemsPtr.compare(ptr(0x10000)) <= 0 || (Process.arch === "arm64" && itemsPtr.compare(ptr("0x8000000000")) >= 0))) {
+                        if (!itemsPtr.isNull() && !isValidNativePtr(itemsPtr)) {
                             itemsPtr = NULL;
                         }
                         var curCap = (!itemsPtr.isNull()) ? itemsPtr.add(0x18).readS32() : 0;
@@ -12404,8 +12389,7 @@ function initIl2Cpp(module) {
                 var cachedListCardItemKlass = NULL;
                 var ensureInventoryLists = function(scene) {
                     try {
-                        if (!scene || scene.isNull() || scene.compare(ptr(0x10000)) <= 0) return;
-                        if (Process.arch === "arm64" && scene.compare(ptr("0x8000000000")) >= 0) return;
+                        if (!isValidNativePtr(scene)) return;
 
                         var klass = resolveMetadataSlot(0x31E3580);
                         if (!klass || klass.isNull()) {
